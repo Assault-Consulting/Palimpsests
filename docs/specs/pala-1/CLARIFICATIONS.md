@@ -131,40 +131,64 @@ byte or a verifier's answer.
 erasure on request is direct: a key that protects the bodies of several
 data subjects can be destroyed only for all of them together.
 
-## C-10 — A torn record's `seq` and the body nonce
+## C-10 — A `seq` written twice, and the body nonce
 
 §4.4 derives the AES-GCM nonce from `seq` and argues that it is unique
 per record by construction, because `seq` never repeats within a chain
 (§4.1). Both statements are about the chain, and both hold. What the
 nonce has to be unique over is wider: every ciphertext ever produced
-under the key, and a crash can leave one that is not in the chain.
+under the key — and a writer can produce one, lose it from the chain,
+and write the same `seq` again.
 
-A writer that crashes while writing a record leaves a torn tail, bytes
-that never became a record. On resume the torn region is removed, the
-removal is recorded (in the inference profile, `EVENT` kind 7,
-`RECOVERY_TRUNCATED_TAIL`), and the `seq` the torn record would have had
-is the `seq` of the next record written. If the torn record's body was
-encrypted and the next record's body is encrypted **under the same
-key**, the two share a nonce. Whoever kept the torn bytes, in a backup,
-a snapshot of the file system, or a reader that was following the file,
-then holds two ciphertexts under one key and nonce: their XOR is the XOR
-of the two plaintexts over the length they share. Nothing on the chain
-shows it.
+Three ways a `seq` is written twice, none of them a fault of the chain
+that results:
 
-The reading this clarification fixes: **a writer that encrypts bodies
-does not encrypt, under the key that was in use when a torn tail was
-written, any record at a `seq` the torn record could have taken.** The
-simplest way to keep it is to take a new `key_id` for encrypted bodies
-after any resume that removed a torn tail. NIST SP 800-38D already
-forbids a repeated nonce under one key; this entry says where §4.4's
-construction can produce one. No byte, no vector and no verifier's
-answer changes: a verifier never sees the torn record, and a body
-encrypted under another `key_id` is checked as before (§7.5).
+- **Records that never reached stable storage.** A writer that does not
+  sync every record before going on (a durability policy that groups
+  syncs, or leaves them to the operating system) can lose its last
+  *complete* records to a power cut. The file is shorter, it verifies,
+  and the writer that resumes continues from the shorter chain: every
+  lost `seq` is written again. The writer cannot tell this happened.
+- **A chain restored and continued.** A chain put back from a backup or
+  a snapshot and written to again repeats every `seq` the lost
+  continuation had.
+- **A torn tail.** A crash in the middle of a record leaves bytes that
+  never became a record; on resume they are removed (in the inference
+  profile, recorded by `EVENT` kind 7), and that one `seq` is written
+  again. In a new boot the record that takes it is the boot's `BOOT`,
+  which usually has no body to encrypt — so by itself this case rarely
+  bites. It is the visible instance of the two above, which have no
+  such accident to protect them.
 
-The reference writer writes cleartext bodies (`key_id = 0`), and the
-record that takes the torn record's `seq` after a resume is the new
-boot's `BOOT`. It is not affected. The entry is for any writer that
-uses the body encryption of §4.4, including one built on `seal_body`.
+If a record written the first time had an encrypted body, and the record
+written the second time at that `seq` is encrypted **under the same
+key**, the two share a nonce. Whoever kept the first bytes — a backup, a
+file-system snapshot, a replica, a reader that was following the file —
+then holds two ciphertexts under one key and nonce. Their XOR is the XOR
+of the two plaintexts over the length they share, and a repeated nonce
+also gives away the GCM authentication key, so ciphertexts under that
+key can be forged. What is lost is the confidentiality of those bodies;
+the integrity of the records in the chain rests on `body_digest` and the
+chain, not on the tag. Nothing on the chain shows any of it.
+
+The reading this clarification fixes: **a key that encrypts bodies does
+not outlive the writer's run.** A writer that encrypts bodies takes a
+new `key_id` for them at every resume — every time it continues a chain
+it did not itself just write — and not only after a resume that found a
+torn tail, because the losses that matter leave no torn tail to find.
+That also covers §4.4's own rule that a key is not reused across chains
+with independent `seq` spaces: a restored chain that is written to again
+is such a chain from the point of the restore.
+
+NIST SP 800-38D already forbids a repeated nonce under one key; this
+entry says where §4.4's construction can produce one. No byte, no vector
+and no verifier's answer changes: a verifier never sees the first
+writing, and a body encrypted under another `key_id` is checked as
+before (§7.5).
+
+The reference writer writes cleartext bodies (`key_id = 0`) and is not
+affected. The entry is for any writer that uses the body encryption of
+§4.4, including one built on `seal_body`.
 
 ## Implementation count
 

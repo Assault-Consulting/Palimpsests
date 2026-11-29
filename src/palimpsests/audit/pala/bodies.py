@@ -48,8 +48,9 @@ def seal_body(
     MUST count all of it, nonce included (§2.3). The nonce is derived from
     ``seq`` (unique within a chain by §4.1); the AAD binds the ciphertext
     to its chain slot so bodies cannot be swapped between records. A
-    ``seq`` removed with a torn tail is written again after resume, so a
-    writer that resumes after a torn tail seals under a new key
+    ``seq`` can be written twice — records lost before they reached the
+    disk, a chain restored and continued, a torn tail — so a writer that
+    resumes a chain seals under a new key, at every resume
     (``CLARIFICATIONS.md`` C-10).
 
     Order of operations is §4.4's, because it is otherwise circular:

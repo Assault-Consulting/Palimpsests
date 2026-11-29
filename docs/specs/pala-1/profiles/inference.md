@@ -729,8 +729,11 @@ keyed  = HMAC-SHA-256(k, d)                    the value of EVT_PAYLOAD_KEYED
   that this section needs.
 - **`info` is taken from the header of the record that carries the
   digest**, so every record has its own `k`. `boot_id` is there because
-  a `seq` can be written twice: a record torn by a crash is removed on
-  resume (kind 7) and its `seq` is used again, in a new boot.
+  a `seq` can be written twice: records that a power cut took before
+  they reached the disk, the continuation of a chain that was restored
+  from a backup, and a record torn by a crash (kind 7) all leave a `seq`
+  that a later boot writes again (core CLARIFICATIONS C-10). The second
+  writing is in another boot, so it has another `k`.
 - **One `K` per chain segment at most.** A writer SHOULD take a new `K`
   under a new `key_id` at every segment cut (§3.2), so that deleting a
   segment after its retention and destroying its key are one act. A `K`

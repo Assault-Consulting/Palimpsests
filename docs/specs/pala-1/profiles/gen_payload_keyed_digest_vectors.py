@@ -41,7 +41,8 @@ CONTEXTS = [
     ("first", 5, bytes(range(0x10, 0x20)), "a tool call at seq 5"),
     ("next-record", 6, bytes(range(0x10, 0x20)), "the record after it, same boot"),
     ("same-seq-new-boot", 5, bytes(range(0x30, 0x40)),
-     "seq 5 written again in another boot, as after a torn tail was removed"),
+     "seq 5 written again in another boot, as after a crash lost records that had "
+     "not reached the disk"),
     ("large-seq", 2**40 + 7, bytes(range(0x10, 0x20)),
      "a seq past 32 bits: all eight bytes, little-endian"),
 ]
