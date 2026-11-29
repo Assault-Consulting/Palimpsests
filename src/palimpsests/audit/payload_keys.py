@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import logging
 import os
 import re
@@ -34,8 +35,10 @@ __all__ = [
     "LABEL",
     "PayloadKeyStore",
     "check_disclosure",
+    "complete_pending_shreds",
     "keyed_digest",
     "record_key",
+    "shred_payload_key",
 ]
 
 log = logging.getLogger(__name__)
@@ -46,6 +49,9 @@ LABEL = b"PALA-1/inference/payload-key"
 KEY_LEN = 32
 
 _KEY_FILE = re.compile(r"\A([0-9a-f]{8})-([0-9a-f]{32})\.key\Z")
+#: A key being destroyed (``.shred``: the destruction is not yet noted on
+#: the chain) and a key destroyed (``.shredded``). Both keep the id taken.
+_MARK_FILE = re.compile(r"\A([0-9a-f]{8})-([0-9a-f]{32})\.(shred|shredded)\Z")
 
 
 def record_key(segment_key: bytes, seq: int, boot_id: bytes, record_type: int) -> bytes:
@@ -122,6 +128,75 @@ class PayloadKeyStore:
             return None
         return key if len(key) == KEY_LEN else None
 
+    def _marks(self) -> list[tuple[int, str, str, Path]]:
+        try:
+            names = sorted(os.listdir(self._dir))
+        except FileNotFoundError:
+            return []
+        found = []
+        for name in names:
+            match = _MARK_FILE.match(name)
+            if match:
+                found.append((int(match.group(1), 16), match.group(2), match.group(3),
+                              self._dir / name))
+        return found
+
+    def shredded(self) -> list[int]:
+        """The ids of keys this store destroyed, or is in the middle of destroying."""
+        return sorted({key_id for key_id, _, _, _ in self._marks()})
+
+    def pending_shreds(self) -> list[tuple[int, dict]]:
+        """Destructions begun and not yet noted on the chain: ``(key_id, note)``."""
+        out = []
+        for key_id, _, state, path in self._marks():
+            if state == "shred":
+                try:
+                    note = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    note = {}
+                out.append((key_id, note if isinstance(note, dict) else {}))
+        return out
+
+    def begin_shred(self, key_id: int, *, reason: int = 0, detail: str | None = None) -> None:
+        """Mark a key for destruction and destroy it. The mark comes first.
+
+        After this returns the key file is gone and a ``.shred`` mark says
+        the destruction has still to be noted on the chain. Raises
+        ``KeyError`` for an id the store holds no key and no mark for.
+        """
+        path = self.path_of(key_id)
+        mark = next((m for m in self._marks() if m[0] == key_id), None)
+        if path is None and mark is None:
+            raise KeyError(f"no payload key with key_id {key_id} in {self._dir}")
+        if mark is None:
+            assert path is not None
+            intent = path.with_suffix(".shred")
+            tmp = intent.with_name("." + intent.name + ".tmp")
+            tmp.write_text(json.dumps({"reason": reason, "detail": detail}), encoding="utf-8")
+            os.replace(tmp, intent)
+            _sync_dir(self._dir)
+        if path is not None:
+            # Overwritten before it is unlinked: little on a journalling or
+            # copy-on-write filesystem, and it costs nothing to do.
+            try:
+                with open(path, "r+b") as fh:
+                    fh.write(bytes(KEY_LEN))
+                    fh.flush()
+                    os.fsync(fh.fileno())
+            except OSError:
+                pass
+            os.unlink(path)
+            _sync_dir(self._dir)
+        if self.path_of(key_id) is not None:  # pragma: no cover - a filesystem that lies
+            raise OSError(f"the key file of key_id {key_id} is still there")
+
+    def finish_shred(self, key_id: int) -> None:
+        """The destruction is on the chain: the mark becomes permanent."""
+        for found, _, state, path in self._marks():
+            if found == key_id and state == "shred":
+                os.replace(path, path.with_suffix(".shredded"))
+                _sync_dir(self._dir)
+
     def key_ids(self) -> list[int]:
         """The ids of the keys this store holds, in order."""
         return sorted(key_id for key_id, _, _ in self._files())
@@ -148,7 +223,7 @@ class PayloadKeyStore:
         not used: its id is not given to another key.
         """
         name = segment.hex()[:32]
-        taken = set()
+        taken = set(self.shredded())  # a destroyed key's id is never given again
         for key_id, seg, path in self._files():
             taken.add(key_id)
             if seg == name:
@@ -182,3 +257,59 @@ class PayloadKeyStore:
                 pass
             raise
         return key_id, key, True
+
+
+def _sync_dir(path: Path) -> None:
+    """A directory's entries to stable storage, where the platform can."""
+    if os.name != "posix":
+        return
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def shred_payload_key(writer, store: PayloadKeyStore, key_id: int, *, reason: int = 0,
+                      detail: str | None = None) -> bytes:
+    """Destroy a segment key and note it on the chain. Returns the note's record hash.
+
+    In this order, so that the record states what was done and not what
+    was meant: the destruction is marked in the store, the key file is
+    destroyed and checked to be gone, a ``KEY_SHRED`` record with this
+    ``key_id`` is written, the mark is made permanent. A stop between the
+    second step and the third leaves the mark, and
+    :func:`complete_pending_shreds` writes the record at the next start.
+
+    The record declares the destruction of *this store's* copy. Any other
+    copy of the key - a backup, a snapshot - is the deployment's to
+    destroy; nothing on the chain can show that it was.
+    """
+    store.begin_shred(key_id, reason=reason, detail=detail)
+    rh = writer.key_shred(key_id, reason, detail=detail)
+    store.finish_shred(key_id)
+    return rh
+
+
+def complete_pending_shreds(writer, store: PayloadKeyStore) -> list[int]:
+    """Note on the chain every destruction the store began and did not see noted.
+
+    For a process that stopped between destroying a key and writing its
+    ``KEY_SHRED``. If it stopped after the record and before the mark was
+    made permanent, the destruction is noted a second time - a second
+    true statement, which is the lesser fault than none.
+    """
+    done = []
+    for key_id, note in store.pending_shreds():
+        store.begin_shred(key_id)  # finishes a destruction that stopped before the unlink
+        reason = note.get("reason") if isinstance(note.get("reason"), int) else 0
+        detail = note.get("detail") if isinstance(note.get("detail"), str) else None
+        writer.key_shred(key_id, reason, detail=detail)
+        store.finish_shred(key_id)
+        done.append(key_id)
+    return done

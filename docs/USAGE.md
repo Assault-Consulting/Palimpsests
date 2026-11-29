@@ -240,6 +240,9 @@ output are described by `palimpsests pala verify --help`.
 | `pala segment` | cut a chain into retention-ready segments that verify alone |
 | `pala segment-verify` | verify a chain that was cut into segments as one set, from its manifest |
 | `pala consistency` / `consistency-verify` | prove an archived prefix is still a prefix |
+| `pala payload-key` | for the owner of a chain: print the key of **one** record's keyed payload digest, to hand over with the value |
+| `pala payload-check` | check that a record's payload digest is that of a given value — with the disclosed record key for a keyed digest, with nothing for an unkeyed one (exit 0 match, 1 mismatch, 3 undecided) |
+| `pala payload-shred` | destroy the key of a segment's keyed payload digests, then note it on the chain (`KEY_SHRED`); the serve must be stopped |
 | `pala selftest` | check this build against the vectors packaged in the wheel |
 
 `pala selftest` also prints a characteristic line — records/s and the

@@ -43,7 +43,9 @@ Beside it:
 - `palimpsests.audit.payload_keys.PayloadKeyStore` — where the keys of
   keyed payload digests are kept (§4, "Payload digests"), with
   `record_key`, `keyed_digest` and `check_disclosure` for the party that
-  discloses or checks one record.
+  discloses or checks one record, and `shred_payload_key(writer, store,
+  key_id)` / `complete_pending_shreds(writer, store)`, which destroy a
+  segment key and then write its `KEY_SHRED`.
 - `palimpsests.audit.anchors.AnchorStore`, `FileAnchorStore` — the write
   side of an anchor: where a deployment keeps the head it will later
   verify against. They stay in `anchors`, beside the sources that read

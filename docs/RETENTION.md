@@ -298,6 +298,53 @@ CLARIFICATIONS C-9). Because shred granularity equals key granularity
 single persons should key bodies per data subject: a key shared by many
 subjects can only be destroyed for all of them at once.
 
+### Proving one record, and destroying a segment's key
+
+With keyed digests (the serve's default from 0.16) the owner of a chain
+holds the keys, and two things follow from holding them.
+
+**Proving what one record commits to.** The owner prints that record's
+key and hands it over with the value; the other party checks:
+
+```bash
+palimpsests pala payload-key  serve.pala --seq 412          # the owner: 64 hex characters
+palimpsests pala payload-check serve.pala --seq 412 \
+    --value arguments.json --record-key <those 64 characters>   # anyone: exit 0, 1 or 3
+```
+
+The record key opens that record and no other. `payload-check` exits
+`0` for a match, `1` for a mismatch, and `3` when it cannot decide — no
+digest on the record, no key, a key that was destroyed.
+
+**Destroying a segment's key.** When a segment's retention has passed
+and it is deleted, or when the content behind its digests must stop
+being provable, the key goes:
+
+```bash
+palimpsests pala payload-shred --key-id 2890543011 \
+    --reason retention_expiry --detail "retention 180d"
+```
+
+The serve must be stopped: it holds its chain while it runs. The key
+file is destroyed first and checked to be gone, and only then a
+`KEY_SHRED` record with that `key_id` is written to the live segment —
+the record states what was done. If the command is stopped in between,
+the record is written at the next start of the serve or of the command.
+The `key_id` of each segment is in its tool records
+(`palimpsests pala export`, `payload_digest.key_id`).
+
+What this does and does not do:
+
+- After it, `payload-check` answers `3` for every record under that key.
+  A record key that was handed over earlier still opens its record.
+- It destroys the copy in the key directory. The section above applies
+  to every other copy, and the record cannot show that they are gone.
+- It is by segment. Every record written under that key stops being
+  provable together.
+- Deleting a segment's file and destroying its key are two commands. Do
+  both, in either order; a deleted segment whose key remains is content
+  that is gone with a key that proves nothing.
+
 ## 6. References
 
 - Measured footprint and resume figures: `results/audit-overhead-footprint-v0.7.0.md`.

@@ -113,6 +113,9 @@ from palimpsests.audit.profiles.inference import (
     EVT_KIND,
     EVT_OPERATOR_ID,
     EVT_OUTCOME,
+    EVT_PAYLOAD_DIGEST,
+    EVT_PAYLOAD_KEY_ID,
+    EVT_PAYLOAD_KEYED,
     EVT_REF_HASH,
     EVT_REF_SEQ,
     EVT_REFUSED_EMPTY,
@@ -201,6 +204,8 @@ __all__ = [
     "decode_shred",
     "ReportsRefusedView",
     "decode_reports_refused",
+    "PayloadDigestView",
+    "decode_payload_digest",
     # analytics (channel 5, re-exported)
     "boot_statistics",
     "BootStats",
@@ -1495,6 +1500,11 @@ class AuditReader:
                 continue
             target_dr, _ = target
             target_key = target_dr.header.key_id if target_dr.header is not None else None
+            # r10 (§12.4): the destroyed key may be the segment key of a
+            # keyed payload digest, which the target names in its body.
+            payload = decode_payload_digest(target_dr)
+            if shred_key is not None and payload is not None and payload.key_id == shred_key:
+                continue
             if shred_key is not None and target_key != shred_key:
                 items.append(
                     AdvisoryItem(
@@ -2486,6 +2496,73 @@ def decode_continuation(dr: DecodedRecord) -> ContinuationView | None:
         prior_root=tags[SEG_PRIOR_ROOT],
         detail=dr.detail,
     )
+
+
+@dataclass(frozen=True)
+class PayloadDigestView:
+    """The payload digest of a TOOL_CALL or TOOL_RESULT, in the form it was written.
+
+    ``form`` is ``plain`` (``EVT_PAYLOAD_DIGEST``, the unkeyed SHA-256 of
+    r3), ``keyed`` (``EVT_PAYLOAD_KEYED`` with ``EVT_PAYLOAD_KEY_ID``, r10,
+    profile §12) or ``none`` — the event carries no digest, which the
+    profile allows. ``digest`` is the 32 bytes of whichever form; for
+    ``keyed`` it can be compared with nothing but an HMAC under that
+    record's key.
+
+    ``problem`` names a body that breaks §12.2 and is ``None`` otherwise:
+    ``both_forms``, ``keyed_without_key_id``, ``key_id_without_keyed``,
+    ``zero_key_id`` or ``bad_length``. A record with a problem still
+    reports the form it most plainly carries.
+    """
+
+    seq: int
+    form: str  # "plain" | "keyed" | "none"
+    digest: bytes | None  # 32 bytes; None for "none" or a wrong length
+    key_id: int | None  # for "keyed": the key_id of the segment key
+    problem: str | None = None
+
+
+def decode_payload_digest(dr: DecodedRecord) -> PayloadDigestView | None:
+    """The payload digest ``dr`` carries, or None if it is not a tool event.
+
+    A view for a TOOL_CALL (kind 8) or TOOL_RESULT (kind 9) with a
+    cleartext TLV body; None for every other record. A build from before
+    r10 skipped the keyed tags and saw such an event as having no digest;
+    this is where they are read.
+    """
+    if dr.kind not in (KIND_TOOL_CALL, KIND_TOOL_RESULT) or dr.body_tlvs is None:
+        return None
+    tags: dict[int, bytes] = {}
+    for t, v in dr.body_tlvs:
+        tags.setdefault(t, v)
+    plain, keyed, key_raw = (tags.get(EVT_PAYLOAD_DIGEST), tags.get(EVT_PAYLOAD_KEYED),
+                             tags.get(EVT_PAYLOAD_KEY_ID))
+    key_id: int | None = None
+    problem: str | None = None
+    if key_raw is not None:
+        if len(key_raw) == 4:
+            (key_id,) = struct.unpack("<I", key_raw)
+            if key_id == 0:
+                problem = "zero_key_id"
+        else:
+            problem = "bad_length"
+    if keyed is not None:
+        if plain is not None:
+            problem = "both_forms"
+        elif key_raw is None:
+            problem = "keyed_without_key_id"
+        elif len(keyed) != 32:
+            problem = "bad_length"
+        return PayloadDigestView(dr.seq, "keyed", keyed if len(keyed) == 32 else None,
+                                 key_id, problem)
+    if key_raw is not None:
+        problem = "key_id_without_keyed"
+    if plain is not None:
+        if len(plain) != 32:
+            problem = problem or "bad_length"
+        return PayloadDigestView(dr.seq, "plain", plain if len(plain) == 32 else None,
+                                 None, problem)
+    return PayloadDigestView(dr.seq, "none", None, None, problem)
 
 
 @dataclass(frozen=True)
