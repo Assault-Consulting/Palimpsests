@@ -31,11 +31,14 @@ from collections.abc import Mapping
 from pathlib import Path
 
 __all__ = [
+    "PAYLOAD_DIGEST_VAR",
+    "PAYLOAD_KEYS_VAR",
     "RETENTION_VAR",
     "ROTATE_AGE_VAR",
     "ROTATE_BYTES_VAR",
     "ROTATE_RECORDS_VAR",
     "live_chain_path",
+    "payload_keys_from_env",
     "rotation_from_env",
 ]
 
@@ -52,6 +55,15 @@ ROTATE_AGE_VAR = "PALIMPSESTS_AUDIT_ROTATE_AGE"
 #: the chain at every cut: seconds, or a number with ``s``, ``m``, ``h`` or
 #: ``d``. A declaration — nothing here deletes a segment.
 RETENTION_VAR = "PALIMPSESTS_AUDIT_RETENTION"
+
+#: The form of the digest of a tool's arguments and result: ``keyed`` (the
+#: default; inference profile r10, section 12) or ``plain`` (the unkeyed
+#: SHA-256 of r3, which anyone holding the chain can test a guess against).
+PAYLOAD_DIGEST_VAR = "PALIMPSESTS_AUDIT_PAYLOAD_DIGEST"
+#: Where the keys of keyed payload digests are kept, if not
+#: ``payload-keys`` under the configuration directory. Never the directory
+#: the chain is in.
+PAYLOAD_KEYS_VAR = "PALIMPSESTS_AUDIT_PAYLOAD_KEYS"
 
 _SIZES = {"": 1, "kib": 1 << 10, "mib": 1 << 20, "gib": 1 << 30}
 _DURATIONS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -107,6 +119,41 @@ def rotation_from_env(environ: Mapping[str, str]):
         )
     except ValueError as exc:
         raise ValueError(f"the rotation policy cannot be used: {exc}") from exc
+
+
+def payload_keys_from_env(environ: Mapping[str, str], chain_dir: Path, default_dir: Path):
+    """The key store for keyed payload digests, or ``None`` for plain ones.
+
+    Keyed unless the environment says ``plain``. Raises ``ValueError``
+    naming the variable for a value that is neither, and for a key
+    directory that is the chain's own: a key that lies beside the chain
+    goes wherever the chain is copied, and then hides nothing from
+    whoever receives it. The serve does not start.
+    """
+    from palimpsests.audit.payload_keys import PayloadKeyStore
+
+    spelled = (environ.get(PAYLOAD_DIGEST_VAR) or "keyed").strip().lower()
+    if spelled == "plain":
+        return None
+    if spelled != "keyed":
+        raise ValueError(
+            f"{PAYLOAD_DIGEST_VAR}={environ.get(PAYLOAD_DIGEST_VAR)!r} is not a form of "
+            "payload digest; use keyed or plain")
+    chosen = (environ.get(PAYLOAD_KEYS_VAR) or "").strip()
+    directory = Path(chosen).expanduser() if chosen else default_dir
+    if _same_directory(directory, chain_dir):
+        raise ValueError(
+            f"{PAYLOAD_KEYS_VAR}={chosen!r} is the directory the audit chain is in "
+            f"({chain_dir}): payload keys kept beside the chain travel with it. Name "
+            f"another directory, or unset the variable to use {default_dir}")
+    return PayloadKeyStore(directory)
+
+
+def _same_directory(a: Path, b: Path) -> bool:
+    try:
+        return a.resolve() == b.resolve()
+    except OSError:
+        return a.absolute() == b.absolute()
 
 
 def live_chain_path(base: Path) -> Path:

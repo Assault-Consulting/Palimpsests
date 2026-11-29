@@ -60,7 +60,7 @@ def test_a_writer_opens_behind_its_first_record_and_closes_last(tmp_path):
     with AuditReader.open(log) as reader:
         opened = reader.record_at(1)
         closed = reader.record_at(4)
-    assert opened.detail == f"palimpsests {__version__}; inference r9"
+    assert opened.detail == f"palimpsests {__version__}; inference r10"
     assert closed.detail is None and closed.header.key_id == 0
     assert _unclosed(log) == []
 
@@ -257,7 +257,7 @@ def test_the_serve_closes_its_chain(tmp_path):
 
 def test_the_vectors_show_an_opened_and_closed_boot(tmp_path):
     doc = vectors.load("inference")
-    assert doc["profile_revision"] in ("r8", "r9") and len(doc["records"]) >= 27
+    assert doc["profile_revision"] in ("r8", "r9", "r10") and len(doc["records"]) >= 27
     assert [r["label"] for r in doc["records"][24:27]] == ["boot_2", "writer_open",
                                                            "writer_close"]
     assert doc["semantics"]["25"]["kind_name"] == "WRITER_OPEN"

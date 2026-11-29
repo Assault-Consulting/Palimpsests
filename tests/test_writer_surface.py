@@ -72,11 +72,12 @@ METHODS = {
     "chain_root": [],
     "rotate": ["next_path"],
     "close": [],
+    "payload_key_id": [],
     "open_existing": ["path", "rotation", "boot_id", "time_trust", "assurance_tier",
                       "recover_torn_tail"],
 }
 PROPERTIES = {"head", "head_hex", "seq", "path", "boot_id", "recovered_tail_bytes",
-              "durability"}
+              "durability", "payload_digest_mode"}
 RETURN_SEQ = {"tool_call", "incident_candidate", "guard_prefix_release",
               "guard_state_reject", "guard_tool_loop_limit"}
 
@@ -116,7 +117,8 @@ def test_the_parameters_a_caller_relies_on_are_there_in_order():
 def test_the_constructor_takes_what_the_document_says():
     params = inspect.signature(PalaWriter.__init__).parameters
     assert list(params)[1:] == ["path", "boot_id", "time_trust", "assurance_tier", "rotation",
-                                "durability", "lifecycle"]
+                                "durability", "lifecycle", "payload_keys"]
+    assert params["payload_keys"].default is None  # unkeyed unless a store is given
     assert params["lifecycle"].default is True
     assert all(params[p].kind is inspect.Parameter.KEYWORD_ONLY
                for p in ("boot_id", "time_trust", "assurance_tier", "rotation", "durability"))

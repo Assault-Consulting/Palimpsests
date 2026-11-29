@@ -78,8 +78,10 @@ function:
   profile **r9**; it is no longer edited in place, and later revisions
   only add (profile §9.1). **r10** is now the revision 1.0 implements: it
   adds a keyed payload digest (§12), because the unkeyed one can be
-  tested against a guess. r10 is specified with its vectors; the writer
-  and the reader follow before 1.0.
+  tested against a guess. r10 is specified with its vectors and the
+  writer emits it (keyed by default in `palimpsests serve`); reading a
+  keyed digest back — the profile decoder, disclosure and its check on
+  the command line — and destroying a key follow before 1.0.
 - **A long run.** A serve left writing for days, with rotation and
   retention, read back whole.
 - **The deprecated names removed** — the two listed in

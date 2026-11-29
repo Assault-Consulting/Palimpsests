@@ -27,8 +27,10 @@ class DryAudit:
     """Stands in for the audit: takes the calls the ingestion code makes,
     remembers what they would have written, and writes nothing."""
 
-    def __init__(self) -> None:
+    def __init__(self, payload_digest_form: str = "plain") -> None:
         self.would_record: list[dict] = []
+        #: ``keyed`` or ``plain``: the form the serve's writer would use.
+        self._form = payload_digest_form
 
     def tool_called(self, name, args_digest, span_id, *, source=0, **_ignored):
         self.would_record.append({
@@ -36,6 +38,7 @@ class DryAudit:
             "tool": name,
             "source": _SOURCES.get(source, source),
             "payload_digest": args_digest is not None,
+            "payload_digest_form": self._form if args_digest is not None else None,
         })
         # A reference the ingestion code can carry to the result and no
         # further: never a seq or a hash of this chain.
@@ -48,5 +51,6 @@ class DryAudit:
             "outcome": _OUTCOMES.get(outcome, outcome),
             "source": _SOURCES.get(source, source),
             "payload_digest": result_digest is not None,
+            "payload_digest_form": self._form if result_digest is not None else None,
         })
         return bytes(32)

@@ -587,6 +587,9 @@ def create_app(
                 # The thresholds the chain is cut at, and the retention
                 # declared for closed segments; null when it is not cut.
                 "rotation": _rotation_status(getattr(audit, "rotation", None)),
+                # plain or keyed (inference profile r10, section 12), and
+                # for keyed the key_id in use and where the keys are kept.
+                "payload_digest": _payload_digest_status(audit),
             }
         return {
             "format": "pala-serve-status/1",
@@ -619,11 +622,16 @@ def create_app(
     _report_body.__annotations__["request"] = Request
     report_body = Depends(_report_body)
 
+    def _dry_form() -> str:
+        """The form of payload digest a real report would be written with."""
+        writer = getattr(audit, "writer", None)
+        return getattr(writer, "payload_digest_mode", "plain")
+
     def _dry_hook(body: dict, client: str):
         """The hook route's real handling, against nothing: see dry_run."""
         from palimpsests.server.agent_hooks import HookIngest
 
-        dry = DryAudit()
+        dry = DryAudit(_dry_form())
         status, reply = HookIngest(dry, dict(pending), client=client).handle(body)
         return JSONResponse(
             status_code=status,
@@ -727,7 +735,7 @@ def create_app(
         if is_dry_run(request):
             from palimpsests.server.otel_traces import TraceIngest
 
-            dry = DryAudit()
+            dry = DryAudit(_dry_form())
             TraceIngest(dry).record(batch)
             return {"dry_run": True, "would_record": dry.would_record,
                     "dropped_spans": batch.dropped, "dropped_reason": batch.dropped_reason}
@@ -819,7 +827,7 @@ def create_app(
             "cancelled": OUTCOME_CANCELLED,
             "unobserved": OUTCOME_UNOBSERVED,
         }
-        dry = DryAudit() if is_dry_run(request) else None
+        dry = DryAudit(_dry_form()) if is_dry_run(request) else None
         # On a dry run the same loop runs against a recorder that writes
         # nothing and a copy of the pending calls.
         audit_, pending_ = (dry, dict(pending)) if dry is not None else (audit, pending)
@@ -1011,6 +1019,24 @@ def _threshold(value: float) -> str:
     return str(int(value)) if float(value).is_integer() else f"{value:g}"
 
 
+def _payload_digest_status(audit) -> dict:
+    """The form of payload digest the serve writes, as the status route states it.
+
+    The ``key_id`` of the key of the segment being written and the
+    directory the keys are in — never a key.
+    """
+    writer = audit.writer
+    mode = getattr(writer, "payload_digest_mode", "plain")
+    if mode != "keyed":
+        return {"mode": mode}
+    store = getattr(audit, "payload_keys", None)
+    return {
+        "mode": mode,
+        "key_id": writer.payload_key_id(),
+        "keys": str(store.directory) if store is not None else None,
+    }
+
+
 def _rotation_status(policy) -> dict | None:
     """A rotation policy as the status route states it, or ``None``."""
     if policy is None:
@@ -1067,7 +1093,11 @@ def default_audit():
     # Whether the chain is cut into segments as it grows, and the retention
     # declared for the closed ones. Read like the durability policy: a
     # value that cannot be read stops the serve.
-    from palimpsests.server.chain_config import live_chain_path, rotation_from_env
+    from palimpsests.server.chain_config import (
+        live_chain_path,
+        payload_keys_from_env,
+        rotation_from_env,
+    )
 
     try:
         rotation = rotation_from_env(os.environ)
@@ -1075,6 +1105,14 @@ def default_audit():
         raise ServeChainUnavailable(str(exc)) from exc
 
     base = default_config_dir() / "serve.pala"
+    # The digests of tool arguments and results are keyed unless the
+    # operator asks for the unkeyed form; the keys live in a directory of
+    # their own, never the chain's.
+    try:
+        payload_keys = payload_keys_from_env(
+            os.environ, base.parent, default_config_dir() / "payload-keys")
+    except ValueError as exc:
+        raise ServeChainUnavailable(str(exc)) from exc
     try:
         # A chain that was ever cut is continued at its live segment,
         # whatever the policy is now: the first file is a closed segment,
@@ -1087,9 +1125,11 @@ def default_audit():
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists() and path.stat().st_size > 0:
-            writer = PalaWriter.open_existing(path, rotation=rotation, durability=durability)
+            writer = PalaWriter.open_existing(path, rotation=rotation, durability=durability,
+                                              payload_keys=payload_keys)
         else:
-            writer = PalaWriter(path, rotation=rotation, durability=durability)
+            writer = PalaWriter(path, rotation=rotation, durability=durability,
+                                payload_keys=payload_keys)
     except ChainLocked as exc:
         raise ServeChainUnavailable(
             f"{exc}. A second serve needs a chain of its own: start it with "
@@ -1103,6 +1143,7 @@ def default_audit():
         ) from exc
     audit = NativeAudit(writer)
     audit.rotation = rotation  # for the status route and the startup line
+    audit.payload_keys = payload_keys
     return audit
 
 
@@ -1204,6 +1245,21 @@ def run_serve(host: str, port: int, api_key: str | None) -> None:
             f"warning: audit durability is '{policy}' ({DURABILITY_VAR}): a loss of "
             f"power can remove the last records written ({lost}) and leave a chain "
             "that still verifies; keep an anchor outside this host",
+            file=sys.stderr,
+        )
+    digest = _payload_digest_status(audit)
+    if digest["mode"] == "keyed":
+        print(
+            f"payload digests are keyed (key_id {digest['key_id']}); keys are kept in "
+            f"{digest['keys']} — not with the chain, and not to be handed over with it",
+            file=sys.stderr,
+        )
+    else:
+        from palimpsests.server.chain_config import PAYLOAD_DIGEST_VAR
+
+        print(
+            f"warning: payload digests are unkeyed ({PAYLOAD_DIGEST_VAR}=plain): whoever "
+            "holds the chain can confirm a guessed tool argument or result",
             file=sys.stderr,
         )
     rotation = _rotation_status(getattr(audit, "rotation", None))

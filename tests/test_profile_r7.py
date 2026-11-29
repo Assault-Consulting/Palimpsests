@@ -83,7 +83,7 @@ def test_a_wire_parsed_record_is_the_same_bytes_as_before_r7(tmp_path):
 
 def test_the_vectors_carry_the_telemetry_pair_and_the_reader_decodes_it(tmp_path):
     doc = vectors.load("inference")
-    assert doc["profile_revision"] in ("r7", "r8", "r9") and len(doc["records"]) >= 24
+    assert doc["profile_revision"] in ("r7", "r8", "r9", "r10") and len(doc["records"]) >= 24
     call, result = doc["semantics"]["21"], doc["semantics"]["22"]
     assert (call["source"], call["source_name"]) == (2, "derived-from-telemetry")
     assert (result["source"], result["outcome_name"], result["ref_seq"]) == (2, "error", 21)

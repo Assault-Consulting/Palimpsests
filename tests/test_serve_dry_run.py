@@ -64,9 +64,9 @@ def test_a_dry_event_says_what_it_would_record_and_records_nothing(served):
     assert body["dry_run"] is True
     assert body["would_record"] == [
         {"record": "TOOL_CALL", "tool": "read", "source": "reported-by-client",
-         "payload_digest": True},
+         "payload_digest": True, "payload_digest_form": "plain"},
         {"record": "TOOL_RESULT", "outcome": "ok", "source": "reported-by-client",
-         "payload_digest": True},
+         "payload_digest": True, "payload_digest_form": "plain"},
     ]
     assert all("seq" not in x and "record_hash" not in x for x in body["results"])
     assert _state(client, audit) == before  # chain and pending calls untouched

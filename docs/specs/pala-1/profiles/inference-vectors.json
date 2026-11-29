@@ -1,7 +1,7 @@
 {
-  "$comment": "Inference-profile companion vectors (r2-r9). Deterministic; real crypto, fake entropy \u2014 never derive keys or ids like this outside a test vector. ../test-vectors.json is frozen with the core and is deliberately untouched by these.",
+  "$comment": "Inference-profile companion vectors (r2-r10). Deterministic; real crypto, fake entropy \u2014 never derive keys or ids like this outside a test vector. ../test-vectors.json is frozen with the core and is deliberately untouched by these.",
   "profile": "inference",
-  "profile_revision": "r9",
+  "profile_revision": "r10",
   "generator": "gen_inference_vectors.py",
   "boot_id": "b0071d000000000000000000000000a2",
   "encryption": {
@@ -342,10 +342,63 @@
       "record_hash": "e5eefba9b6f406f7e8bc6c2281c9312f7dd3f6e9583fc8dec1a3ecf2e141c276",
       "body_len": 6,
       "body_hex": "010002000c00"
+    },
+    {
+      "label": "boot_4",
+      "note": "A fourth boot, for the r10 records.",
+      "seq": 32,
+      "record_type": "0x0002",
+      "header_len": 156,
+      "header_hex": "50414c4101009c00020000032000000000000000b0071d000000000000000000000000d4e5eefba9b6f406f7e8bc6c2281c9312f7dd3f6e9583fc8dec1a3ecf2e141c27600000000000000000000000000000000000000000000000000000000000000000062591a020000000030ab91a30ac21800000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "record_hash": "e21ef76a1dd3ad6088fe97286467aa2958e3b0db052b2422763e52d7f7eed9c1"
+    },
+    {
+      "label": "writer_open_4",
+      "note": "WRITER_OPEN (kind 13), as at seq 25.",
+      "seq": 33,
+      "record_type": "0x0012",
+      "header_len": 173,
+      "header_hex": "50414c410100ad00120000032100000000000000b0071d000000000000000000000000d4e21ef76a1dd3ad6088fe97286467aa2958e3b0db052b2422763e52d7f7eed9c1000000000000000000000000000000000000000000000000000000000000000040a4681a020000004072ba91a30ac218000000002a000000871d6de793f872e059b37e8713f5e0ebb1a871cf99243faec1a3aa6d18e4f1f401000d00656e67696e652e6e6174697665",
+      "record_hash": "781097d91375e620c65cd37faa94583edffd5d790e0e4b2cb30c503ba2528586",
+      "body_len": 42,
+      "body_hex": "010002000d00040020006578616d706c652d77726974657220312e303b20696e666572656e6365207238"
+    },
+    {
+      "label": "tool_call_keyed",
+      "note": "TOOL_CALL (kind 8) with a keyed payload digest (r10, profile section 12): EVT_PAYLOAD_KEYED and EVT_PAYLOAD_KEY_ID in place of EVT_PAYLOAD_DIGEST. The record key is derived from this record's seq, boot_id and record_type.",
+      "seq": 34,
+      "record_type": "0x0012",
+      "header_len": 173,
+      "header_hex": "50414c410100ad00120000032200000000000000b0071d000000000000000000000000d4781097d91375e620c65cd37faa94583edffd5d790e0e4b2cb30c503ba2528586000000000000000000000000000000000000000000000000000000000000000080e6771a0200000080b4c991a30ac218000000003f000000191c326da1490748ad783b9459c21ea81e63c2d8cdcca7722b3ea8318b5e29b001000d00656e67696e652e6e6174697665",
+      "record_hash": "e0c582bdbd210cb1433f37156c5b47a7fead4a2cb67daba68fa2e972ff86a929",
+      "body_len": 63,
+      "body_hex": "0100020008000c0009006d61696c2e73656e641b0020006d4bba1f2d5bce97fff4c3ba09e68882423de72de60b2513b8c77b9e888904fa1c00040001000000"
+    },
+    {
+      "label": "tool_result_keyed",
+      "note": "TOOL_RESULT (kind 9) with a keyed payload digest (r10), under the same segment key and its own record key.",
+      "seq": 35,
+      "record_type": "0x0012",
+      "header_len": 173,
+      "header_hex": "50414c410100ad00120000032300000000000000b0071d000000000000000000000000d4e0c582bdbd210cb1433f37156c5b47a7fead4a2cb67daba68fa2e972ff86a9290000000000000000000000000000000000000000000000000000000000000000c028871a02000000c0f6d891a30ac218000000006800000059870192d51891a19cdc89b8a40db588b58e2530e9cd1b4c7c4f349d88b21ac601000d00656e67696e652e6e6174697665",
+      "record_hash": "b7d06529b86866692aea4ed1a0af6aa727cddd1d5dc2403abbdcbf42ac702ba3",
+      "body_len": 104,
+      "body_hex": "01000200090008000800220000000000000009002000e0c582bdbd210cb1433f37156c5b47a7fead4a2cb67daba68fa2e972ff86a9290e00020000001b002000b10a66b5122b055aff53d30eca9cc10ea84f0be530345534907c63dd03cef6491c00040001000000"
+    },
+    {
+      "label": "writer_close_4",
+      "note": "WRITER_CLOSE (kind 12), as at seq 26.",
+      "seq": 36,
+      "record_type": "0x0012",
+      "header_len": 173,
+      "header_hex": "50414c410100ad00120000032400000000000000b0071d000000000000000000000000d4b7d06529b86866692aea4ed1a0af6aa727cddd1d5dc2403abbdcbf42ac702ba30000000000000000000000000000000000000000000000000000000000000000006b961a020000000039e891a30ac2180000000006000000a0f0a0a571d4eb6d7dba58437da43d6f196af288291e13fcb2a353974472954b01000d00656e67696e652e6e6174697665",
+      "record_hash": "e8b7aa278a9ec8a440f67203144e71573a8258f851847458fab30fba20796c5b",
+      "body_len": 6,
+      "body_hex": "010002000c00"
     }
   ],
-  "chain_head": "e5eefba9b6f406f7e8bc6c2281c9312f7dd3f6e9583fc8dec1a3ecf2e141c276",
-  "anchor_head": "e5eefba9b6f406f7e8bc6c2281c9312f7dd3f6e9583fc8dec1a3ecf2e141c276",
+  "chain_head": "e8b7aa278a9ec8a440f67203144e71573a8258f851847458fab30fba20796c5b",
+  "anchor_head": "e8b7aa278a9ec8a440f67203144e71573a8258f851847458fab30fba20796c5b",
   "semantics": {
     "$comment": "Decoded r2/r3 body expectations, so a profile-aware reader can check its tag/kind resolution \u2014 the envelope answers above are checkable with any core verifier.",
     "4": {
@@ -499,6 +552,36 @@
       "rejected": 0
     },
     "reports_refused_rule": "r9: counts are as they stood when the record was written, since the serving layer started. At most three records per route per run: the first refusal at once, the first rejection at once, and the counts once more at the stop if they have moved.",
+    "34": {
+      "kind": 8,
+      "kind_name": "TOOL_CALL",
+      "tool_name": "mail.send",
+      "payload_keyed": "6d4bba1f2d5bce97fff4c3ba09e68882423de72de60b2513b8c77b9e888904fa",
+      "payload_key_id": 1
+    },
+    "35": {
+      "kind": 9,
+      "kind_name": "TOOL_RESULT",
+      "ref_seq": 34,
+      "ref_hash": "e0c582bdbd210cb1433f37156c5b47a7fead4a2cb67daba68fa2e972ff86a929",
+      "outcome": 0,
+      "payload_keyed": "b10a66b5122b055aff53d30eca9cc10ea84f0be530345534907c63dd03cef649",
+      "payload_key_id": 1
+    },
+    "payload_keyed_rule": "r10: keyed = HMAC-SHA-256(k, SHA-256(canonical value)), with k = HMAC-SHA-256(K, 'PALA-1/inference/payload-key' || seq (u64 LE) || boot_id || record_type (u16 LE) || 0x01). A record carries EVT_PAYLOAD_DIGEST or EVT_PAYLOAD_KEYED, never both; seq 8/9 carry the unkeyed form and are byte-identical to their r3 form.",
+    "payload_key": {
+      "key_id": 1,
+      "segment_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "note": "a published test key, the K1 of payload-keyed-digest-vectors.json",
+      "values": {
+        "34": "{\"to\":\"anna.kovalenko@example.org\"}",
+        "35": "{\"status\":\"sent\"}"
+      },
+      "record_key_hex": {
+        "34": "5f5ff515993a91f0eebc6a2614a06b937f4ccb58b2e0bcd7168f7f451e1a1a12",
+        "35": "13907de43bf872f2e00a3a39b9d133b6ab01aeb4ea91dc754aab105603382b4e"
+      }
+    },
     "source_rule": "EVT_SOURCE (0x0011) is present only for a non-default value: 1 (reported-by-client) or, from r7, 2 (derived-from-telemetry); absent means 0 (parsed-from-wire). Seq 8/9 carry no EVT_SOURCE and are byte-identical to their r3 form."
   }
 }

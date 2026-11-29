@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Assault Consulting
 # SPDX-License-Identifier: CC0-1.0
-"""Generate the inference-profile companion vectors (r2–r9 semantics).
+"""Generate the inference-profile companion vectors (r2–r10 semantics).
 
 Deterministic: fixed key, seq-derived nonces, fixed ids and clocks —
 real crypto, fake entropy. Never do this outside a test vector.
@@ -727,13 +727,95 @@ prev = emit(
     body=writer_close_body,
 )
 
+# ─── r10: keyed payload digests (profile §12) ───────────────────────────
+
+# A fourth boot: opened, a tool call and its result whose payload digests
+# are keyed, closed. The segment key is a published test key - the K1 of
+# payload-keyed-digest-vectors.json - and protects nothing.
+import hmac  # noqa: E402
+
+BOOT_ID_4 = bytes.fromhex("b0071d000000000000000000000000d4")
+EVT_PAYLOAD_KEYED = 0x001B
+EVT_PAYLOAD_KEY_ID = 0x001C
+PAYLOAD_LABEL = b"PALA-1/inference/payload-key"
+PAYLOAD_KEY = bytes(range(0x00, 0x20))
+PAYLOAD_KEY_ID = 1
+keyed_args = b'{"to":"anna.kovalenko@example.org"}'  # canonical already (profile §11)
+keyed_result = b'{"status":"sent"}'
+
+
+def fourth_boot(**kw) -> R.Header:
+    return dataclasses.replace(header(**kw), boot_id=BOOT_ID_4)
+
+
+def payload_record_key(seq: int) -> bytes:
+    info = PAYLOAD_LABEL + struct.pack("<Q", seq) + BOOT_ID_4 + struct.pack("<H", R.RT_EVENT)
+    return hmac.new(PAYLOAD_KEY, info + b"\x01", hashlib.sha256).digest()
+
+
+def payload_keyed(seq: int, value: bytes) -> bytes:
+    return hmac.new(payload_record_key(seq), hashlib.sha256(value).digest(),
+                    hashlib.sha256).digest()
+
+
+prev = emit(
+    "boot_4",
+    fourth_boot(record_type=R.RT_BOOT, seq=32, prev=prev),
+    "A fourth boot, for the r10 records.",
+)
+prev = emit(
+    "writer_open_4",
+    fourth_boot(record_type=R.RT_EVENT, seq=33, prev=prev, body=writer_open_body,
+                tlvs=[R.tlv(R.TLV_ORIGIN_ROLE, b"engine.native")]),
+    "WRITER_OPEN (kind 13), as at seq 25.",
+    body=writer_open_body,
+)
+keyed_call_body = R.encode_tlvs([
+    R.tlv(EVT_KIND, u16(KIND_TOOL_CALL)),
+    R.tlv(EVT_TOOL_NAME, b"mail.send"),
+    R.tlv(EVT_PAYLOAD_KEYED, payload_keyed(34, keyed_args)),
+    R.tlv(EVT_PAYLOAD_KEY_ID, u32(PAYLOAD_KEY_ID)),
+])
+keyed_call_hash = prev = emit(
+    "tool_call_keyed",
+    fourth_boot(record_type=R.RT_EVENT, seq=34, prev=prev, body=keyed_call_body,
+                tlvs=[R.tlv(R.TLV_ORIGIN_ROLE, b"engine.native")]),
+    "TOOL_CALL (kind 8) with a keyed payload digest (r10, profile section 12): "
+    "EVT_PAYLOAD_KEYED and EVT_PAYLOAD_KEY_ID in place of EVT_PAYLOAD_DIGEST. The "
+    "record key is derived from this record's seq, boot_id and record_type.",
+    body=keyed_call_body,
+)
+keyed_result_body = R.encode_tlvs([
+    R.tlv(EVT_KIND, u16(KIND_TOOL_RESULT)),
+    R.tlv(EVT_REF_SEQ, struct.pack("<Q", 34)),
+    R.tlv(EVT_REF_HASH, keyed_call_hash),
+    R.tlv(EVT_OUTCOME, u16(OUTCOME_OK)),
+    R.tlv(EVT_PAYLOAD_KEYED, payload_keyed(35, keyed_result)),
+    R.tlv(EVT_PAYLOAD_KEY_ID, u32(PAYLOAD_KEY_ID)),
+])
+prev = emit(
+    "tool_result_keyed",
+    fourth_boot(record_type=R.RT_EVENT, seq=35, prev=prev, body=keyed_result_body,
+                tlvs=[R.tlv(R.TLV_ORIGIN_ROLE, b"engine.native")]),
+    "TOOL_RESULT (kind 9) with a keyed payload digest (r10), under the same segment "
+    "key and its own record key.",
+    body=keyed_result_body,
+)
+prev = emit(
+    "writer_close_4",
+    fourth_boot(record_type=R.RT_EVENT, seq=36, prev=prev, body=writer_close_body,
+                tlvs=[R.tlv(R.TLV_ORIGIN_ROLE, b"engine.native")]),
+    "WRITER_CLOSE (kind 12), as at seq 26.",
+    body=writer_close_body,
+)
+
 chain_head = prev
 
 # ─── self-verify before writing anything ────────────────────────────────
 
 res = R.verify_chain(chain)
 assert res.chain_ok, f"generated chain does not verify: {res}"
-assert res.count == 32
+assert res.count == 37
 assert not res.breaks and not res.gaps and not res.violations
 # the encrypted body round-trips under the spec'd nonce/AAD derivation
 back = AESGCM(KEY).decrypt(R.nonce_for(3), bodies[3][12:],
@@ -742,13 +824,13 @@ assert back == plaintext
 
 out = {
     "$comment": (
-        "Inference-profile companion vectors (r2-r9). Deterministic; real "
+        "Inference-profile companion vectors (r2-r10). Deterministic; real "
         "crypto, fake entropy — never derive keys or ids like this outside "
         "a test vector. ../test-vectors.json is frozen with the core and "
         "is deliberately untouched by these."
     ),
     "profile": "inference",
-    "profile_revision": "r9",
+    "profile_revision": "r10",
     "generator": "gen_inference_vectors.py",
     "boot_id": h(BOOT_ID),
     "encryption": {
@@ -892,6 +974,32 @@ out = {
             "the first refusal at once, the first rejection at once, and the "
             "counts once more at the stop if they have moved."
         ),
+        "34": {
+            "kind": 8, "kind_name": "TOOL_CALL",
+            "tool_name": "mail.send",
+            "payload_keyed": payload_keyed(34, keyed_args).hex(),
+            "payload_key_id": PAYLOAD_KEY_ID,
+        },
+        "35": {
+            "kind": 9, "kind_name": "TOOL_RESULT",
+            "ref_seq": 34, "ref_hash": h(keyed_call_hash), "outcome": 0,
+            "payload_keyed": payload_keyed(35, keyed_result).hex(),
+            "payload_key_id": PAYLOAD_KEY_ID,
+        },
+        "payload_keyed_rule": (
+            "r10: keyed = HMAC-SHA-256(k, SHA-256(canonical value)), with "
+            "k = HMAC-SHA-256(K, 'PALA-1/inference/payload-key' || seq (u64 LE) || "
+            "boot_id || record_type (u16 LE) || 0x01). A record carries "
+            "EVT_PAYLOAD_DIGEST or EVT_PAYLOAD_KEYED, never both; seq 8/9 carry the "
+            "unkeyed form and are byte-identical to their r3 form."
+        ),
+        "payload_key": {
+            "key_id": PAYLOAD_KEY_ID,
+            "segment_key_hex": h(PAYLOAD_KEY),
+            "note": "a published test key, the K1 of payload-keyed-digest-vectors.json",
+            "values": {"34": keyed_args.decode(), "35": keyed_result.decode()},
+            "record_key_hex": {"34": h(payload_record_key(34)), "35": h(payload_record_key(35))},
+        },
         "source_rule": (
             "EVT_SOURCE (0x0011) is present only for a non-default value: 1 "
             "(reported-by-client) or, from r7, 2 (derived-from-telemetry); "

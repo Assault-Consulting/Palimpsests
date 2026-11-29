@@ -111,15 +111,40 @@ def test_profile_digests_are_those_of_the_files_on_disk() -> None:
     extends. The r9 track reads that document at the tag."""
     pinned = _doc_digests(PROFILE)
     for name in PROFILE_INPUTS:
-        if name == "profiles/inference.md":
+        if name in ("profiles/inference.md", "profiles/inference-vectors.json"):
             assert _sha256(name) != pinned[name]
         else:
             assert _sha256(name) == pinned[name], name
 
 
+#: The 32 records of r9 as the 0.15.0 tag holds them: SHA-256 of their JSON,
+#: keys sorted, no whitespace. A later revision appends records; these stay.
+R9_RECORDS = "642cad9757ba6c4dcc3275ddaf2eebc114785a9c55d66ec2f3c36425cc1033fc"
+
+
+def _r9(vectors: dict) -> tuple[list, dict]:
+    records = vectors["records"][:32]
+    semantics = {}
+    for key, value in vectors["semantics"].items():
+        if key.isdigit() and int(key) > 31:
+            continue
+        if key in ("payload_keyed_rule", "payload_key"):  # r10
+            continue
+        semantics[key] = value
+    return records, semantics
+
+
+def test_the_records_of_r9_keep_their_bytes_under_a_later_revision() -> None:
+    vectors = json.loads((SPEC / "profiles" / "inference-vectors.json").read_text(encoding="utf-8"))
+    records, _ = _r9(vectors)
+    canonical = json.dumps(records, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    assert hashlib.sha256(canonical).hexdigest() == R9_RECORDS
+    assert [r["seq"] for r in vectors["records"]] == list(range(len(vectors["records"])))
+
+
 def test_profile_track_reads_the_revision_the_vectors_declare() -> None:
     vectors = json.loads((SPEC / "profiles" / "inference-vectors.json").read_text(encoding="utf-8"))
-    assert vectors["profile_revision"] == "r9"
+    assert vectors["profile_revision"] in ("r9", "r10")
     assert "revision\nr9" in PROFILE or "revision r9" in PROFILE.replace("\n", " ")
     # what r9 says is still there, word for word, under the later revision
     current = (SPEC / "profiles" / "inference.md").read_text(encoding="utf-8")
@@ -129,7 +154,7 @@ def test_profile_track_reads_the_revision_the_vectors_declare() -> None:
 
 def test_profile_pass_bar_states_what_the_vectors_hold() -> None:
     vectors = json.loads((SPEC / "profiles" / "inference-vectors.json").read_text(encoding="utf-8"))
-    records = vectors["records"]
+    records, semantics = _r9(vectors)
     flat = PROFILE.replace("\n", " ")
     assert len(records) == 32 and "32 records" in flat
     assert sum("body_hex" in r for r in records) == 22 and "the 22 records with a body" in flat
@@ -137,15 +162,15 @@ def test_profile_pass_bar_states_what_the_vectors_hold() -> None:
     boots = [0] + [r["seq"] for r in records if r["record_type"] == "0x0002"][1:]
     assert boots == [0, 24, 27] and "they begin at `seq` 0, 24 and 27" in flat
 
-    numbered = [key for key in vectors["semantics"] if key.isdigit()]
+    numbered = [key for key in semantics if key.isdigit()]
     assert f"{len(numbered)} entries — `seq` {', '.join(numbered)}" in flat
 
     for key in numbered:
-        entry = vectors["semantics"][key]
+        entry = semantics[key]
         if "ref_seq" in entry:
             assert records[entry["ref_seq"]]["record_hash"] == entry["ref_hash"], key
 
-    rules = [k for k in vectors["semantics"] if not k.isdigit() and k != "$comment"]
+    rules = [k for k in semantics if not k.isdigit() and k != "$comment"]
     assert rules == re.findall(r"(?m)^\| `([a-z_]+)` \| \| \|$", PROFILE_TEMPLATE)[-len(rules):]
     for rule in rules:
         assert f"`{rule}`" in PROFILE, rule

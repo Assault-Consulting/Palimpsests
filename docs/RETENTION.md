@@ -262,11 +262,29 @@ deployment that logs tool calls about people should plan for them:
   data.** The names of tools and models are operation metadata; a digest
   of what a tool was asked about a person is not.
 
-Until the profile offers a keyed digest, the mitigations are a
-deployment's own: do not hand the chain to parties who should not be
-able to test guesses, or do not report arguments for tools whose
-arguments identify people (an event recorded without a payload digest
-is valid — profile §11).
+**The keyed digest (inference profile r10, §12) removes the first
+three.** `palimpsests serve` writes it by default from 0.16: the digest
+is taken under a key derived for the one record from a segment key kept
+outside the chain, so a guess cannot be confirmed from the chain, equal
+content gives unrelated digests, and destroying the segment key ends
+every test of the digests under it. One record is proved by handing over
+its content and its record key. What it costs: the keys must be kept —
+and kept apart from the chain — for as long as the digests are to prove
+anything, and a segment key is destroyed for all its records at once.
+
+A chain written with unkeyed digests — by 0.15 and earlier, by a bare
+`PalaWriter`, or with `PALIMPSESTS_AUDIT_PAYLOAD_DIGEST=plain` — keeps
+the four properties above. There the mitigations are a deployment's
+own: do not hand the chain to parties who should not be able to test
+guesses, or do not report arguments for tools whose arguments identify
+people (an event recorded without a payload digest is valid — profile
+§11).
+
+**Hand over chain files, not the configuration directory.** The serve
+keeps its chain in the configuration directory and the keys in
+`payload-keys` beneath it. A copy of the whole directory carries the
+keys with the chain; a copy of `serve.pala*` does not, and
+`palimpsests pala bundle` never includes a key.
 
 ### Erasure is the destruction of every copy of the key
 

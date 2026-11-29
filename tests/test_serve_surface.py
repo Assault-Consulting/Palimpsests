@@ -241,7 +241,8 @@ def test_a_dry_run_says_what_would_be_recorded_and_writes_nothing(served):
     assert body["dry_run"] is True
     call, result = body["would_record"]
     assert call == {"record": "TOOL_CALL", "tool": "read_file",
-                    "source": "reported-by-client", "payload_digest": True}
+                    "source": "reported-by-client", "payload_digest": True,
+                    "payload_digest_form": "plain"}
     assert (result["record"], result["outcome"], result["source"]) == (
         "TOOL_RESULT", "ok", "reported-by-client")
     assert all("seq" not in x and "record_hash" not in x for x in body["results"])

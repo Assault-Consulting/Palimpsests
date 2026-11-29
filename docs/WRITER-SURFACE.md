@@ -40,6 +40,10 @@ Beside it:
 
 - `palimpsests.audit.pala.checkpoints.merkle_checkpoint(writer)` — writes
   a `MERKLE` record over the records since the previous one.
+- `palimpsests.audit.payload_keys.PayloadKeyStore` — where the keys of
+  keyed payload digests are kept (§4, "Payload digests"), with
+  `record_key`, `keyed_digest` and `check_disclosure` for the party that
+  discloses or checks one record.
 - `palimpsests.audit.anchors.AnchorStore`, `FileAnchorStore` — the write
   side of an anchor: where a deployment keeps the head it will later
   verify against. They stay in `anchors`, beside the sources that read
@@ -132,7 +136,9 @@ except `session_start`, which returns the session's **span id**
 
 Reading the writer: `head` / `head_hex` (the last record's hash), `seq`
 (the next seq), `path`, `boot_id`, `recovered_tail_bytes`, `durability`
-(the policy in force), and
+(the policy in force), `payload_digest_mode` (`plain` or `keyed`),
+`payload_key_id()` (the `key_id` of the key of the segment being written,
+or `None`), and
 `chain_root()` — the derived root over every record from seq 0, or
 `FrontierUnavailable` when the writer resumed on a later segment with no
 recorded frontier and so cannot state it.
@@ -196,6 +202,41 @@ What follows from it:
   boots are judged by nobody. It exists for a chain that must match one
   written before 0.15 record for record; a deployment has no reason to
   use it.
+
+### Payload digests: plain or keyed
+
+`tool_call(args_digest=…)` and `tool_result(result_digest=…)` take the
+digest the profile defines over the value (§11 of the inference
+profile; `canonical_tool_args_digest`). What the writer puts on the
+chain depends on how it was opened:
+
+| Opened with | On the chain | Who can test a guessed value |
+|---|---|---|
+| `PalaWriter(path)` — **the default of this class** | `EVT_PAYLOAD_DIGEST`: the digest as given (r3) | anyone who holds the chain |
+| `PalaWriter(path, payload_keys=PayloadKeyStore(dir))` | `EVT_PAYLOAD_KEYED` and `EVT_PAYLOAD_KEY_ID` (r10, profile §12) | only a holder of the key |
+
+Keyed, the writer derives a key for the one record from the key of the
+segment it is writing — under its lock, where the record's `seq` is
+settled — and writes the HMAC of the digest under it. Two records with
+the same value, in one chain or in two, carry unrelated digests. The
+caller passes the same digest either way.
+
+- **One key per segment.** A cut (`rotate`, or a `RotationPolicy`) takes
+  a new key under a new `key_id`. A writer that resumes a segment uses
+  the key that segment was using.
+- **The store is not the chain's directory.** A key beside the chain
+  goes wherever the chain goes; `PayloadKeyStore` takes a directory of
+  its own and the serve refuses to start with the two equal.
+- **A key that is gone is not replaced under its id.** If the store no
+  longer holds the key of the segment being resumed, the writer goes on
+  under a new key and a new `key_id`. The digests under the old id can
+  then be checked by no one; the writer writes no `KEY_SHRED` for a key
+  it merely cannot find.
+- **`palimpsests serve` writes keyed digests by default**, a bare
+  `PalaWriter` plain ones: a library that started creating key files in
+  a user's configuration directory on its own would be a surprise, and a
+  chain written by this class without a store is byte-for-byte what 0.15
+  wrote.
 
 ### Durability: when a record is on stable storage
 
