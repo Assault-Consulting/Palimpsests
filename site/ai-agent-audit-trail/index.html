@@ -39,7 +39,7 @@
       "description": "An AI agent acts through tools: it reads files, runs commands, sends requests. An audit trail is the record of those actions that someone else can check later.",
       "url": "https://palimpsests.dev/ai-agent-audit-trail/",
       "inLanguage": "en",
-      "dateModified": "2026-11-26",
+      "dateModified": "2026-11-29",
       "author": {
         "@id": "https://palimpsests.dev/#org"
       },
@@ -84,7 +84,7 @@
           "name": "Does the trail store prompts or the contents of tool calls?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. Arguments and results are stored as SHA-256 fingerprints. Their contents never enter the trail."
+            "text": "No. Arguments and results are stored as fingerprints, and their contents never enter the trail. From version 0.16 the fingerprints are keyed, so someone who holds the trail cannot confirm a guessed argument without a key that stays with you. Earlier versions wrote plain SHA-256 fingerprints, which a guess can be tested against."
           }
         },
         {
@@ -161,7 +161,7 @@
 <span class="eyebrow">AI agents · audit trail</span>
 <h1 class="display">An audit trail for AI agents: what it is and how to keep one</h1>
 <p class="lede">An AI agent acts through tools: it reads files, runs commands, sends requests. An audit trail is the record of those actions that someone else can check later.</p>
-<p class="updated">Updated <time datetime="2026-11-26">26 November 2026</time></p>
+<p class="updated">Updated <time datetime="2026-11-29">29 November 2026</time></p>
 <h2 id="what-an-agent-does-that-is-worth-recording">What an agent does that is worth recording</h2>
 <p>A model produces text. An agent does things: it reads a file, runs a command, calls an API, writes to a database. Each of those is a tool call, and the tool call is the moment the agent touches something outside itself.</p>
 <p>So the question after the fact is rarely "what did the model say". It is "what did the agent do, in what order, and did each thing work". An audit trail answers that.</p>
@@ -181,7 +181,8 @@
   <li><b>When</b>: a counter that always runs, and the date together with how far the clock can be believed.</li>
   <li><b>What went wrong around it</b>: a restart, a writer that stopped without closing, reports that were refused. A gap that is written down is one you can explain later.</li>
 </ul>
-<p>The contents are not stored. Arguments and results go in as fingerprints, so the trail shows that something happened and lets you prove what it was if you kept it, without the trail itself holding private data.</p>
+<p>The contents are not stored. Arguments and results go in as fingerprints, so the trail shows that something happened and lets you prove what it was if you kept it, without the trail itself holding the content.</p>
+<p>A plain fingerprint has one weakness: someone holding the trail can test a guess against it, and an e-mail address or a file path is easy to guess. From version 0.16 the server writes keyed fingerprints instead. The key stays with you, outside the trail, and is different for every record. Without it a guess cannot be tested. To prove one record you hand over its content and that record's key, and nothing else is revealed.</p>
 <h2 id="three-ways-to-connect-an-agent">Three ways to connect an agent</h2>
 <p><b>A hook in the client.</b> Some clients can report each tool call as it happens. This is the closest view of what the agent ran.</p>
 <ul>
@@ -220,7 +221,7 @@
 <h3 id="is-an-audit-trail-the-same-as-tracing-or-observability">Is an audit trail the same as tracing or observability?</h3>
 <p>No. Tracing tells the team that runs a system where time and money went, and is usually kept for days or weeks. An audit trail tells someone outside the team what happened, in a form they can check, and it is kept for months or years. One does not replace the other.</p>
 <h3 id="does-the-trail-store-prompts-or-the-contents-of-tool-calls">Does the trail store prompts or the contents of tool calls?</h3>
-<p>No. Arguments and results are stored as SHA-256 fingerprints. Their contents never enter the trail.</p>
+<p>No. Arguments and results are stored as fingerprints, and their contents never enter the trail. From version 0.16 the fingerprints are keyed, so someone who holds the trail cannot confirm a guessed argument without a key that stays with you. Earlier versions wrote plain SHA-256 fingerprints, which a guess can be tested against.</p>
 <h3 id="does-it-work-when-the-model-runs-in-the-cloud">Does it work when the model runs in the cloud?</h3>
 <p>Yes. What is recorded is the agent's tool calls on your machine, not the model. The trail stays on your hardware whether the model is local or behind an API.</p>
 <h3 id="can-the-owner-of-the-trail-rewrite-it">Can the owner of the trail rewrite it?</h3>

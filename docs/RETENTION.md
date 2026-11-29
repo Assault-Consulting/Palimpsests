@@ -280,11 +280,17 @@ guesses, or do not report arguments for tools whose arguments identify
 people (an event recorded without a payload digest is valid — profile
 §11).
 
-**Hand over chain files, not the configuration directory.** The serve
-keeps its chain in the configuration directory and the keys in
-`payload-keys` beneath it. A copy of the whole directory carries the
-keys with the chain; a copy of `serve.pala*` does not, and
-`palimpsests pala bundle` never includes a key.
+**The keys are kept beside the configuration directory, not in it.**
+The serve's chain is in the configuration directory
+(`~/.config/palimpsests`); its payload keys are in the directory next
+to it (`~/.config/palimpsests-keys`, or wherever
+`PALIMPSESTS_AUDIT_PAYLOAD_KEYS` says). A copy or a backup of the
+configuration directory therefore carries no key, and
+`palimpsests pala bundle` never includes one. Two things follow for an
+operator: the key directory is backed up on its own, to a place the
+chain's readers cannot reach; and a machine moved without it keeps a
+chain that verifies and digests that prove nothing —
+`palimpsests doctor` reports the missing key.
 
 ### Erasure is the destruction of every copy of the key
 

@@ -38,7 +38,7 @@
       "description": "What Article 12 of the EU AI Act asks of high-risk AI systems, from when, the fines, and the record-keeping Palimpsests supplies on your own hardware.",
       "url": "https://palimpsests.dev/eu-ai-act-article-12/",
       "inLanguage": "en",
-      "dateModified": "2026-11-26",
+      "dateModified": "2026-11-29",
       "author": {
         "@id": "https://palimpsests.dev/#org"
       },
@@ -143,7 +143,7 @@
       <span class="eyebrow">EU AI Act · Art. 12, 19, 26(6), 99</span>
       <h1 class="display">EU AI Act Article 12: automatic logging for high-risk AI systems</h1>
       <p class="lede">Under Article 12 of the EU AI Act, high-risk AI systems must record events automatically over their lifetime, and those logs must be kept for at least six months; for the systems listed in Annex III this applies from 2 December 2027. Palimpsests supplies that record-keeping as a tamper-evident log on your own hardware; the rest of the Act stays with you.</p>
-      <p class="updated">Updated <time datetime="2026-11-26">26 November 2026</time></p>
+      <p class="updated">Updated <time datetime="2026-11-29">29 November 2026</time></p>
 
       <h2 id="asks">What the Act asks</h2>
       <ul>
@@ -231,7 +231,7 @@
         <tbody>
           <tr><td><b>(a) Period of each use (start/end)</b><span class="map__how"><code>SPAN_START</code> / <code>SPAN_END</code>; <code>wall_clock_ns</code> (Unix epoch, UTC) qualified by an explicit <code>time_trust</code> field; per-record <code>monotonic_ns</code>; verifier-side boot-scoped monotonic/clock drift advisories</span></td><td class="map__status">Shipped in 0.8</td></tr>
           <tr><td><b>(b) Reference data identification</b><span class="map__how">Stronger than an identifier: SHA-256 digest of the weights file plus configuration digest</span></td><td class="map__status">Shipped in 0.7</td></tr>
-          <tr><td><b>(c) Input data</b><span class="map__how">Hash-by-default design: bodies in the inference profile are metadata-only; <code>body_digest</code> always present; raw payloads are never written by default. Retention of raw payloads, where required, is a deployer-side policy outside the log. Encrypted-payload profiles support cryptographic erasure (§4.4). The design position is stated in docs/RETENTION.md §5</span></td><td class="map__status">Shipped in 0.7</td></tr>
+          <tr><td><b>(c) Input data</b><span class="map__how">Hash-by-default design: bodies in the inference profile are metadata-only; <code>body_digest</code> always present; raw payloads are never written by default. Retention of raw payloads, where required, is a deployer-side policy outside the log. Encrypted-payload profiles support cryptographic erasure (§4.4). From 0.16 the digest of a tool's arguments and result is keyed by default (inference profile r10, §12): under a key kept outside the log and different for every record, so that a holder of the log cannot test a guessed input against it; one record is proved by disclosing its key, and a segment's key is destroyed with a <code>KEY_SHRED</code> record noting it. The design position is stated in docs/RETENTION.md §5</span></td><td class="map__status">Shipped in 0.7</td></tr>
           <tr><td><b>(d) Identification of natural persons involved in verification (Art. 14(5))</b><span class="map__how">Pseudonymous <code>operator_id</code> (<code>EVT_OPERATOR_ID</code>, 16 bytes) on <code>OVERSIGHT_ACK</code> records; the mapping from identifier to person remains with the deployer — no PII enters the log</span></td><td class="map__status">Shipped in 0.8</td></tr>
         </tbody>
       </table></div>

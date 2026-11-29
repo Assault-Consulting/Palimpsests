@@ -27,7 +27,7 @@ difference is the mark. A wire-parsed pair is the runtime's observation. A
 pair reported from here is the client's assertion, faithfully recorded —
 the chain proves the report and its digests, not that the tool ran.
 Arguments and tool outputs are sent to the serve, which stores only their
-digests; content never enters the chain. A digest of a predictable value can still be confirmed by someone who guesses the value ([what a digest still tells](../../docs/RETENTION.md#what-a-digest-still-tells)).
+digests; content never enters the chain. From 0.16 the serve keys these digests, so a guessed value cannot be confirmed from the chain; an unkeyed digest of a predictable value can be ([what a digest still tells](../../docs/RETENTION.md#what-a-digest-still-tells)).
 
 ## Install
 

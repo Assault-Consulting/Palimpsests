@@ -37,6 +37,7 @@ __all__ = [
     "ROTATE_AGE_VAR",
     "ROTATE_BYTES_VAR",
     "ROTATE_RECORDS_VAR",
+    "default_payload_keys_dir",
     "live_chain_path",
     "payload_keys_from_env",
     "rotation_from_env",
@@ -60,9 +61,9 @@ RETENTION_VAR = "PALIMPSESTS_AUDIT_RETENTION"
 #: default; inference profile r10, section 12) or ``plain`` (the unkeyed
 #: SHA-256 of r3, which anyone holding the chain can test a guess against).
 PAYLOAD_DIGEST_VAR = "PALIMPSESTS_AUDIT_PAYLOAD_DIGEST"
-#: Where the keys of keyed payload digests are kept, if not
-#: ``payload-keys`` under the configuration directory. Never the directory
-#: the chain is in.
+#: Where the keys of keyed payload digests are kept, if not the directory
+#: beside the configuration directory (:func:`default_payload_keys_dir`).
+#: Never the directory the chain is in.
 PAYLOAD_KEYS_VAR = "PALIMPSESTS_AUDIT_PAYLOAD_KEYS"
 
 _SIZES = {"": 1, "kib": 1 << 10, "mib": 1 << 20, "gib": 1 << 30}
@@ -121,14 +122,32 @@ def rotation_from_env(environ: Mapping[str, str]):
         raise ValueError(f"the rotation policy cannot be used: {exc}") from exc
 
 
+def default_payload_keys_dir() -> Path:
+    """Where the serve keeps its payload keys unless told otherwise.
+
+    **Beside** the configuration directory, not inside it:
+    ``~/.config/palimpsests`` gives ``~/.config/palimpsests-keys``. The
+    chain is in the configuration directory, so a key directory beneath
+    it would be copied, backed up and handed over with the chain — and a
+    key that travels with the chain hides nothing from whoever receives
+    both.
+    """
+    from palimpsests.core import default_config_dir
+
+    config = default_config_dir()
+    if not config.name:  # a filesystem root has no name to put "-keys" after
+        return Path.home() / ".palimpsests-keys"
+    return config.with_name(config.name + "-keys")
+
+
 def payload_keys_from_env(environ: Mapping[str, str], chain_dir: Path, default_dir: Path):
     """The key store for keyed payload digests, or ``None`` for plain ones.
 
     Keyed unless the environment says ``plain``. Raises ``ValueError``
     naming the variable for a value that is neither, and for a key
-    directory that is the chain's own: a key that lies beside the chain
-    goes wherever the chain is copied, and then hides nothing from
-    whoever receives it. The serve does not start.
+    directory that is the chain's own or lies inside it: such a key goes
+    wherever the chain's directory is copied, and then hides nothing
+    from whoever receives it. The serve does not start.
     """
     from palimpsests.audit.payload_keys import PayloadKeyStore
 
@@ -141,19 +160,21 @@ def payload_keys_from_env(environ: Mapping[str, str], chain_dir: Path, default_d
             "payload digest; use keyed or plain")
     chosen = (environ.get(PAYLOAD_KEYS_VAR) or "").strip()
     directory = Path(chosen).expanduser() if chosen else default_dir
-    if _same_directory(directory, chain_dir):
+    if _inside(directory, chain_dir):
         raise ValueError(
-            f"{PAYLOAD_KEYS_VAR}={chosen!r} is the directory the audit chain is in "
-            f"({chain_dir}): payload keys kept beside the chain travel with it. Name "
-            f"another directory, or unset the variable to use {default_dir}")
+            f"{PAYLOAD_KEYS_VAR}={chosen!r} is, or lies inside, the directory the audit "
+            f"chain is in ({chain_dir}): payload keys kept there travel with it. Name a "
+            f"directory outside it, or unset the variable to use {default_dir}")
     return PayloadKeyStore(directory)
 
 
-def _same_directory(a: Path, b: Path) -> bool:
+def _inside(directory: Path, parent: Path) -> bool:
+    """Whether ``directory`` is ``parent`` or anywhere beneath it."""
     try:
-        return a.resolve() == b.resolve()
+        directory, parent = directory.resolve(), parent.resolve()
     except OSError:
-        return a.absolute() == b.absolute()
+        directory, parent = directory.absolute(), parent.absolute()
+    return directory == parent or parent in directory.parents
 
 
 def live_chain_path(base: Path) -> Path:

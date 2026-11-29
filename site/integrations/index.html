@@ -83,7 +83,7 @@
           "name": "Is the content of a tool call stored in the log?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. Arguments and results are stored as SHA-256 digests of a canonical form. Their content never enters the chain. A digest is a fingerprint, not a secret: someone who holds the chain and guesses a predictable value, such as an e-mail address, can confirm the guess."
+            "text": "No. Arguments and results are stored as digests of a canonical form. Their content never enters the chain. From version 0.16 the digests are keyed: the key stays outside the chain, so someone who holds the chain cannot confirm a guessed value. Earlier versions wrote plain SHA-256 digests, which a guess of a predictable value, such as an e-mail address, can be tested against."
           }
         },
         {
@@ -166,7 +166,7 @@
       <h2 id="start">Before you start</h2>
       <pre><code>pip install 'palimpsests[serve]'
 palimpsests-serve --api-key "$PALIMPSESTS_SERVE_API_KEY"   # http://127.0.0.1:11435</code></pre>
-      <p>Every integration below reports to this local server, which writes each tool call and its result into a PALA-1 chain. Arguments and results are stored as SHA-256 digests of a canonical form; their content never enters the chain. The key is optional on a machine only you use, and recommended anywhere else. Since 0.13.1 <code>palimpsests serve --api-key …</code> takes it the same way; in 0.13.0 only <code>palimpsests-serve</code> did.</p>
+      <p>Every integration below reports to this local server, which writes each tool call and its result into a PALA-1 chain. Arguments and results are stored as digests of a canonical form — keyed from version 0.16, plain SHA-256 before; their content never enters the chain. The key is optional on a machine only you use, and recommended anywhere else. Since 0.13.1 <code>palimpsests serve --api-key …</code> takes it the same way; in 0.13.0 only <code>palimpsests-serve</code> did.</p>
       <p>Every integration below has a recorded run on real traffic — a real client and a real model — with what reached the chain and what did not: <a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/docs/specs/pala-1/independent-runs" rel="noopener">run records R1–R5</a>.</p>
 
       <h2 id="proves">What a reported record proves</h2>
@@ -231,7 +231,7 @@ litellm.callbacks = [PalimpsestsAudit()]</code></pre>
         <h3>Which AI agents can Palimpsests record?</h3>
         <p>Claude Code through its HTTP hooks, Codex through a one-file command hook, any framework that emits OpenTelemetry GenAI execute_tool spans, LiteLLM through a callback, MCP servers that speak stdio through a proxy, and OpenCode through a plugin. Each has a recorded run on real traffic.</p>
         <h3>Is the content of a tool call stored in the log?</h3>
-        <p>No. Arguments and results are stored as SHA-256 digests of a canonical form. Their content never enters the chain. A digest is a fingerprint, not a secret: someone who holds the chain and guesses a predictable value, such as an e-mail address, can confirm the guess.</p>
+        <p>No. Arguments and results are stored as digests of a canonical form. Their content never enters the chain. From version 0.16 the digests are keyed: the key stays outside the chain, so someone who holds the chain cannot confirm a guessed value. Earlier versions wrote plain SHA-256 digests, which a guess of a predictable value, such as an e-mail address, can be tested against.</p>
         <h3>Does a recorded tool call prove the tool ran?</h3>
         <p>No. A record marked reported-by-client proves that a client reported a call and a result, and when. A result of ok means a result came back, never that the action succeeded; where the recorder cannot tell a failure from a success the result is marked unobserved.</p>
         <h3>Does it work when the model runs in the cloud?</h3>

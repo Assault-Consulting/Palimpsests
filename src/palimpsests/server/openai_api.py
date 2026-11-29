@@ -1094,6 +1094,7 @@ def default_audit():
     # declared for the closed ones. Read like the durability policy: a
     # value that cannot be read stops the serve.
     from palimpsests.server.chain_config import (
+        default_payload_keys_dir,
         live_chain_path,
         payload_keys_from_env,
         rotation_from_env,
@@ -1110,7 +1111,7 @@ def default_audit():
     # their own, never the chain's.
     try:
         payload_keys = payload_keys_from_env(
-            os.environ, base.parent, default_config_dir() / "payload-keys")
+            os.environ, base.parent, default_payload_keys_dir())
     except ValueError as exc:
         raise ServeChainUnavailable(str(exc)) from exc
     try:
