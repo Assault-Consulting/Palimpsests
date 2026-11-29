@@ -28,6 +28,7 @@ Commands:
 from __future__ import annotations
 
 import json
+import os
 import palimpsests
 import struct
 import sys
@@ -1199,6 +1200,290 @@ def pala_consistency_verify_cmd(
         raise typer.Exit(EXIT_VERIFIED)
     typer.secho("INCONSISTENT: the path does not connect the roots", fg=typer.colors.RED, err=True)
     raise typer.Exit(EXIT_VIOLATION)
+
+
+def _payload_keys_dir(keys: str | None) -> Path:
+    """Where the payload keys are: the option, the serve's setting, or its default."""
+    from palimpsests.core import default_config_dir
+    from palimpsests.server.chain_config import PAYLOAD_KEYS_VAR
+
+    chosen = keys or (os.environ.get(PAYLOAD_KEYS_VAR) or "").strip()
+    return Path(chosen).expanduser() if chosen else default_config_dir() / "payload-keys"
+
+
+def _payload_view(file: str, seq: int):
+    """The payload digest view of one record, or an UNDECIDED exit."""
+    from palimpsests.audit.reader import AuditReader, decode_payload_digest
+
+    try:
+        with AuditReader.open(file) as reader:
+            record = reader.record_by_seq(seq)
+            view = decode_payload_digest(record) if record is not None else None
+            header = record.header if record is not None else None
+    except (OSError, ValueError) as e:
+        typer.echo(f"UNDECIDED: cannot read {file}: {e}", err=True)
+        raise typer.Exit(EXIT_UNREADABLE) from e
+    if record is None:
+        typer.echo(f"UNDECIDED: {file} has no record with seq {seq}", err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+    if view is None or header is None:
+        typer.echo(f"UNDECIDED: the record at seq {seq} is not a tool call or a tool result",
+                   err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+    if view.problem is not None:
+        typer.echo(f"UNDECIDED: the payload digest at seq {seq} is malformed "
+                   f"({view.problem})", err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+    return view, header
+
+
+def _declared_destroyed(file: str, key_id: int) -> int | None:
+    """The seq of a KEY_SHRED in this file that names ``key_id``, or None."""
+    from palimpsests.audit.pala.codec import RT_KEY_SHRED
+    from palimpsests.audit.reader import AuditReader, decode_shred
+
+    with AuditReader.open(file) as reader:
+        for record in reader.records():
+            if record.record_type == RT_KEY_SHRED:
+                note = decode_shred(record)
+                if note is not None and note.key_id == key_id:
+                    return record.seq
+    return None
+
+
+@pala_app.command("payload-key")
+def pala_payload_key_cmd(
+    file: str = typer.Argument(..., help="A PALA-1 file container."),
+    seq: int = typer.Option(..., "--seq", help="The seq of a TOOL_CALL or TOOL_RESULT."),
+    keys: str = typer.Option(
+        None, "--keys",
+        help="The directory of payload keys (default: the serve's).",
+    ),
+) -> None:
+    """Print the key of ONE record's keyed payload digest — for its owner.
+
+    Whoever receives this key and the value can check that the record
+    commits to that value (`pala payload-check --record-key`). The key
+    opens this record only: it says nothing about the segment key or
+    about any other record. The segment key itself is never printed.
+
+    \b
+    Exit codes:
+      0  the record key is on stdout, 64 hex characters
+      3  UNDECIDED — no such record, not a keyed digest, or the segment
+         key is not in the store (lost, or destroyed)
+    """
+    from palimpsests.audit.payload_keys import PayloadKeyStore, record_key
+
+    view, header = _payload_view(file, seq)
+    if view.form != "keyed":
+        why = ("is unkeyed: anyone can check it without a key" if view.form == "plain"
+               else "carries no payload digest")
+        typer.echo(f"UNDECIDED: the record at seq {seq} {why}", err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+    store = PayloadKeyStore(_payload_keys_dir(keys))
+    if view.key_id in store.shredded():
+        typer.echo(f"UNDECIDED: the key with key_id {view.key_id} was destroyed", err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+    segment_key = store.load(view.key_id)
+    if segment_key is None:
+        typer.echo(f"UNDECIDED: no key with key_id {view.key_id} in {store.directory}",
+                   err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+    typer.echo(record_key(segment_key, header.seq, header.boot_id, header.record_type).hex())
+
+
+@pala_app.command("payload-check")
+def pala_payload_check_cmd(
+    file: str = typer.Argument(..., help="A PALA-1 file container."),
+    seq: int = typer.Option(..., "--seq", help="The seq of a TOOL_CALL or TOOL_RESULT."),
+    value: str = typer.Option(
+        ..., "--value",
+        help="A file holding the tool's arguments or result, as JSON.",
+    ),
+    record_key_hex: str = typer.Option(
+        None, "--record-key",
+        help="The record's key, 64 hex characters, as its owner disclosed it "
+        "(`pala payload-key`). Not needed for an unkeyed digest.",
+    ),
+    raw: bool = typer.Option(
+        False, "--raw",
+        help="Digest the file's bytes as they are, for a value that was recorded as bytes.",
+    ),
+    keys: str = typer.Option(
+        None, "--keys",
+        help="The directory of payload keys, for the owner checking without --record-key.",
+    ),
+) -> None:
+    """Check that a record's payload digest is that of a given value.
+
+    For an unkeyed digest no key is needed. For a keyed one (inference
+    profile r10, section 12) the record's key is: disclosed by the owner,
+    or derived from the owner's own key store. A MATCH says the record
+    commits to this value; it says nothing about any other record.
+
+    \b
+    Exit codes:
+      0  MATCH
+      1  MISMATCH — the record commits to another value, or the key is not
+         this record's
+      3  UNDECIDED — no digest on the record, no key to check with (lost,
+         or destroyed), a key that is not 32 bytes, or a value with no
+         canonical form
+    """
+    import hashlib
+    from palimpsests.audit.canonical_json import loads
+    from palimpsests.audit.pala_writer import _tool_payload_digest
+    from palimpsests.audit.payload_keys import (
+        KEY_LEN,
+        PayloadKeyStore,
+        check_disclosure,
+        record_key,
+    )
+
+    view, header = _payload_view(file, seq)
+    if view.form == "none" or view.digest is None:
+        typer.echo(f"UNDECIDED: the record at seq {seq} carries no payload digest", err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+    try:
+        data = Path(value).read_bytes()
+        digest = hashlib.sha256(data).digest() if raw else _tool_payload_digest(
+            loads(data.decode("utf-8")))
+    except (OSError, ValueError) as e:
+        typer.echo(f"UNDECIDED: cannot read the value from {value}: {e}", err=True)
+        raise typer.Exit(EXIT_UNREADABLE) from e
+    if digest is None:
+        typer.echo("UNDECIDED: the value has no canonical form (inference profile "
+                   "section 11), so no digest of it exists", err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+
+    if view.form == "plain":
+        matches = digest == view.digest
+    else:
+        if record_key_hex is not None:
+            try:
+                k = bytes.fromhex(record_key_hex.strip())
+            except ValueError:
+                k = b""
+            if len(k) != KEY_LEN:
+                typer.echo("UNDECIDED: a record key is 32 bytes (64 hex characters); "
+                           "this one is refused, not tried", err=True)
+                raise typer.Exit(EXIT_UNREADABLE)
+        else:
+            store = PayloadKeyStore(_payload_keys_dir(keys))
+            segment_key = store.load(view.key_id)
+            if segment_key is None:
+                declared = _declared_destroyed(file, view.key_id)
+                if view.key_id in store.shredded() or declared is not None:
+                    where = f" (KEY_SHRED at seq {declared})" if declared is not None else ""
+                    why = f"the key with key_id {view.key_id} was destroyed{where}"
+                else:
+                    why = (f"this digest is keyed (key_id {view.key_id}) and no key was "
+                           "given; ask its owner for the record key")
+                typer.echo(f"UNDECIDED: {why}", err=True)
+                raise typer.Exit(EXIT_UNREADABLE)
+            k = record_key(segment_key, header.seq, header.boot_id, header.record_type)
+        matches = check_disclosure(view.digest, k, digest)
+    if matches:
+        typer.secho(f"MATCH: the record at seq {seq} commits to this value "
+                    f"({view.form} digest)", fg=typer.colors.GREEN)
+        raise typer.Exit(EXIT_VERIFIED)
+    typer.secho(f"MISMATCH: the record at seq {seq} does not commit to this value"
+                + (" under this key" if view.form == "keyed" else ""),
+                fg=typer.colors.RED, err=True)
+    raise typer.Exit(EXIT_VIOLATION)
+
+
+_SHRED_REASONS = {"unspecified": 0, "legal_erasure": 1, "retention_expiry": 2, "policy": 3}
+
+
+@pala_app.command("payload-shred")
+def pala_payload_shred_cmd(
+    key_id: int = typer.Option(..., "--key-id", help="The key_id of the segment key to destroy."),
+    chain: str = typer.Option(
+        None, "--chain",
+        help="The chain file to note the destruction in (default: the serve's live segment).",
+    ),
+    keys: str = typer.Option(
+        None, "--keys", help="The directory of payload keys (default: the serve's)."
+    ),
+    reason: str = typer.Option(
+        "unspecified", "--reason",
+        help="unspecified, legal_erasure, retention_expiry or policy.",
+    ),
+    detail: str = typer.Option(
+        None, "--detail", help="A ticket or request reference, at most 200 bytes. Metadata only."
+    ),
+) -> None:
+    """Destroy the key of a segment's keyed payload digests, and note it on the chain.
+
+    After this, nobody can check the payload digests written under that
+    key - except a party that was handed a record key earlier. The key
+    file is destroyed FIRST and checked to be gone; a KEY_SHRED record
+    with this key_id is written after, so the record states what was
+    done. It cannot be undone.
+
+    The serve holds its chain while it runs: stop it first. A destruction
+    interrupted before its record was written is noted at the next start
+    of the serve, or of this command.
+
+    This destroys the copy in this key store. Backups, snapshots and any
+    other copy of the key are yours to destroy; the record cannot show
+    that they were.
+
+    \b
+    Exit codes:
+      0  destroyed and noted (or already destroyed)
+      3  nothing done — no such key, the chain is being written by another
+         process, or it could not be opened
+    """
+    from palimpsests.audit.pala_writer import ChainLocked, PalaWriter
+    from palimpsests.audit.payload_keys import (
+        PayloadKeyStore,
+        complete_pending_shreds,
+        shred_payload_key,
+    )
+
+    if reason not in _SHRED_REASONS:
+        typer.echo(f"error: --reason is one of {', '.join(_SHRED_REASONS)}", err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+    store = PayloadKeyStore(_payload_keys_dir(keys))
+    known = key_id in store.key_ids() or key_id in store.shredded()
+    if not known:
+        typer.echo(f"error: no payload key with key_id {key_id} in {store.directory}", err=True)
+        raise typer.Exit(EXIT_UNREADABLE)
+    if chain is None:
+        from palimpsests.core import default_config_dir
+        from palimpsests.server.chain_config import live_chain_path
+
+        try:
+            chain = str(live_chain_path(default_config_dir() / "serve.pala"))
+        except ValueError as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(EXIT_UNREADABLE) from e
+    try:
+        writer = PalaWriter.open_existing(chain)
+    except ChainLocked as e:
+        typer.echo(f"error: {e}. Stop the serve, then run this again: nothing was destroyed.",
+                   err=True)
+        raise typer.Exit(EXIT_UNREADABLE) from e
+    except (OSError, ValueError) as e:
+        typer.echo(f"error: cannot open {chain}: {e}. Nothing was destroyed.", err=True)
+        raise typer.Exit(EXIT_UNREADABLE) from e
+    with writer:
+        writer.boot()
+        if writer.recovered_tail_bytes:
+            writer.recovery_truncated_tail()
+        finished = complete_pending_shreds(writer, store)
+        if key_id in store.key_ids():
+            shred_payload_key(writer, store, key_id, reason=_SHRED_REASONS[reason],
+                              detail=detail)
+            typer.echo(f"destroyed: the key with key_id {key_id}; KEY_SHRED written to {chain}")
+        elif key_id in finished:
+            typer.echo(f"noted: the key with key_id {key_id} was already destroyed; its "
+                       f"KEY_SHRED is now written to {chain}")
+        else:
+            typer.echo(f"nothing to do: the key with key_id {key_id} was destroyed before")
 
 
 @pala_app.command("export")

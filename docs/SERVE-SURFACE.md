@@ -162,6 +162,13 @@ reply to it, are the same in either form.
 - **A key that is gone.** If the key of the segment being continued is
   not in the store at start, the serve goes on under a new key and a new
   `key_id`. Digests under the old one can then be checked by no one.
+- **Proving one record, destroying a key.** `palimpsests pala
+  payload-key` prints the key of one record for its owner to hand over,
+  `pala payload-check` checks a value against a record, and
+  `pala payload-shred` destroys a segment's key and writes `KEY_SHRED` —
+  with the serve stopped ([RETENTION.md](RETENTION.md) §5). A destruction
+  that was interrupted before its record is noted when the serve next
+  starts.
 - **The keys are not part of the chain.** `palimpsests pala bundle` and
   a copy of the chain's files carry none. A copy of the whole
   configuration directory carries all of them.

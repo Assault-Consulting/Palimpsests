@@ -79,9 +79,11 @@ function:
   only add (profile §9.1). **r10** is now the revision 1.0 implements: it
   adds a keyed payload digest (§12), because the unkeyed one can be
   tested against a guess. r10 is specified with its vectors and the
-  writer emits it (keyed by default in `palimpsests serve`); reading a
-  keyed digest back — the profile decoder, disclosure and its check on
-  the command line — and destroying a key follow before 1.0.
+  writer emits it (keyed by default in `palimpsests serve`); the reader
+  decodes both forms, and one record is disclosed, checked and its
+  segment key destroyed from the command line (`pala payload-key`,
+  `payload-check`, `payload-shred`). Left before 1.0: a track for r10 in
+  the verification kit, with the release that carries it.
 - **A long run.** A serve left writing for days, with rotation and
   retention, read back whole.
 - **The deprecated names removed** — the two listed in

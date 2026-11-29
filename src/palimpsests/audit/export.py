@@ -48,7 +48,11 @@ from palimpsests.audit._header_fields import span
 from palimpsests.audit.pala import KNOWN_RECORD_TYPES, MalformedRecord, body_digest_of, iter_records
 from palimpsests.audit.pala.codec import record_hash
 from palimpsests.audit.pala.incremental import IncrementalVerifier
-from palimpsests.audit.reader import decode_record, decode_reports_refused
+from palimpsests.audit.reader import (
+    decode_payload_digest,
+    decode_record,
+    decode_reports_refused,
+)
 from typing import TYPE_CHECKING, TextIO
 
 if TYPE_CHECKING:
@@ -121,6 +125,17 @@ def _line(dr, hb: bytes, body_len: int, body_matches: bool) -> dict[str, object]
         # whose failure the recording vantage could not see.
         line["outcome"] = dr.outcome
         line["outcome_name"] = dr.outcome_name
+    payload = decode_payload_digest(dr)
+    if payload is not None:
+        # r3/r10: which form of payload digest a tool event carries. For
+        # "keyed" the digest can be checked only with that record's key.
+        line["payload_digest"] = {
+            "form": payload.form,
+            "digest": payload.digest.hex() if payload.digest is not None else None,
+            "key_id": payload.key_id,
+        }
+        if payload.problem is not None:
+            line["payload_digest"]["problem"] = payload.problem
     refused = decode_reports_refused(dr)
     if refused is not None:
         # r9: what the serving layer had counted on one reporting route

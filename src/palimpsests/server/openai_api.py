@@ -1144,6 +1144,12 @@ def default_audit():
     audit = NativeAudit(writer)
     audit.rotation = rotation  # for the status route and the startup line
     audit.payload_keys = payload_keys
+    if payload_keys is not None:
+        # A key destroyed by `pala payload-shred` whose KEY_SHRED was not
+        # written - the command was stopped in between - is noted now.
+        from palimpsests.audit.payload_keys import complete_pending_shreds
+
+        complete_pending_shreds(writer, payload_keys)
     return audit
 
 
