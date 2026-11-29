@@ -43,6 +43,16 @@ artifact.
   test-vector table as a table, adds the project page to the authors'
   addresses. Its "Changes from -01" appendix lists every change.
 
+- `draft-sparysh-pala-audit-03.md` — source of the next revision, not
+  yet posted. A Privacy Considerations section with the keyed payload
+  digest of inference profile r10; statement identity (one accepted
+  encoding, `statement_id`); the torn-tail nonce rule of
+  `CLARIFICATIONS.md` C-10; seven further security boundaries; the
+  refusal, identity and keyed-digest vectors; the root-carrying
+  construction reproduced outside the project (run B4); related work
+  re-checked against current revisions. Its "Changes from -02" appendix
+  lists every change.
+
 Local build:
 
 ```bash
@@ -95,16 +105,20 @@ the next revision and, where a check can catch its class, by
   statement was ever constructed that way: the key identifier has always
   been the full RFC 9679 thumbprint (32 bytes), in the vectors, in the
   code and in both bridge runs. Fixed in -02.
+- **-02:** the bodies section argues that a `seq`-derived nonce is
+  unique by construction, which holds for the records of a chain but
+  not for a torn record, whose `seq` is written again after resume
+  (`CLARIFICATIONS.md` C-10). Fixed in -03.
 
-## Queued for -03
+## Queued for -04
 
 Carried over; none is reason enough on its own to post a revision.
 
-- Implementation status: an independent reproduction of the
-  root-carrying statement construction, once on the record; the
-  reciprocal Agent Action Capsule run, if it happens; a registration
-  with a transparency service operated by an unrelated party, if it
-  happens.
+- Implementation status: the reciprocal Agent Action Capsule run, if it
+  happens; a registration with a transparency service operated by an
+  unrelated party, if it happens; an independent reading of the
+  inference profile, once on the record; an independent reproduction of
+  the statement under `-19`.
 - Before rendering: re-check every Internet-Draft description against
   the revision its reference now resolves to; references follow the
   latest revision, descriptions do not.
