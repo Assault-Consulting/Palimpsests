@@ -7,10 +7,11 @@ values and its lists of cases are written by hand in more than one
 place; these tests hold them to each other, to the frozen core and to
 the r9 profile files.
 
-If a test here fails because ``profiles/inference.md`` or its vectors
-changed, read ``inference.md`` section 9.1 first: r1-r9 are not edited in
-place. A new revision gets a new track file (kit README, section 5); the
-r9 track stays pinned to the files of the 0.15.0 tag.
+If a test here fails because the vectors of r9 changed, read
+``inference.md`` section 9.1 first: r1-r9 are not edited in place. A new
+revision adds to ``profiles/inference.md``, so that one file on disk is
+no longer the tag's; it gets a new track file (kit README, section 5),
+and the r9 track stays pinned to the files of the 0.15.0 tag.
 """
 
 from __future__ import annotations
@@ -105,19 +106,25 @@ def test_profile_task_and_script_pin_the_same_six_inputs() -> None:
 
 
 def test_profile_digests_are_those_of_the_files_on_disk() -> None:
-    """r9 is not edited in place: the tag's bytes are still the tree's."""
+    """r9 is not edited in place: the tag's bytes are still the tree's,
+    for every input but the profile document, which a later revision
+    extends. The r9 track reads that document at the tag."""
     pinned = _doc_digests(PROFILE)
     for name in PROFILE_INPUTS:
-        assert _sha256(name) == pinned[name], name
+        if name == "profiles/inference.md":
+            assert _sha256(name) != pinned[name]
+        else:
+            assert _sha256(name) == pinned[name], name
 
 
 def test_profile_track_reads_the_revision_the_vectors_declare() -> None:
     vectors = json.loads((SPEC / "profiles" / "inference-vectors.json").read_text(encoding="utf-8"))
     assert vectors["profile_revision"] == "r9"
     assert "revision\nr9" in PROFILE or "revision r9" in PROFILE.replace("\n", " ")
-    assert "r9 is the revision Palimpsests 1.0 implements" in (
-        SPEC / "profiles" / "inference.md"
-    ).read_text(encoding="utf-8").replace("\n", " ")
+    # what r9 says is still there, word for word, under the later revision
+    current = (SPEC / "profiles" / "inference.md").read_text(encoding="utf-8")
+    assert "| r9 | 2026-11-19 | Additive only: `EVENT` kind 14" in current
+    assert "r1–r9 are not edited in place" in current
 
 
 def test_profile_pass_bar_states_what_the_vectors_hold() -> None:

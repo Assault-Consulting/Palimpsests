@@ -1,0 +1,723 @@
+{
+  "format": "pala-1 inference profile keyed payload digest vectors",
+  "profile_section": "docs/specs/pala-1/profiles/inference.md, section 12",
+  "profile_revision": "r10",
+  "purpose": "EVT_PAYLOAD_KEYED is HMAC-SHA-256, under a key derived for the one record, over the section 11 digest of the value. These cases let another implementation check that it derives the same record key and the same keyed digest, and that it checks a disclosure the same way.",
+  "how_to_read": [
+    "The segment keys are published test keys. They protect nothing and are never to be used.",
+    "A context is the header of the record that carries the digest. info_hex is the label, seq as u64 little-endian, boot_id, record_type as u16 little-endian. record_key_hex is HMAC-SHA-256(segment key, info || 0x01), for each segment key.",
+    "A case names a value by id. value_from says where the value is: payload-digest-vectors.json (its cases and deep_cases) or the values of this file. sha256 is its section 11 digest, repeated here so the case can be checked alone. keyed_digest is HMAC-SHA-256(record key, the 32 bytes of sha256).",
+    "values gives canonical_json_text: the text is already the canonical form, so its UTF-8 bytes are what sha256 is taken over.",
+    "no_digest lists the values of payload-digest-vectors.json that have no canonical form. They have no keyed digest either: the event carries neither tag.",
+    "A disclosure is checked by computing HMAC-SHA-256(record_key, sha256) and comparing it with record_digest. expect is match, mismatch, or refused where the record key is not 32 bytes."
+  ],
+  "label_utf8": "PALA-1/inference/payload-key",
+  "label_hex": "50414c412d312f696e666572656e63652f7061796c6f61642d6b6579",
+  "segment_keys": [
+    {
+      "id": "K1",
+      "key_id": 1,
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    },
+    {
+      "id": "K2",
+      "key_id": 2,
+      "key_hex": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    }
+  ],
+  "counts": {
+    "contexts": 4,
+    "values": 4,
+    "cases": 54,
+    "no_digest": 15,
+    "disclosures": 8
+  },
+  "contexts": [
+    {
+      "id": "first",
+      "seq": 5,
+      "boot_id_hex": "101112131415161718191a1b1c1d1e1f",
+      "record_type": "0x0012",
+      "note": "a tool call at seq 5",
+      "info_hex": "50414c412d312f696e666572656e63652f7061796c6f61642d6b65790500000000000000101112131415161718191a1b1c1d1e1f1200",
+      "record_key_hex": {
+        "K1": "bc64ec7cb9fc805adbbf7218653eca0756f72ba009642bf55c9d6aea1699f231",
+        "K2": "d3c7ee9f221a5c9bbb08be0784e1545a84abc1ef38009df31b5c015dbcfa35bc"
+      }
+    },
+    {
+      "id": "next-record",
+      "seq": 6,
+      "boot_id_hex": "101112131415161718191a1b1c1d1e1f",
+      "record_type": "0x0012",
+      "note": "the record after it, same boot",
+      "info_hex": "50414c412d312f696e666572656e63652f7061796c6f61642d6b65790600000000000000101112131415161718191a1b1c1d1e1f1200",
+      "record_key_hex": {
+        "K1": "444d7791aae65b23e743ee2855a89d57ce55d92def748a423c196b38f763d4f9",
+        "K2": "05b1dd407912620dcda7cd27c9241cbeac5680ff42f70b142123dfd8bd03b39c"
+      }
+    },
+    {
+      "id": "same-seq-new-boot",
+      "seq": 5,
+      "boot_id_hex": "303132333435363738393a3b3c3d3e3f",
+      "record_type": "0x0012",
+      "note": "seq 5 written again in another boot, as after a torn tail was removed",
+      "info_hex": "50414c412d312f696e666572656e63652f7061796c6f61642d6b65790500000000000000303132333435363738393a3b3c3d3e3f1200",
+      "record_key_hex": {
+        "K1": "8013bb72dc774b8d46ba8acf78ba7ececffbd9338c6414927de1156ef1362562",
+        "K2": "423d81393771c0c27ba878039185b2b57b513d62034dd4c63c7e0b85842ff853"
+      }
+    },
+    {
+      "id": "large-seq",
+      "seq": 1099511627783,
+      "boot_id_hex": "101112131415161718191a1b1c1d1e1f",
+      "record_type": "0x0012",
+      "note": "a seq past 32 bits: all eight bytes, little-endian",
+      "info_hex": "50414c412d312f696e666572656e63652f7061796c6f61642d6b65790700000000010000101112131415161718191a1b1c1d1e1f1200",
+      "record_key_hex": {
+        "K1": "3488601bb6bc206ead19b76a5f817a1d8beec3f823ef3b4658b08ad4fd256be5",
+        "K2": "ada41f0ab9a007e76321728625a1de9cce2968eecbe40fc88d1a45fd13431031"
+      }
+    }
+  ],
+  "values": [
+    {
+      "id": "guessable-email",
+      "canonical_json_text": "{\"to\":\"anna.kovalenko@example.org\"}",
+      "note": "an e-mail address",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b"
+    },
+    {
+      "id": "guessable-phone",
+      "canonical_json_text": "{\"phone\":\"+380441234567\"}",
+      "note": "a phone number",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff"
+    },
+    {
+      "id": "guessable-customer",
+      "canonical_json_text": "{\"customer_id\":104233}",
+      "note": "a customer number",
+      "sha256": "d29695d11d357ff4b6b7184d80639ca841066449dac22c10ab30d9c06eee774e"
+    },
+    {
+      "id": "guessable-path",
+      "canonical_json_text": "{\"path\":\"/home/anna/Documents/tax-2026.pdf\"}",
+      "note": "a file path",
+      "sha256": "50752f2f22a01eb0049b59297e0b2b620d978cc1596992f187c560e9b4f294bb"
+    }
+  ],
+  "cases": [
+    {
+      "value": "empty-object",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "953f594754bd1f7b511c3b83505a1fc139077668ee36ee4e0655bfe65509a480"
+    },
+    {
+      "value": "key-order",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "6297f5bacf66cea52efea5fc6d02e576e0685778043d229f3b39993778893b92"
+    },
+    {
+      "value": "whitespace",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "01530d164d479cf08e26d3b1ad9bdba927120d97e2d057a6d792db778780d720",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "bf9d10c1cbff43b9b8728562d5bbee2f042fde24aaa8d1a93e7804c598a003b8"
+    },
+    {
+      "value": "float-is-integer",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "2bfd14f43d17fc7cea24e0917a8879b4b2f880b8baeec1b9d90fbaad655e71bd",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "7da3745daef2e2d326accc89f6ea3726eee01b9e7c5bd752612feeeb0d95e4a0"
+    },
+    {
+      "value": "exponent",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "f1ee2b60ee95a3170fdc07a577e5f3514ced26867443d69da265acadead81007",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "7ee531a055401c4410f8a84726fe841e2dbb44cf92ed85f2f28c3a485bbd67f6"
+    },
+    {
+      "value": "small-exponent",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "747d6d23b64d1b2d579adb832b44de31c91c875bbef7a8e397f5d183a746b54b",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "aa76017b22190e011ec4c58d83be8e5362903e02377d1aaed782e20655e8252d"
+    },
+    {
+      "value": "fraction-kept",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "28343867a0be00aee19f81aa90cfd6c646878b9303fa15410d16bfd3f8894578",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "a372eb43396f096363624266e6cb0e784353df3867f85e1893b1ad34af24b76f"
+    },
+    {
+      "value": "minus-zero",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "f3013f933b9fb80ab6d995e7ad9da36f683837ba1d81e950c943d40111eac2f0",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "6b6856eee632e4a100cd266f38c273b7239273296631c5d41be3a3837c5078b4"
+    },
+    {
+      "value": "largest-safe-integer",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "e1da48c6a6089f06ecb4e0a2259e658e3786b2420f52baccdf929ec6460d7b41",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "f4d88b09e04441c98d430fe49a7bfc8563fa0cdaea7d28c78f8ce852e38fb54f"
+    },
+    {
+      "value": "smallest-safe-integer",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "d49d713821fc149f81ef6ca8054beeba696f5da052f0ab3e2d773808c5a9d625",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "ba80b717c515e21b6aa47b9751f4dc3a632794a68880688051b259ac8a8c766d"
+    },
+    {
+      "value": "large-as-a-double",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "66c87d9cb3014e05a11baa97df62282d89d425f22ee15816577c84534e2ef1bb",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "72e59292fb4d55c9da74595c71086b85ce142a5a8e684463d301ea8984ad83d9"
+    },
+    {
+      "value": "large-with-exponent",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "58d2d5b8dd4228ab5775ce84f996718fa19ed49872271e9649b70cebaca26a09",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "ddebfff1df1267b00578af8a29cd0616e680345e9ba2e3b4c23f975542204856"
+    },
+    {
+      "value": "string-escapes",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "d4f4826409367a08a1e9f39f220b0bb17f60c1dbf3d46f8c53e0a7e568f977c2",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "7c276b5e055dfbfbe4a28c1a1a9574130cd9e99b707af74c7bd0010494b8f725"
+    },
+    {
+      "value": "non-ascii",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "0ca0210a83c3b9518a11bccc14256197714986659cef2dde1c2f6c80fdec2e4c",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "6ba7010cfb0d6c047916a5e41dfafe3f4817389dba948627b8ead24da9ad45bc"
+    },
+    {
+      "value": "escaped-non-ascii",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "86028b41ba792eaf82aa26a45b218f6734f7f1096a86f1746c8296e088a0ccb4",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "c0f69462c7160438409c75a078dede930e947edf38e9f9fcfab906d195c25e4a"
+    },
+    {
+      "value": "astral-key-order",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "c6b1b96b618d8be475f379fe69c6646b44d7a5d3c01630c43509562f09d1024b",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "5243db285d02fe42441cca974ce12953b52670f81c94a65454bfb3fea0d8bd81"
+    },
+    {
+      "value": "nested",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "c2edac6f2862ec5f7a0b715cbf05d601be46f793b04a2265e10159e81f7b6cdb",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "5e9f2986648c086c5ea43b19aa78c8a62f0e572d4c4add2e1a3f832a9597e418"
+    },
+    {
+      "value": "array-order-kept",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "51bda7ab4e44726cde71fcb6e4b515357059bb6b6dd5146d1fc50f73f11678c6",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "8257567244d4c6b947481ac23dbdb40afb75fa894355be3b4023dc3439edb177"
+    },
+    {
+      "value": "a-string",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "2d97799dd0b1f3725dd11084315d8b7bcd4250e2e659aadf9b27cd39ee1d9521",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "b8c680667758b87981405c8304db75f5510876a2b81000d0a38a0528c7815cc1"
+    },
+    {
+      "value": "same-keys-in-two-objects",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "99fadecef60e156ff21aff799671271e5fba37d003cce74da416587190ad9b14",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "00dca2ef050abaf192680f33f208e3f7a1f1c8fd802607d557bc155d28057e76"
+    },
+    {
+      "value": "depth-128-array",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "dbaec29ce2fb52a1a372e1da31b0d434d257fe11bebee2d31c6649710e3052a6",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "4c3045ef5765a0c3492e5e6f509c44951080a660700901b32a7d1cf03aab5a79"
+    },
+    {
+      "value": "depth-128-object",
+      "value_from": "payload-digest-vectors.json",
+      "sha256": "6e5ab688de8d2f71d23fb95a6e0df107339efd64ed8a1000da862e839aacb527",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "377802bf84ba525b09849a42adfc58bfd6eec0cb24552bb43eb122177408c28b"
+    },
+    {
+      "value": "guessable-email",
+      "value_from": "values",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "3400d8b533ff84c4ec2fc40127c1241e53cefd9a61ed7e3bcea9c5abcdbc9ccd"
+    },
+    {
+      "value": "guessable-email",
+      "value_from": "values",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "next-record",
+      "keyed_digest": "e3dd4674dcd0ec8ea5d9b1c6e62b92544429c7f326e5813aaf0d5795ce48ca2a"
+    },
+    {
+      "value": "guessable-email",
+      "value_from": "values",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "same-seq-new-boot",
+      "keyed_digest": "6c5a1ab4110885cab1f285c0954de5ade5737f3585d9ff3111f54509d9bffa32"
+    },
+    {
+      "value": "guessable-email",
+      "value_from": "values",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "large-seq",
+      "keyed_digest": "3aade24548fa16de589593706d7b4467d289969991b7347971be6056645c91fd"
+    },
+    {
+      "value": "guessable-email",
+      "value_from": "values",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "first",
+      "keyed_digest": "c8960296a5ac56cae8c3a6a2455185ab680ea7ea63156ed6a1048efbc0bcba6b"
+    },
+    {
+      "value": "guessable-email",
+      "value_from": "values",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "next-record",
+      "keyed_digest": "17c940bb3048675284131a82996d2fbeb4a0b162c7cebcf6cb8a77419470f13a"
+    },
+    {
+      "value": "guessable-email",
+      "value_from": "values",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "same-seq-new-boot",
+      "keyed_digest": "26ed289edc8f5ab30e29931ad6a33f7e2545be36182f6eee205937107005336e"
+    },
+    {
+      "value": "guessable-email",
+      "value_from": "values",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "large-seq",
+      "keyed_digest": "7026152946d268a9f36ef507dceff5096a0d656e2b131e0cdd3f4e503eb9ddbe"
+    },
+    {
+      "value": "guessable-phone",
+      "value_from": "values",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "fb95f17abf66d5993dfd4bc582d463f3b3d2a7e2bfc24bbc0fcf0d2778133bda"
+    },
+    {
+      "value": "guessable-phone",
+      "value_from": "values",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "next-record",
+      "keyed_digest": "763ec07b7d3238d32bc6c3add375fd4262553f9f0284479b294fac49dda0f009"
+    },
+    {
+      "value": "guessable-phone",
+      "value_from": "values",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "same-seq-new-boot",
+      "keyed_digest": "f9e0caa2e5162b4b8a82ad6a1a984d41e72fdf3d09be56ac3720d0a1beb8e789"
+    },
+    {
+      "value": "guessable-phone",
+      "value_from": "values",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "large-seq",
+      "keyed_digest": "fe5ecdf4d0393c0092134edd9893dbb7494791b8738aba66c1484e3b11662fb8"
+    },
+    {
+      "value": "guessable-phone",
+      "value_from": "values",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "first",
+      "keyed_digest": "02381ff7092732c45f5e1ea14e3b875d9c502b9cbc8af0849bd63c2eba4741fd"
+    },
+    {
+      "value": "guessable-phone",
+      "value_from": "values",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "next-record",
+      "keyed_digest": "a77cf050b53e2212f2f4fb905270f12a82cb00d30f21d912ae176dfd2ee3e3f4"
+    },
+    {
+      "value": "guessable-phone",
+      "value_from": "values",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "same-seq-new-boot",
+      "keyed_digest": "807a077ae32f5a4eb71c31c8a69802dc6c1de10f66090b84ab1d99d406db9440"
+    },
+    {
+      "value": "guessable-phone",
+      "value_from": "values",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "large-seq",
+      "keyed_digest": "dc9e7105cc07e8acf8320fbecee2dadd0b8a8fb3085b78ab907610969c488e4d"
+    },
+    {
+      "value": "guessable-customer",
+      "value_from": "values",
+      "sha256": "d29695d11d357ff4b6b7184d80639ca841066449dac22c10ab30d9c06eee774e",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "655010bb711896756b790a46248edf5da01e542b4b8ee7eff3b28a311d22df9c"
+    },
+    {
+      "value": "guessable-customer",
+      "value_from": "values",
+      "sha256": "d29695d11d357ff4b6b7184d80639ca841066449dac22c10ab30d9c06eee774e",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "next-record",
+      "keyed_digest": "547f7f3fc34744cf69fa138a08f075178319f00e8fcd6a04241067b5fe184468"
+    },
+    {
+      "value": "guessable-customer",
+      "value_from": "values",
+      "sha256": "d29695d11d357ff4b6b7184d80639ca841066449dac22c10ab30d9c06eee774e",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "same-seq-new-boot",
+      "keyed_digest": "de6029534cf29ffe85cd0d202c2fcb3318b0a4255332dff04a148b70ffbdcaa8"
+    },
+    {
+      "value": "guessable-customer",
+      "value_from": "values",
+      "sha256": "d29695d11d357ff4b6b7184d80639ca841066449dac22c10ab30d9c06eee774e",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "large-seq",
+      "keyed_digest": "355779171337ea303529421dab8899a9adf92d2b1e82b3d4e412c9902cba3af8"
+    },
+    {
+      "value": "guessable-customer",
+      "value_from": "values",
+      "sha256": "d29695d11d357ff4b6b7184d80639ca841066449dac22c10ab30d9c06eee774e",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "first",
+      "keyed_digest": "dcbec740348ed3ccbd8bb47b096a9fb475eb931fde29c7da063ec56b59b156be"
+    },
+    {
+      "value": "guessable-customer",
+      "value_from": "values",
+      "sha256": "d29695d11d357ff4b6b7184d80639ca841066449dac22c10ab30d9c06eee774e",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "next-record",
+      "keyed_digest": "587a0268851dcf30889c933a9c8d96af92d948e52daaca1ff5a2dc8af6a32680"
+    },
+    {
+      "value": "guessable-customer",
+      "value_from": "values",
+      "sha256": "d29695d11d357ff4b6b7184d80639ca841066449dac22c10ab30d9c06eee774e",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "same-seq-new-boot",
+      "keyed_digest": "3c62e159b1d7ad800eed209f4426d3ab6f9bff7fa27876f2a9aa392ea16ab012"
+    },
+    {
+      "value": "guessable-customer",
+      "value_from": "values",
+      "sha256": "d29695d11d357ff4b6b7184d80639ca841066449dac22c10ab30d9c06eee774e",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "large-seq",
+      "keyed_digest": "56d355ffdf43257c358967c6793891c91572f15e461fd643babddf53f3340683"
+    },
+    {
+      "value": "guessable-path",
+      "value_from": "values",
+      "sha256": "50752f2f22a01eb0049b59297e0b2b620d978cc1596992f187c560e9b4f294bb",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "first",
+      "keyed_digest": "591da9b4f5b64bc95c7c761fd4435d52d69744f99f44e9129f493b08f6bbee50"
+    },
+    {
+      "value": "guessable-path",
+      "value_from": "values",
+      "sha256": "50752f2f22a01eb0049b59297e0b2b620d978cc1596992f187c560e9b4f294bb",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "next-record",
+      "keyed_digest": "e2379c9a831b8b7cdf3848f6fffb59660ba6f94c6af6f4e48886f171de9e83be"
+    },
+    {
+      "value": "guessable-path",
+      "value_from": "values",
+      "sha256": "50752f2f22a01eb0049b59297e0b2b620d978cc1596992f187c560e9b4f294bb",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "same-seq-new-boot",
+      "keyed_digest": "627ad7dea7d426063408c597f5a5262bfca60ab5ff2020c9abeb95dca5d563ab"
+    },
+    {
+      "value": "guessable-path",
+      "value_from": "values",
+      "sha256": "50752f2f22a01eb0049b59297e0b2b620d978cc1596992f187c560e9b4f294bb",
+      "segment_key": "K1",
+      "key_id": 1,
+      "context": "large-seq",
+      "keyed_digest": "b72dd2b4f9e0a4b588b10d3d2f5b28db9a64a38314da539638611dbc3ca5b92e"
+    },
+    {
+      "value": "guessable-path",
+      "value_from": "values",
+      "sha256": "50752f2f22a01eb0049b59297e0b2b620d978cc1596992f187c560e9b4f294bb",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "first",
+      "keyed_digest": "24fb2496bf0bc7229be69b06e1c080c9d0235a11667b9bf5032eafb9403fd24d"
+    },
+    {
+      "value": "guessable-path",
+      "value_from": "values",
+      "sha256": "50752f2f22a01eb0049b59297e0b2b620d978cc1596992f187c560e9b4f294bb",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "next-record",
+      "keyed_digest": "86a413e6fc6e505f090d121a84917e68cfaa6397e27b704f470f02a4d55ab80c"
+    },
+    {
+      "value": "guessable-path",
+      "value_from": "values",
+      "sha256": "50752f2f22a01eb0049b59297e0b2b620d978cc1596992f187c560e9b4f294bb",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "same-seq-new-boot",
+      "keyed_digest": "4ca3e17448d5d95f3e35ceca8d16bf5551696da15cc6feecf3575ff89b7a0c05"
+    },
+    {
+      "value": "guessable-path",
+      "value_from": "values",
+      "sha256": "50752f2f22a01eb0049b59297e0b2b620d978cc1596992f187c560e9b4f294bb",
+      "segment_key": "K2",
+      "key_id": 2,
+      "context": "large-seq",
+      "keyed_digest": "dec83b6177039b0761a4e1182d638ad0b6cffbac9e16a43df4ba409d2f5f1a25"
+    }
+  ],
+  "no_digest": [
+    {
+      "value": "integer-2^53",
+      "reason": "integer_out_of_range"
+    },
+    {
+      "value": "integer-2^53+1",
+      "reason": "integer_out_of_range"
+    },
+    {
+      "value": "integer-negative",
+      "reason": "integer_out_of_range"
+    },
+    {
+      "value": "integer-20-digits",
+      "reason": "integer_out_of_range"
+    },
+    {
+      "value": "integer-in-array",
+      "reason": "integer_out_of_range"
+    },
+    {
+      "value": "repeated-key",
+      "reason": "repeated_key"
+    },
+    {
+      "value": "repeated-key-same-value",
+      "reason": "repeated_key"
+    },
+    {
+      "value": "repeated-key-nested",
+      "reason": "repeated_key"
+    },
+    {
+      "value": "repeated-key-escaped",
+      "reason": "repeated_key"
+    },
+    {
+      "value": "lone-surrogate",
+      "reason": "not_unicode"
+    },
+    {
+      "value": "lone-surrogate-key",
+      "reason": "not_unicode"
+    },
+    {
+      "value": "number-overflow",
+      "reason": "not_finite"
+    },
+    {
+      "value": "nan-token",
+      "reason": "not_finite"
+    },
+    {
+      "value": "depth-129-array",
+      "reason": "nested_too_deep"
+    },
+    {
+      "value": "depth-129-object",
+      "reason": "nested_too_deep"
+    }
+  ],
+  "disclosures": [
+    {
+      "id": "the-record-key-and-the-value",
+      "record_digest": "3400d8b533ff84c4ec2fc40127c1241e53cefd9a61ed7e3bcea9c5abcdbc9ccd",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "record_key_hex": "bc64ec7cb9fc805adbbf7218653eca0756f72ba009642bf55c9d6aea1699f231",
+      "expect": "match"
+    },
+    {
+      "id": "the-record-key-and-another-value",
+      "record_digest": "3400d8b533ff84c4ec2fc40127c1241e53cefd9a61ed7e3bcea9c5abcdbc9ccd",
+      "sha256": "111ba8ac1d519894dad833a82d1bf8f489ce645226b16efa06e0cb1da96b2fff",
+      "record_key_hex": "bc64ec7cb9fc805adbbf7218653eca0756f72ba009642bf55c9d6aea1699f231",
+      "expect": "mismatch"
+    },
+    {
+      "id": "the-key-of-the-next-record",
+      "record_digest": "3400d8b533ff84c4ec2fc40127c1241e53cefd9a61ed7e3bcea9c5abcdbc9ccd",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "record_key_hex": "444d7791aae65b23e743ee2855a89d57ce55d92def748a423c196b38f763d4f9",
+      "expect": "mismatch",
+      "note": "the same value one record later has another key"
+    },
+    {
+      "id": "the-key-of-the-same-seq-in-another-boot",
+      "record_digest": "3400d8b533ff84c4ec2fc40127c1241e53cefd9a61ed7e3bcea9c5abcdbc9ccd",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "record_key_hex": "8013bb72dc774b8d46ba8acf78ba7ececffbd9338c6414927de1156ef1362562",
+      "expect": "mismatch"
+    },
+    {
+      "id": "the-key-under-another-segment-key",
+      "record_digest": "3400d8b533ff84c4ec2fc40127c1241e53cefd9a61ed7e3bcea9c5abcdbc9ccd",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "record_key_hex": "d3c7ee9f221a5c9bbb08be0784e1545a84abc1ef38009df31b5c015dbcfa35bc",
+      "expect": "mismatch"
+    },
+    {
+      "id": "the-segment-key-itself",
+      "record_digest": "3400d8b533ff84c4ec2fc40127c1241e53cefd9a61ed7e3bcea9c5abcdbc9ccd",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "record_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "expect": "mismatch",
+      "note": "the segment key is not a record key"
+    },
+    {
+      "id": "a-key-of-31-bytes",
+      "record_digest": "3400d8b533ff84c4ec2fc40127c1241e53cefd9a61ed7e3bcea9c5abcdbc9ccd",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "record_key_hex": "bc64ec7cb9fc805adbbf7218653eca0756f72ba009642bf55c9d6aea1699f2",
+      "expect": "refused",
+      "note": "a record key is 32 bytes; anything else is refused, not tried"
+    },
+    {
+      "id": "a-key-of-64-bytes",
+      "record_digest": "3400d8b533ff84c4ec2fc40127c1241e53cefd9a61ed7e3bcea9c5abcdbc9ccd",
+      "sha256": "b7cbeb0d581a4efbef251760e9139c763f95a315b17398d2febfac870d9a796b",
+      "record_key_hex": "bc64ec7cb9fc805adbbf7218653eca0756f72ba009642bf55c9d6aea1699f2310000000000000000000000000000000000000000000000000000000000000000",
+      "expect": "refused",
+      "note": "HMAC pads a short key with zeros, so this key would compute the same digest as the 32-byte one: the length is checked before anything is computed"
+    }
+  ]
+}

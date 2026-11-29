@@ -307,9 +307,13 @@ def test_the_writer_names_the_revision_the_profile_and_its_vectors_are_at():
     profile = (Path(__file__).resolve().parent.parent / "docs" / "specs" / "pala-1"
                / "profiles" / "inference.md").read_text(encoding="utf-8")
     stated = re.search(r"\| \*\*Revision\*\* \| \*\*(r\d+)\*\*", profile).group(1)
-    assert stated == vectors.load("inference")["profile_revision"]
-    assert stated == pala_writer._PROFILE_REVISION
-    assert pala_writer._WRITER_ID.endswith(f"; inference {stated}")
+    # A revision is specified, with its vectors, before a writer emits it:
+    # the document may be one revision ahead of the writer, never behind it,
+    # and the writer and the packaged vectors always agree.
+    emitted = pala_writer._PROFILE_REVISION
+    assert emitted == vectors.load("inference")["profile_revision"]
+    assert int(stated[1:]) - int(emitted[1:]) in (0, 1)
+    assert pala_writer._WRITER_ID.endswith(f"; inference {emitted}")
     # and the newest row of the revision history is that revision
     rows = re.findall(r"^\| (r\d+) \| \d{4}-\d{2}-\d{2} \|", profile, re.M)
     assert rows[-1] == stated and rows == [f"r{i}" for i in range(1, len(rows) + 1)]

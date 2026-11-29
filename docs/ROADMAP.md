@@ -74,9 +74,12 @@ function:
 - **The provisional parts decided.** Live reading (`TailingReader`) and
   the OpenTelemetry route are declared provisional in 0.15; each becomes
   public, or says why not, before 1.0.
-- ~~**The profile for 1.0 named.**~~ Done in 0.15: inference profile **r9**
-  is the revision 1.0 implements; it is no longer edited in place, and
-  later revisions only add (profile §9.1).
+- **The profile for 1.0 named — and renamed.** 0.15 named inference
+  profile **r9**; it is no longer edited in place, and later revisions
+  only add (profile §9.1). **r10** is now the revision 1.0 implements: it
+  adds a keyed payload digest (§12), because the unkeyed one can be
+  tested against a guess. r10 is specified with its vectors; the writer
+  and the reader follow before 1.0.
 - **A long run.** A serve left writing for days, with rotation and
   retention, read back whole.
 - **The deprecated names removed** — the two listed in
