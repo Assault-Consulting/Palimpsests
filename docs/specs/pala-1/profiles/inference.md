@@ -14,7 +14,7 @@ questions.
 | **Profile of** | PALA-1, version 1 |
 | **Status** | **Frozen — v1.0** (2026-08-09, with the core). Existing tag and kind allocations are permanent; the `EVT_KIND` and `AGG_*` spaces grow **additively** in profile revisions (§6.3) — additions never renumber and never touch the envelope. The profile is emitted by the Palimpsests writer (Phase 3, wired). |
 | **Date** | 2026-08-09 (frozen; first draft 2026-08-03) |
-| **Revision** | **r9** (2026-11-19) — additive only; see §9 for the revision history. r1 is the freeze. **r9 is the revision Palimpsests 1.0 implements** (§9.1). |
+| **Revision** | **r10** (2026-11-29) — additive only; see §9 for the revision history. r1 is the freeze. **r10 is the revision Palimpsests 1.0 implements** (§9.1). |
 | **Licence** | CC0-1.0, like the core specification and its test vectors. |
 
 **Metadata-only discipline.** The emitting library's existing audit log
@@ -93,6 +93,8 @@ own type namespace:
 | 0x0018 | `EVT_REFUSED_WRONG` | u32 — reports on the route refused for a credential that is not the serving layer's, so far in this run (kind 14). *(r9)* |
 | 0x0019 | `EVT_ACCEPTED` | u32 — reports accepted on the same route, so far in this run (kind 14). *(r9)* |
 | 0x001A | `EVT_REJECTED` | u32 — reports to the route that were read and rejected, so far in this run (kind 14). *(r9)* |
+| 0x001B | `EVT_PAYLOAD_KEYED` | 32 bytes — the keyed digest of the canonical tool arguments (kind 8) or tool result payload (kind 9), §12. A body carries this or `EVT_PAYLOAD_DIGEST`, never both. *(r10)* |
+| 0x001C | `EVT_PAYLOAD_KEY_ID` | u32, non-zero — the `key_id` of the segment key the keyed digest was taken under (§12). Present exactly when `EVT_PAYLOAD_KEYED` is. *(r10)* |
 
 | `EVT_KIND` | Meaning |
 |---|---|
@@ -527,21 +529,31 @@ and the note must outlive every key by design. Whether
 | r7 | 2026-11-19 | Additive only, and the open issues closed (§6). `EVT_SOURCE` value 2 (`derived-from-telemetry`, §3.1) — a pair written from an exported telemetry span. `MERKLE` records defined for this profile as chain checkpoints whose leaves are record hashes (§10), which is what the writer has emitted since 0.10; the r1 "SHOULD NOT emit" is withdrawn. The digests over JSON values — `ORIGIN_CONFIG_DIGEST` and `EVT_PAYLOAD_DIGEST` — are taken over the RFC 8785 canonical form (§11): a new rule for the first, and for the second the r3 rule pinned to a standard, with the same bytes wherever r3 was unambiguous. Issues 3 and 5 recorded as closed without a change of bytes or meaning. No envelope byte, no core text, no byte of `test-vectors.json` changed; `inference-vectors.json` gains three records (24 in all, every earlier record byte-identical), and the prefix-consistency vectors stay pinned to the 17-record r5 prefix and unchanged. A value with no canonical form — NaN, an infinity, a lone surrogate, an integer beyond ±(2^53 − 1), an object that repeats a key, nesting deeper than 128 — is recorded without a digest (§11). |
 | r8 | 2026-11-19 | Additive only: `EVENT` kinds 12 (`WRITER_CLOSE`) and 13 (`WRITER_OPEN`), §3.3 — a writer marks where it began and that it was closed, so a boot stopped without a close is visible once the chain goes on. No new tag. No envelope byte, no core text, no byte of `test-vectors.json` changed; `inference-vectors.json` gains three records (27 in all, every earlier record byte-identical), and the prefix-consistency vectors stay pinned to the 17-record r5 prefix and unchanged. |
 | r9 | 2026-11-19 | Additive only: `EVENT` kind 14 (`REPORTS_REFUSED`, §3.4) and `EVT` tags 0x0016–0x001A (`EVT_ROUTE`, `EVT_REFUSED_EMPTY`, `EVT_REFUSED_WRONG`, `EVT_ACCEPTED`, `EVT_REJECTED`) — reports to a reporting route that were refused before being read, or read and rejected, are on the chain, at most three records per route per run. No envelope byte, no core text, no byte of `test-vectors.json` changed; `inference-vectors.json` gains five records (32 in all, every earlier record byte-identical), and the prefix-consistency vectors stay pinned to the 17-record r5 prefix and unchanged. |
+| r10 | 2026-11-29 | Additive only: `EVT` tags 0x001B (`EVT_PAYLOAD_KEYED`) and 0x001C (`EVT_PAYLOAD_KEY_ID`), §12 — a second form of the payload digest of kinds 8 and 9, taken under a key that is derived for the one record from a segment key kept outside the log, so that a guessed value cannot be confirmed from the chain and equal values do not give equal digests. `EVT_PAYLOAD_DIGEST` keeps its value and its meaning; a body carries one form or the other. §12 also says what the unkeyed digest tells, which r3–r9 did not. No envelope byte, no core text, no byte of `test-vectors.json` changed; `payload-digest-vectors.json` is unchanged and every record of `inference-vectors.json` is byte-identical; the new form has its own vectors, `payload-keyed-digest-vectors.json`. |
 
 ### 9.1 The revision for Palimpsests 1.0
 
-**r9 is the revision Palimpsests 1.0 implements.** It is named so that
+**r10 is the revision Palimpsests 1.0 implements.** It is named so that
 "the profile" in a 1.0 promise means one text and one set of vectors, not
 whatever the document says on the day.
+
+r9 was named here first, with Palimpsests 0.15. r10 replaces it as the
+revision for 1.0 for one reason: the payload digest r9 defines can be
+tested against a guess (§12), and a promise that holds until 2.0 should
+not rest its default on that. r10 changes nothing r9 says; a chain
+written under r9 is a chain under r10.
 
 What that fixes:
 
 - **r1–r9 are not edited in place.** r7, r8 and r9 were written, and r7
-  and r9 corrected, before any release carried them; that ends with
+  and r9 corrected, before any release carried them; that ended with
   Palimpsests 0.15, the first release that does. From there a correction
   to their meaning is a new revision that says what it corrects, and the
-  vectors of r9 — `inference-vectors.json` at 32 records, and
-  `payload-digest-vectors.json` — keep their bytes.
+  vectors of r9 — the 32 records of `inference-vectors.json`, and
+  `payload-digest-vectors.json` — keep their bytes. **r10 joins that
+  rule with the first release whose writer emits it**; until then its
+  text and its vectors may still be corrected, and the writer of
+  Palimpsests 0.15 emits r9.
 - **A later revision only adds**, as §6 issue 3 already rules: a kind, a
   tag, a vocabulary value. A reader written for r9 meets what it does not
   know and says so; it does not fail, and nothing it does know changes
@@ -551,10 +563,12 @@ What that fixes:
   stopped for good looks like one still running (§3.3); a client that
   reports nothing at all leaves no trace (§3.4); outcome `ok` is a return,
   not a confirmed effect (§6 issue 5); a value with no canonical form
-  carries no digest and no reason (§11).
+  carries no digest and no reason (§11); an unkeyed payload digest can be
+  tested against a guess, and a keyed one cannot be checked by anyone
+  once its key is destroyed (§12).
 
 What it does not fix: that 1.0 will be the *last* revision — additions
-follow instrumentation — or that every part of r9 has been read
+follow instrumentation — or that every part of r10 has been read
 independently. The independent readings on record cover the frozen core;
 one of the profile as a whole is planned, and until it exists this
 document does not say it does.
@@ -662,3 +676,164 @@ language to check itself against, in both directions.
 
 `EVT_TOOLS_DIGEST` (r4) is unchanged: the sorted names as a JSON array
 of strings is already the same bytes under RFC 8785.
+
+## 12. Keyed payload digest *(r10)*
+
+`EVT_PAYLOAD_DIGEST` (r3, §11) is a SHA-256 with no key. That is what
+makes it checkable by anyone, and it has a cost this profile did not
+state before r10:
+
+- **A guess can be confirmed.** Whoever holds the chain can digest a
+  guessed value and compare. Where a tool's arguments are predictable —
+  an address, a number, a path — the digest gives them to whoever
+  guesses, and the right to verify the log comes close to a right to
+  read it.
+- **Equal values give equal digests, in every chain.** A holder of the
+  chains of two operators can link their records without either's
+  consent.
+- **Erasure does not reach it.** `KEY_SHRED` destroys the key of an
+  encrypted body; the digest was never under that key.
+
+So the sentence of §3 — tool arguments are not metadata, "which is why
+kind 8 carries a digest and nothing else" — needs its other half: the
+unkeyed digest of a guessable value about a person is still personal
+data. This section defines a second form of the same digest that does
+not have these three properties, and says what it costs in turn.
+
+### 12.1 Construction
+
+```
+K      = 32 bytes from a cryptographically secure random source: the
+         segment key, kept outside the log, named by a non-zero key_id
+info   = "PALA-1/inference/payload-key"        (28 bytes, ASCII)
+         || seq          (u64 LE)   the record's own header fields
+         || boot_id      (16 bytes)
+         || record_type  (u16 LE)
+k      = HMAC-SHA-256(K, info || 0x01)         the record key, 32 bytes
+d      = the digest of section 11 over the value: SHA-256(JCS(value))
+keyed  = HMAC-SHA-256(k, d)                    the value of EVT_PAYLOAD_KEYED
+```
+
+- **`k` is HKDF-Expand** (RFC 5869 §2.3) with `K` as the pseudorandom
+  key, the `info` above and an output of one block. The extract step is
+  omitted, as RFC 5869 §3.3 allows for a key that is already uniformly
+  random; that is why `K` MUST come from a secure random source and MUST
+  NOT be a password or be derived from one.
+- **`d` is exactly the digest §11 defines**, with every rule of §11: a
+  value handed over as bytes is digested as those bytes, and a value
+  with no canonical form has no digest of either form — the event is
+  recorded without `EVT_PAYLOAD_DIGEST` and without `EVT_PAYLOAD_KEYED`.
+  Taking the HMAC over `d` rather than over the canonical bytes keeps
+  the two forms one step apart: an implementation that passes
+  `payload-digest-vectors.json` has done everything about the value
+  that this section needs.
+- **`info` is taken from the header of the record that carries the
+  digest**, so every record has its own `k`. `boot_id` is there because
+  a `seq` can be written twice: a record torn by a crash is removed on
+  resume (kind 7) and its `seq` is used again, in a new boot.
+- **One `K` per chain segment at most.** A writer SHOULD take a new `K`
+  under a new `key_id` at every segment cut (§3.2), so that deleting a
+  segment after its retention and destroying its key are one act. A `K`
+  MUST NOT be used across chains with independent `seq` spaces, and
+  MUST NOT be a key used to encrypt bodies (core §4.4); within a chain a
+  `key_id` names either a body key or a segment key of this section,
+  never both.
+- `K`, `k`, `d` and the result are 32 bytes each.
+
+### 12.2 Tags and rules
+
+| Type | Name | Value |
+|---|---|---|
+| 0x001B | `EVT_PAYLOAD_KEYED` | 32 bytes — `keyed` of §12.1 over the canonical tool arguments (kind 8) or tool result payload (kind 9). |
+| 0x001C | `EVT_PAYLOAD_KEY_ID` | u32, non-zero — the `key_id` of the `K` it was taken under. |
+
+- A body carries **at most one** of `EVT_PAYLOAD_DIGEST` and
+  `EVT_PAYLOAD_KEYED`.
+- `EVT_PAYLOAD_KEYED` requires `EVT_PAYLOAD_KEY_ID`, and the reverse.
+- Where §3.1 says a `TOOL_CALL` or a `TOOL_RESULT` SHOULD carry
+  `EVT_PAYLOAD_DIGEST`, from r10 it SHOULD carry a payload digest of
+  either form.
+- A breach of the first two rules is a reader advisory, like every
+  check on a body; the core verdict never reads bodies.
+- A reader written for r9 does not know these tags and skips them: it
+  sees a tool event without a payload digest, which r3 already allows.
+  Nothing it does know changes meaning.
+
+Which form a writer emits is the writer's configuration, not this
+profile's.
+
+### 12.3 Disclosure — proving one record
+
+The holder of `K` can show what one record commits to without showing
+anything about another:
+
+1. the holder derives `k` for that record and hands over the value and
+   `k`;
+2. the checker computes `d` from the value by §11, then
+   `HMAC-SHA-256(k, d)`, and compares it with the record's
+   `EVT_PAYLOAD_KEYED`. A `k` that is not 32 bytes is refused before
+   anything is computed: HMAC pads a shorter key with zero bytes, so
+   keys of other lengths exist that compute the same digest, and the
+   length is what makes `k` one value.
+
+What follows from the construction, and what does not:
+
+- **`k` tells nothing about `K` or about any other record's `k`**, as
+  far as HMAC-SHA-256 is a pseudorandom function. The record after it,
+  with the same value, has another `k` and another digest.
+- **The holder cannot open a record to a second value.** The checker
+  cannot tell that `k` was derived from `K`, and does not need to: two
+  pairs (`k`, `d`) and (`k'`, `d'`) with one HMAC output, both keys 32
+  bytes, are a collision in SHA-256, as is one `d` for two values.
+- **Handing over `d` and `k` instead of the value** shows that the
+  record commits to `d` and no more. Whoever receives `d` holds the
+  unkeyed digest of that one value and can test guesses against it; that
+  is a choice for the holder to make knowingly.
+- **Without `K` or `k`, nothing can be tested.** Equal values in two
+  records, or in two chains, give unrelated digests. Parties to one
+  interaction who want to match their records exchange `k`, or the
+  value; a third party holding both chains cannot.
+- **Chain verification needs no key.** The core's three questions are
+  answered from headers, as before.
+
+### 12.4 Erasure, and what it costs
+
+Destroying `K[key_id]` ends every test of the digests taken under it:
+after that they are 32 bytes that bind nothing anyone can check, except
+for a party that was handed a `k` earlier and kept it. A `KEY_SHRED`
+record with that `key_id` notes the destruction, with the body of §8;
+where it carries `SHRED_TARGET_SEQS`, they name the records whose
+`EVT_PAYLOAD_KEY_ID` is that `key_id`, and a reader checks that as an
+advisory.
+
+Three limits belong beside that sentence:
+
+- **The record is a declaration.** Nothing on the chain proves a key is
+  gone, and erasure holds only when every copy of `K` is: the store, its
+  backups, any escrow or export.
+- **Granularity is the key's.** One `K` per segment means erasure by
+  segment: the digests of every record under that `K` stop being
+  checkable together, not those of one data subject.
+- **The evidence goes with the key.** After the destruction the chain
+  still proves that a tool was called, when, in what order and with what
+  outcome; it no longer lets anyone show *with what*. A deployment that
+  must keep that proof for some records keeps their `k` — which is
+  keeping, for those records, the ability the erasure removes.
+
+A writer that has lost a segment key without destroying it — a store
+that is missing, not a key that was shredded — MUST NOT write
+`KEY_SHRED` for it, and continues under a new `K` with a new `key_id`.
+
+### 12.5 What stays unkeyed
+
+`EVT_TOOLS_DIGEST` and `ORIGIN_CONFIG_DIGEST` digest tool names and
+engine configuration, which are operation metadata, and are unchanged.
+`EVT_BLOB_DIGEST` and `ORIGIN_MODEL_DIGEST` are unchanged by this
+revision.
+
+Vectors: [`payload-keyed-digest-vectors.json`](payload-keyed-digest-vectors.json)
+gives published test keys, record contexts, and for each value of
+`payload-digest-vectors.json` the `info`, the record key and the keyed
+digest — with the same value under several contexts and keys, the
+values that have no digest of either form, and disclosures that match,
+do not match, and are refused.

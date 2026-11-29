@@ -287,9 +287,13 @@ as a SHOULD, and the same boundary, logging rule and disclosure rule as
 §1, §2 and the kit. The record a run returns is
 `verification-kit/RUN-RECORD-PROFILE-TEMPLATE.md`.
 
-Why r9, and why that tag: r9 is the revision Palimpsests 1.0 implements,
+Why r9, and why that tag: r9 is the revision Palimpsests 0.15 implements,
 and r1–r9 are not edited in place from Palimpsests 0.15 on
-(`profiles/inference.md` §9.1). A run against the tag therefore reads
+(`profiles/inference.md` §9.1). The profile has since gained r10, which
+adds a keyed form of the payload digest (§12) and changes nothing r9
+says; r10 is the revision named for 1.0, and it gets a track of its own
+with the first release whose writer emits it. Until then the registered
+task is r9, and a reading of r9 stays a reading of everything r10 keeps. A run against the tag therefore reads
 the text and the vectors that every later release means by "r9". A
 confirmed defect is corrected in a later revision that says what it
 corrects; it does not change what the run read.

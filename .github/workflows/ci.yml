@@ -192,6 +192,14 @@ jobs:
           cp inference-vectors.json /tmp/committed-companion.json
           python gen_inference_vectors.py
           cmp inference-vectors.json /tmp/committed-companion.json && echo "companion vectors reproduce byte-for-byte"
+      # Standard library only: reads payload-digest-vectors.json as it
+      # stands and derives the keyed digests of profile section 12.
+      - name: Regenerate and compare (keyed payload digest vectors)
+        working-directory: docs/specs/pala-1/profiles
+        run: |
+          cp payload-keyed-digest-vectors.json /tmp/committed-keyed.json
+          python gen_payload_keyed_digest_vectors.py
+          cmp payload-keyed-digest-vectors.json /tmp/committed-keyed.json && echo "keyed digest vectors reproduce byte-for-byte"
 
   clean-room:
     name: clean-room install

@@ -185,7 +185,7 @@ def test_the_profile_no_longer_says_not_to_emit_what_the_writer_emits():
 # -- the issues, closed -------------------------------------------------------
 
 def test_every_issue_of_section_6_is_closed_and_the_revision_is_r7():
-    assert re.search(r"\| \*\*Revision\*\* \| \*\*r[789]\*\* \(", PROFILE)
+    assert re.search(r"\| \*\*Revision\*\* \| \*\*r([789]|\d\d)\*\* \(", PROFILE)
     section = PROFILE.split("## 6. Open issues (profile)", 1)[1].split("\n## ", 1)[0]
     rows = [line for line in section.splitlines() if re.match(r"\| \d \|", line)]
     assert [row[2] for row in rows] == list("12345")
