@@ -228,7 +228,9 @@ caller passes the same digest either way.
   the key that segment was using.
 - **The store is not the chain's directory.** A key beside the chain
   goes wherever the chain goes; `PayloadKeyStore` takes a directory of
-  its own and the serve refuses to start with the two equal.
+  its own; the serve keeps its keys beside its configuration directory
+  and refuses to start with a key directory that is the chain's or lies
+  inside it.
 - **A key that is gone is not replaced under its id.** If the store no
   longer holds the key of the segment being resumed, the writer goes on
   under a new key and a new `key_id`. The digests under the old id can

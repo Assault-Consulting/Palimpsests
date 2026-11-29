@@ -344,6 +344,11 @@ from palimpsests.server.openai_api import (  # noqa: E402
 )
 
 
+def _keys(config: Path) -> Path:
+    """Where the serve keeps its keys by default: beside the configuration directory."""
+    return config.with_name(config.name + "-keys")
+
+
 @pytest.fixture
 def config(tmp_path, monkeypatch):
     monkeypatch.setenv("PALIMPSESTS_CONFIG_DIR", str(tmp_path))
@@ -359,13 +364,15 @@ def test_the_serve_writes_keyed_digests_unless_told_otherwise(config, monkeypatc
         audit.writer.tool_call("fs.read", args_digest=D)
         stated = _payload_digest_status(audit)
         assert stated == {"mode": "keyed", "key_id": audit.writer.payload_key_id(),
-                          "keys": str(config / "payload-keys")}
+                          "keys": str(_keys(config))}
         assert json.dumps(stated)  # nothing in it but what a status can carry
     finally:
         audit.writer.close()
     (_, tlvs), = _tools(config / "serve.pala")
     assert EVT_PAYLOAD_KEYED in tlvs and EVT_PAYLOAD_DIGEST not in tlvs
-    assert [p.suffix for p in (config / "payload-keys").iterdir()] == [".key"]
+    assert [p.suffix for p in (_keys(config)).iterdir()] == [".key"]
+    # beside the configuration directory, so nothing under it is a key
+    assert not list(config.rglob("*.key")) and _keys(config).parent == config.parent
 
     monkeypatch.setenv(PAYLOAD_DIGEST_VAR, "plain")
     audit = default_audit()
@@ -392,8 +399,13 @@ def test_keys_in_the_chain_s_own_directory_stop_the_serve(config, monkeypatch) -
     monkeypatch.setenv(PAYLOAD_KEYS_VAR, str(config / "sub" / ".."))
     with pytest.raises(ServeChainUnavailable, match=PAYLOAD_KEYS_VAR):
         default_audit()
-    elsewhere = config / "elsewhere"
-    store = payload_keys_from_env({PAYLOAD_KEYS_VAR: str(elsewhere)}, config, config / "k")
+    # a directory beneath the chain's is copied with it just the same
+    monkeypatch.setenv(PAYLOAD_KEYS_VAR, str(config / "payload-keys"))
+    with pytest.raises(ServeChainUnavailable, match="lies inside"):
+        default_audit()
+    assert not (config / "serve.pala").exists()
+    elsewhere = config.parent / "elsewhere"
+    store = payload_keys_from_env({PAYLOAD_KEYS_VAR: str(elsewhere)}, config, _keys(config))
     assert store.directory == elsewhere
     assert payload_keys_from_env({PAYLOAD_DIGEST_VAR: " Plain "}, config, config / "k") is None
 
@@ -407,7 +419,7 @@ def test_a_restarted_serve_keeps_the_key_of_its_segment(config) -> None:
             ids.append(audit.writer.payload_key_id())
         finally:
             audit.writer.close()
-    assert ids[0] == ids[1] and len(list((config / "payload-keys").iterdir())) == 1
+    assert ids[0] == ids[1] and len(list((_keys(config)).iterdir())) == 1
 
 
 def test_doctor_reads_the_form_and_looks_for_the_key(config) -> None:
@@ -425,7 +437,7 @@ def test_doctor_reads_the_form_and_looks_for_the_key(config) -> None:
     finally:
         audit.writer.close()
     assert codes(stated) == [(doctor.OK, "payload_digest_keyed")]
-    key = next((config / "payload-keys").iterdir())
+    key = next((_keys(config)).iterdir())
     if os.name == "posix":
         key.chmod(0o644)
         assert codes(stated)[-1] == (doctor.WARN, "payload_key_readable_by_others")
@@ -447,5 +459,5 @@ def test_the_start_line_names_the_form_and_never_a_key(config) -> None:
     )
     out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True,
                          text=True, check=True).stdout
-    key = next((config / "payload-keys").iterdir()).read_bytes()
+    key = next((_keys(config)).iterdir()).read_bytes()
     assert "'mode': 'keyed'" in out and key.hex() not in out

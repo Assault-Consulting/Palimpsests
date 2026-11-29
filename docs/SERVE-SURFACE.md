@@ -148,7 +148,7 @@ reply to it, are the same in either form.
 | Variable | Default | |
 |---|---|---|
 | `PALIMPSESTS_AUDIT_PAYLOAD_DIGEST` | `keyed` | `plain` writes the unkeyed SHA-256 that 0.15 wrote; anything else stops the serve |
-| `PALIMPSESTS_AUDIT_PAYLOAD_KEYS` | `payload-keys` under the configuration directory | the directory of the keys; the serve does not start if it is the chain's own |
+| `PALIMPSESTS_AUDIT_PAYLOAD_KEYS` | the directory beside the configuration directory, named after it with `-keys` (`~/.config/palimpsests-keys`) | the directory of the keys; the serve does not start if it is the chain's own or lies inside it |
 
 - **One key per segment**, in a file of its own, readable by the owner
   only. A cut takes a new key; a restart on the same segment uses the
@@ -169,9 +169,10 @@ reply to it, are the same in either form.
   with the serve stopped ([RETENTION.md](RETENTION.md) §5). A destruction
   that was interrupted before its record is noted when the serve next
   starts.
-- **The keys are not part of the chain.** `palimpsests pala bundle` and
-  a copy of the chain's files carry none. A copy of the whole
-  configuration directory carries all of them.
+- **The keys are not part of the chain, and not in its directory.**
+  They are kept beside the configuration directory, so a copy or a
+  backup of that directory carries none; neither does `palimpsests pala
+  bundle`. Back the key directory up on its own.
 - A chain may hold both forms — records written before 0.16, or under
   `plain`, beside keyed ones. Each record says which it carries.
 
@@ -215,7 +216,7 @@ that nobody made.
  "chain": {"records": 41, "head": "…", "durability": "record",
            "segment": "serve.pala", "rotation": null,
            "payload_digest": {"mode": "keyed", "key_id": 2890543011,
-                              "keys": "/home/me/.config/palimpsests/payload-keys"}}}
+                              "keys": "/home/me/.config/palimpsests-keys"}}}
 ```
 
 - `ingest` has one entry per reporting route. `accepted`, `rejected`

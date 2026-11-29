@@ -1,7 +1,7 @@
 ---
 title: An audit trail for AI agents: what it is and how to keep one
 slug: ai-agent-audit-trail
-updated: 2026-11-26
+updated: 2026-11-29
 description: An AI agent acts through tools: it reads files, runs commands, sends requests. An audit trail is the record of those actions that someone else can check later.
 eyebrow: AI agents · audit trail
 crumb: Audit trail for AI agents
@@ -33,7 +33,9 @@ For each tool call, two records: the call and its result.
 - **When**: a counter that always runs, and the date together with how far the clock can be believed.
 - **What went wrong around it**: a restart, a writer that stopped without closing, reports that were refused. A gap that is written down is one you can explain later.
 
-The contents are not stored. Arguments and results go in as fingerprints, so the trail shows that something happened and lets you prove what it was if you kept it, without the trail itself holding private data.
+The contents are not stored. Arguments and results go in as fingerprints, so the trail shows that something happened and lets you prove what it was if you kept it, without the trail itself holding the content.
+
+A plain fingerprint has one weakness: someone holding the trail can test a guess against it, and an e-mail address or a file path is easy to guess. From version 0.16 the server writes keyed fingerprints instead. The key stays with you, outside the trail, and is different for every record. Without it a guess cannot be tested. To prove one record you hand over its content and that record's key, and nothing else is revealed.
 
 ## Three ways to connect an agent
 
@@ -83,7 +85,7 @@ No. Tracing tells the team that runs a system where time and money went, and is 
 
 ### Does the trail store prompts or the contents of tool calls?
 
-No. Arguments and results are stored as SHA-256 fingerprints. Their contents never enter the trail.
+No. Arguments and results are stored as fingerprints, and their contents never enter the trail. From version 0.16 the fingerprints are keyed, so someone who holds the trail cannot confirm a guessed argument without a key that stays with you. Earlier versions wrote plain SHA-256 fingerprints, which a guess can be tested against.
 
 ### Does it work when the model runs in the cloud?
 

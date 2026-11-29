@@ -55,7 +55,9 @@ One JSON line per record, in order, then a summary. Note what is *not*
 there: no prompt text, no model output, no tool arguments. The chain
 records that a tool named `calc.multiply` was called with arguments
 whose fingerprint is such-and-such, and that it returned something whose
-fingerprint is such-and-such. What was asked and what came back never enter the file. That is a
+fingerprint is such-and-such. (The demo writes plain fingerprints;
+`palimpsests serve` writes keyed ones from 0.16 — see below.) What was
+asked and what came back never enter the file. That is a
 design choice, not a limitation — see the next section.
 
 **Verify it.** This is what an auditor runs:
@@ -114,18 +116,32 @@ The rule is one sentence: **operations, never content.**
 |---|---|
 | that a model was loaded — which component loaded it, the fingerprint of its weights and of its configuration, and a short clipped note | the weights, the configuration itself, or anything a user typed |
 | that a session opened and closed, and when | what was said in it |
-| that a tool was called — its registered name, the fingerprint of its arguments, how long it took, what it returned as an outcome (ok / error / timeout / cancelled) | the arguments, the result payload |
+| that a tool was called — its registered name, the fingerprint of its arguments (keyed, when the serve writes it — see below), how long it took, what it returned as an outcome (ok / error / timeout / cancelled) | the arguments, the result payload |
 | that a tool was *offered* and the model declined to use it in the structured way | what the model's text said instead |
 | that a guard refused something, with a category and a severity | — |
 | that a human acknowledged an incident candidate, by a pseudonymous operator id | the person's name or account |
 | that a key was destroyed to erase records, with a reason code and a ticket reference | the records' contents, which are now unreadable by design |
 | how the runtime learned of each tool event: observed on its own wire, or reported by the client | — |
 
-Two consequences worth knowing before you rely on this.
+Three consequences worth knowing before you rely on this.
 
-*Fingerprints are one-way.* A fingerprint of the arguments lets someone
-who **has** the arguments confirm they are the ones that were used. It
-does not let anyone recover them. If you need the content itself on the
+*Fingerprints are one-way — and a plain one can still be guessed at.* A
+fingerprint of the arguments lets someone who **has** the arguments
+confirm they are the ones that were used. It does not let anyone recover
+them. But a plain fingerprint lets anyone holding the chain *test a
+guess*: if the argument is an e-mail address, try an address and
+compare. So from 0.16 `palimpsests serve` writes **keyed** fingerprints:
+each is taken under a key that is kept outside the chain and is
+different for every record. Without the key a guess cannot be tested,
+and the same argument in two records looks unrelated. The owner proves
+one record by handing over its content and that one record's key
+(`palimpsests pala payload-check`), and ends all proving for a segment
+by destroying its key (`palimpsests pala payload-shred`) — which the
+chain then records. The cost is the keys: lose them, and the chain still
+verifies, but its fingerprints prove nothing
+([RETENTION.md](RETENTION.md) §5).
+
+*Content on the record, and erasing it.* If you need the content itself on the
 record, a deployment may write it into encrypted bodies — and then
 destroying the key erases the content while every fingerprint and every
 link in the chain stays intact. That is how "we keep every record" and

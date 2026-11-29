@@ -1204,11 +1204,10 @@ def pala_consistency_verify_cmd(
 
 def _payload_keys_dir(keys: str | None) -> Path:
     """Where the payload keys are: the option, the serve's setting, or its default."""
-    from palimpsests.core import default_config_dir
-    from palimpsests.server.chain_config import PAYLOAD_KEYS_VAR
+    from palimpsests.server.chain_config import PAYLOAD_KEYS_VAR, default_payload_keys_dir
 
     chosen = keys or (os.environ.get(PAYLOAD_KEYS_VAR) or "").strip()
-    return Path(chosen).expanduser() if chosen else default_config_dir() / "payload-keys"
+    return Path(chosen).expanduser() if chosen else default_payload_keys_dir()
 
 
 def _payload_view(file: str, seq: int):

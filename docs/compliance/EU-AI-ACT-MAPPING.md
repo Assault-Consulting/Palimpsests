@@ -87,7 +87,7 @@ the Act and map to it deliberately.
 |---|---|---|
 | (a) Period of each use (start/end) | `SPAN_START` / `SPAN_END`; `wall_clock_ns` (Unix epoch, UTC) qualified by an explicit `time_trust` field; per-record `monotonic_ns`; verifier-side boot-scoped monotonic/clock drift advisories | Shipped (v0.8) |
 | (b) Reference data identification | Stronger than an identifier: SHA-256 digest of the weights file plus configuration digest | Shipped (v0.7) |
-| (c) Input data | Hash-by-default design: bodies in the inference profile are metadata-only; `body_digest` always present; raw payloads are never written by default. Retention of raw payloads, where required, is a deployer-side policy outside the log. Encrypted-payload profiles support cryptographic erasure (§4.4). The design position is stated in docs/RETENTION.md §5 | Shipped (v0.7) |
+| (c) Input data | Hash-by-default design: bodies in the inference profile are metadata-only; `body_digest` always present; raw payloads are never written by default. Retention of raw payloads, where required, is a deployer-side policy outside the log. Encrypted-payload profiles support cryptographic erasure (§4.4). From 0.16 the digest of a tool's arguments and result is keyed by default (inference profile r10, §12): under a key kept outside the log and different for every record, so that a holder of the log cannot test a guessed input against it; one record is proved by disclosing its key, and a segment's key is destroyed with a `KEY_SHRED` record noting it. The design position is stated in docs/RETENTION.md §5 | Shipped (v0.7); keyed digest in 0.16 |
 | (d) Identification of natural persons involved in verification (Art. 14(5)) | Pseudonymous `operator_id` (`EVT_OPERATOR_ID`, 16 bytes) on `OVERSIGHT_ACK` records; the mapping from identifier to person remains with the deployer — no PII enters the log | Shipped (v0.8) |
 
 ## Article 14 — human oversight (related, not an Art. 12 requirement)
@@ -120,6 +120,12 @@ positioned as such:
 - **Erasure without integrity loss**: cryptographic erasure by
   per-record key destruction (§4.4); every hash in the chain and
   tree verifies unchanged after erasure (GDPR Art. 17 compatibility).
+- **Input digests that cannot be tested against a guess** (0.16): the
+  digest of a tool's arguments and result is keyed per record under a
+  key outside the log (inference profile §12); destroying a segment's
+  key ends every check of the digests under it, and the destruction is
+  noted on the chain. An unkeyed digest of guessable personal data
+  remains personal data; a chain written before 0.16 carries those.
 - **Documented erasure**: an erasure note — reason code plus the
   target sequence references — recorded on the `KEY_SHRED` record
   itself, so an erasure is not only performed but accounted for in

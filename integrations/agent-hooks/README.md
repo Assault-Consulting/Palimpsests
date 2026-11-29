@@ -143,7 +143,7 @@ No script runs on your side — Claude Code posts the event itself.
 **What lands, and what it proves.** The call's input and the result
 are digested — RFC 8785 canonical JSON, UTF-8, SHA-256, the
 profile's canonical form — and only the digests are written; content
-never enters the chain. A digest of a predictable value can still be confirmed by someone who guesses the value ([what a digest still tells](../../docs/RETENTION.md#what-a-digest-still-tells)). A failed call (`PostToolUseFailure`) closes its
+never enters the chain. From 0.16 the serve keys these digests, so a guessed value cannot be confirmed from the chain; an unkeyed digest of a predictable value can be ([what a digest still tells](../../docs/RETENTION.md#what-a-digest-still-tells)). A failed call (`PostToolUseFailure`) closes its
 pair as `error`. A result whose call the serve never saw is recorded as
 a call followed by its result, so nothing is left unpaired. The chain
 proves that Claude Code reported a call and a result, and when — not

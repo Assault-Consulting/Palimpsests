@@ -334,7 +334,7 @@ def test_the_serve_notes_an_interrupted_destruction_when_it_starts(tmp_path, mon
     audit.writer.tool_call("t", args_digest=D)
     key_id = audit.writer.payload_key_id()
     audit.writer.close()
-    store = PayloadKeyStore(tmp_path / "payload-keys")
+    store = PayloadKeyStore(tmp_path.with_name(tmp_path.name + "-keys"))
     store.begin_shred(key_id, reason=3)
 
     audit = default_audit()
