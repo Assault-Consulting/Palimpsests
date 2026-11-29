@@ -1,0 +1,31 @@
+# Added after the run, and not part of it. The requirements.txt beside
+# this file records the versions a past reading was run with, and is
+# kept as it was. Nothing in the Palimpsests package installs, imports
+# or ships it: the package's own dependencies are declared in
+# pyproject.toml, and its release build is pinned in .github/requirements/.
+#
+# cryptography 46.0.6 has since been found vulnerable in ways listed
+# below. Raising the pin would change the record of what was run; a
+# scanner reading that record as a dependency of this project is told
+# here that it is not one. Whoever repeats the reading installs a current
+# release instead (dps-reading-2 and 2b were run with 50.0.2).
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-36"
+reason = "Pin of an archived verification run, kept as a record; not a dependency of the package."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-3552"
+reason = "Pin of an archived verification run, kept as a record; not a dependency of the package."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-3553"
+reason = "Pin of an archived verification run, kept as a record; not a dependency of the package."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-3554"
+reason = "Pin of an archived verification run, kept as a record; not a dependency of the package."
+
+[[IgnoredVulns]]
+id = "GHSA-537c-gmf6-5ccf"
+reason = "Pin of an archived verification run, kept as a record; not a dependency of the package."
