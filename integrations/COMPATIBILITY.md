@@ -20,6 +20,11 @@ still deliver a call and its result with the expected mark.
 
 | Integration | Client version | Machine | Date | State | Checker's detail | Report |
 |---|---|---|---|---|---|---|
+| litellm | 1.110.2 | Linux 6.18.44-fc-v880, Python 3.13.18, palimpsests 0.15.0 (git 75c6dad) | 2026-11-29 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-11-29.md](../results/surfaces-2026-11-29.md) |
+| mcp | stdio / JSON-RPC 2.0 | Linux 6.18.44-fc-v880, Python 3.13.18, palimpsests 0.15.0 (git 75c6dad) | 2026-11-29 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-11-29.md](../results/surfaces-2026-11-29.md) |
+| opencode | — | Linux 6.18.44-fc-v880, Python 3.13.18, palimpsests 0.15.0 (git 75c6dad) | 2026-11-29 | ⚪ SKIP | opencode not on PATH | [surfaces-2026-11-29.md](../results/surfaces-2026-11-29.md) |
+| claude-code | 2.1.329 (Claude Code) | Linux 6.18.44-fc-v880, Python 3.13.18, palimpsests 0.15.0 (git 75c6dad) | 2026-11-29 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-11-29.md](../results/surfaces-2026-11-29.md) |
+| otel | pydantic-ai 2.71.0, otlp-http 1.45.2 | Linux 6.18.44-fc-v880, Python 3.13.18, palimpsests 0.15.0 (git 75c6dad) | 2026-11-29 | 🟢 GREEN | 1 call(s), 1 result(s), sources [2] | [surfaces-2026-11-29.md](../results/surfaces-2026-11-29.md) |
 | litellm | 1.110.2 | Linux 6.18.44-fc-v726, Python 3.13.18, palimpsests 0.14.1 (git 09c6f59) | 2026-11-22 | 🟢 GREEN [1] | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-11-22-2.md](../results/surfaces-2026-11-22-2.md) |
 | mcp | stdio / JSON-RPC 2.0 | Linux 6.18.44-fc-v726, Python 3.13.18, palimpsests 0.14.1 (git 09c6f59) | 2026-11-22 | 🟢 GREEN [1] | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-11-22-2.md](../results/surfaces-2026-11-22-2.md) |
 | opencode | — | Linux 6.18.44-fc-v726, Python 3.13.18, palimpsests 0.14.1 (git 09c6f59) | 2026-11-22 | ⚪ SKIP [2] | opencode not on PATH | [surfaces-2026-11-22-2.md](../results/surfaces-2026-11-22-2.md) |
