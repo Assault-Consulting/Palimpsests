@@ -33,7 +33,7 @@ honest, not decorative:
 | reported pair (`EVT_SOURCE = 1`) | the client asserted a call and a result; the serve recorded the assertion, its digests, and when — **not** that the tool ran |
 
 Arguments and outputs are sent to the serve, which stores **only their
-digests** (`EVT_PAYLOAD_DIGEST`) — content never enters the log. A
+digests** (`EVT_PAYLOAD_DIGEST`) — content never enters the log. A digest of a predictable value can still be confirmed by someone who guesses the value ([what a digest still tells](../../docs/RETENTION.md#what-a-digest-still-tells)). A
 reported result binds to its call by seq + hash exactly as wire-parsed
 pairs do, so the reader's referential-integrity advisory applies to
 both without caring about source.
