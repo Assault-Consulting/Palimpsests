@@ -131,6 +131,41 @@ byte or a verifier's answer.
 erasure on request is direct: a key that protects the bodies of several
 data subjects can be destroyed only for all of them together.
 
+## C-10 — A torn record's `seq` and the body nonce
+
+§4.4 derives the AES-GCM nonce from `seq` and argues that it is unique
+per record by construction, because `seq` never repeats within a chain
+(§4.1). Both statements are about the chain, and both hold. What the
+nonce has to be unique over is wider: every ciphertext ever produced
+under the key, and a crash can leave one that is not in the chain.
+
+A writer that crashes while writing a record leaves a torn tail, bytes
+that never became a record. On resume the torn region is removed, the
+removal is recorded (in the inference profile, `EVENT` kind 7,
+`RECOVERY_TRUNCATED_TAIL`), and the `seq` the torn record would have had
+is the `seq` of the next record written. If the torn record's body was
+encrypted and the next record's body is encrypted **under the same
+key**, the two share a nonce. Whoever kept the torn bytes, in a backup,
+a snapshot of the file system, or a reader that was following the file,
+then holds two ciphertexts under one key and nonce: their XOR is the XOR
+of the two plaintexts over the length they share. Nothing on the chain
+shows it.
+
+The reading this clarification fixes: **a writer that encrypts bodies
+does not encrypt, under the key that was in use when a torn tail was
+written, any record at a `seq` the torn record could have taken.** The
+simplest way to keep it is to take a new `key_id` for encrypted bodies
+after any resume that removed a torn tail. NIST SP 800-38D already
+forbids a repeated nonce under one key; this entry says where §4.4's
+construction can produce one. No byte, no vector and no verifier's
+answer changes: a verifier never sees the torn record, and a body
+encrypted under another `key_id` is checked as before (§7.5).
+
+The reference writer writes cleartext bodies (`key_id = 0`), and the
+record that takes the torn record's `seq` after a resume is the new
+boot's `BOOT`. It is not affected. The entry is for any writer that
+uses the body encryption of §4.4, including one built on `seal_body`.
+
 ## Implementation count
 
 §11's "four independent implementations — two of them external" was
