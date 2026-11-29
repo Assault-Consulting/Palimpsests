@@ -154,7 +154,7 @@ def test_one_pass_structure_equals_the_two_views(tmp_path):
         list(warm.records())
         assert (boots, spans) == warm.structure()
         assert cold._decoded is None
-        # two boots in the busy chain; the vectors hold three since profile r9
-        assert len(boots) == (2 if path.name == "busy.pala" else 3)
+        # two boots in the busy chain; the vectors hold four since profile r10
+        assert len(boots) == (2 if path.name == "busy.pala" else 4)
         cold.close()
         warm.close()

@@ -106,6 +106,7 @@ canonical JSON, and some values have no such form: NaN or an infinity, a
 string with an unpaired surrogate, an integer beyond ±(2^53 − 1), an
 object that gives a key more than once, nesting deeper than 128
 (inference profile §11). The event is then recorded **without a digest**
+of either form
 — it is not refused, and the reply does not differ. This holds on every
 reporting route. Where the repeated key is in an event itself rather
 than in its `arguments` — two `id`, two `name` — that event is refused
@@ -134,6 +135,39 @@ twice is answered `200 {}` and recorded once.
 and `tool_use_id`, or a `PostToolUseFailure` on the Codex route. `503`
 when the serve has no audit chain.
 
+## How arguments and results are digested — keyed, since 0.16
+
+On every reporting route a tool's arguments and its result are digested
+and never stored. Since 0.16 the digest on the chain is **keyed**
+(inference profile r10, §12): taken under a key derived for the one
+record from a segment key that the serve keeps outside the chain. Whoever
+holds the chain and not the keys cannot confirm a guessed value, and the
+same value in two records gives unrelated digests. A report, and the
+reply to it, are the same in either form.
+
+| Variable | Default | |
+|---|---|---|
+| `PALIMPSESTS_AUDIT_PAYLOAD_DIGEST` | `keyed` | `plain` writes the unkeyed SHA-256 that 0.15 wrote; anything else stops the serve |
+| `PALIMPSESTS_AUDIT_PAYLOAD_KEYS` | `payload-keys` under the configuration directory | the directory of the keys; the serve does not start if it is the chain's own |
+
+- **One key per segment**, in a file of its own, readable by the owner
+  only. A cut takes a new key; a restart on the same segment uses the
+  same one.
+- **The serve says which form it writes**: one line as it starts, with
+  the `key_id` in use and the directory of the keys; `payload_digest` in
+  the status; and `palimpsests doctor`, which also checks that the key
+  file is there and not readable by others (`payload_digest_keyed`,
+  `payload_digest_plain`, `payload_key_missing`,
+  `payload_key_readable_by_others`).
+- **A key that is gone.** If the key of the segment being continued is
+  not in the store at start, the serve goes on under a new key and a new
+  `key_id`. Digests under the old one can then be checked by no one.
+- **The keys are not part of the chain.** `palimpsests pala bundle` and
+  a copy of the chain's files carry none. A copy of the whole
+  configuration directory carries all of them.
+- A chain may hold both forms — records written before 0.16, or under
+  `plain`, beside keyed ones. Each record says which it carries.
+
 ## The dry run — `X-Palimpsests-Dry-Run: 1`
 
 On any of the four reporting routes, this header runs the same bearer
@@ -144,14 +178,16 @@ would have been recorded:
 ```json
 {"dry_run": true,
  "would_record": [{"record": "TOOL_CALL", "tool": "read_file",
-                   "source": "reported-by-client", "payload_digest": true}],
+                   "source": "reported-by-client", "payload_digest": true,
+                   "payload_digest_form": "keyed"}],
  "results": [{"id": "c1"}]}
 ```
 
 `would_record` entries carry `record` (`TOOL_CALL` or `TOOL_RESULT`),
 `source` (`reported-by-client`, or `derived-from-telemetry` on the traces
-route), `payload_digest` (whether a digest would be kept), and `tool`
-or `outcome`. There is no `seq` and no `record_hash`: nothing was written
+route), `payload_digest` (whether a digest would be kept),
+`payload_digest_form` (`keyed` or `plain`, the form it would be kept in;
+`null` when there would be none — since 0.16), and `tool` or `outcome`. There is no `seq` and no `record_hash`: nothing was written
 to refer to. The hook routes add `reply`, the reply the agent would have
 had.
 
@@ -170,7 +206,9 @@ that nobody made.
                                "last_refused_ns": null}},
  "pending_calls": 1,
  "chain": {"records": 41, "head": "…", "durability": "record",
-           "segment": "serve.pala", "rotation": null}}
+           "segment": "serve.pala", "rotation": null,
+           "payload_digest": {"mode": "keyed", "key_id": 2890543011,
+                              "keys": "/home/me/.config/palimpsests/payload-keys"}}}
 ```
 
 - `ingest` has one entry per reporting route. `accepted`, `rejected`
@@ -187,7 +225,11 @@ that nobody made.
   anchor. `segment` is the file being written and `rotation` the policy
   the chain is cut by — `{"max_bytes": 16777216, "retention_s": 15552000}`,
   the thresholds that are set — or `null` when it is not cut
-  (since 0.15; [RETENTION.md](RETENTION.md) §3).
+  (since 0.15; [RETENTION.md](RETENTION.md) §3). `payload_digest` is the
+  form a tool's arguments and result are digested in (since 0.16):
+  `{"mode": "plain"}`, or `keyed` with the `key_id` of the key of the
+  segment being written and the directory the keys are kept in. It never
+  carries a key.
 
 Behind the same bearer as every route. It reads state and writes
 nothing. `pala-serve-status/1` is open to added keys and added routes.

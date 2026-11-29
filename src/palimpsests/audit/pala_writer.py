@@ -40,7 +40,7 @@ import struct
 import sys
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from palimpsests import __version__
@@ -82,6 +82,7 @@ from palimpsests.audit.pala.codec import (
 )
 from palimpsests.audit.pala.frontier import MerkleFrontier
 from palimpsests.audit.pala.segments import SEGMENTS_FORMAT
+from palimpsests.audit.payload_keys import PayloadKeyStore, keyed_digest, record_key
 
 # The profile's allocations live in audit.profiles.inference, shared with the
 # reader; re-exported here so every existing import keeps working.
@@ -108,6 +109,8 @@ from palimpsests.audit.profiles.inference import (  # noqa: F401
     EVT_OPERATOR_ID,
     EVT_OUTCOME,
     EVT_PAYLOAD_DIGEST,
+    EVT_PAYLOAD_KEY_ID,
+    EVT_PAYLOAD_KEYED,
     EVT_RECOVERABLE,
     EVT_REF_HASH,
     EVT_REF_SEQ,
@@ -253,7 +256,7 @@ def canonical_tool_args_digest(arguments: object) -> bytes:
 #: a test holds it to the profile document and to the packaged vectors, so
 #: it cannot fall behind them — it did: the writer went on naming r8 after
 #: it had begun writing r9's records.
-_PROFILE_REVISION = "r9"
+_PROFILE_REVISION = "r10"
 _WRITER_ID = f"palimpsests {__version__}; inference {_PROFILE_REVISION}"
 
 
@@ -644,10 +647,12 @@ class PalaWriter:
         rotation: RotationPolicy | None = None,
         durability: Durability | str = Durability.RECORD,
         lifecycle: bool = True,
+        payload_keys: PayloadKeyStore | None = None,
     ) -> None:
         if boot_id is not None and len(boot_id) != 16:
             raise ValueError("boot_id must be 16 bytes")
         self._init_durability(durability)
+        self._init_payload_keys(payload_keys, segment=None)
         # r8: WRITER_OPEN after this writer's first GENESIS or BOOT, and
         # WRITER_CLOSE as its last record — so a stop that was not a close
         # (a crash, a power cut) is visible as the missing second half.
@@ -690,6 +695,66 @@ class PalaWriter:
         except BaseException:
             self._xlock.release()
             raise
+
+    def _init_payload_keys(
+        self, store: PayloadKeyStore | None, *, segment: bytes | None
+    ) -> None:
+        """How a tool's payload digest is written (profile r10, §12).
+
+        With a store, keyed: under a key derived for the one record from
+        the key of the segment being written. Without one, the unkeyed
+        SHA-256 of r3. ``segment`` is the hash of the first record of the
+        file being written, which names its key in the store; a new file
+        learns it when its first record is committed.
+        """
+        self._payload_keys = store
+        self._seg_ident = segment
+        self._seg_payload_key: tuple[int, bytes] | None = None
+
+    @property
+    def payload_digest_mode(self) -> str:
+        """``keyed`` or ``plain``: the form of payload digest this writer emits."""
+        return "plain" if self._payload_keys is None else "keyed"
+
+    def payload_key_id(self) -> int | None:
+        """The ``key_id`` of the key of the segment being written.
+
+        ``None`` for a writer that emits unkeyed digests, and before the
+        chain has its first record. Takes the key from the store, or makes
+        it, if this segment has not used one yet.
+        """
+        with self._lock:
+            if self._payload_keys is None or self._seg_ident is None:
+                return None
+            return self._segment_key_locked()[0]
+
+    def _segment_key_locked(self) -> tuple[int, bytes]:
+        if self._seg_payload_key is None:
+            assert self._payload_keys is not None and self._seg_ident is not None
+            key_id, key, created = self._payload_keys.for_segment(self._seg_ident)
+            if created:
+                import logging
+
+                logging.getLogger(__name__).info(
+                    "payload digests of the segment at %s are keyed under a new key, "
+                    "key_id %d", self._path, key_id)
+            self._seg_payload_key = (key_id, key)
+        return self._seg_payload_key
+
+    def _payload_tlvs_locked(self, digest: bytes) -> list[tuple[int, bytes]]:
+        """The payload-digest TLVs of the record about to be written.
+
+        Called under the writer's lock, when the record's ``seq`` is
+        settled: the record key is derived from it.
+        """
+        if self._payload_keys is None:
+            return [(EVT_PAYLOAD_DIGEST, digest)]
+        key_id, key = self._segment_key_locked()
+        k = record_key(key, self._seq, self._boot_id, RT_EVENT)
+        return [
+            (EVT_PAYLOAD_KEYED, keyed_digest(k, digest)),
+            (EVT_PAYLOAD_KEY_ID, struct.pack("<I", key_id)),
+        ]
 
     def _init_durability(self, durability: Durability | str) -> None:
         self._durability = Durability.parse(durability)
@@ -864,6 +929,7 @@ class PalaWriter:
         recover_torn_tail: bool = True,
         durability: Durability | str = Durability.RECORD,
         lifecycle: bool = True,
+        payload_keys: PayloadKeyStore | None = None,
     ) -> PalaWriter:
         """Resume an existing chain: adopt its tail head and seq (core §4.2).
 
@@ -883,6 +949,7 @@ class PalaWriter:
                 recover_torn_tail=recover_torn_tail,
                 durability=durability,
                 lifecycle=lifecycle,
+                payload_keys=payload_keys,
             )
         except BaseException:
             lock.release()
@@ -901,6 +968,7 @@ class PalaWriter:
         recover_torn_tail: bool,
         durability: Durability | str,
         lifecycle: bool = True,
+        payload_keys: PayloadKeyStore | None = None,
     ) -> PalaWriter:
         size = os.path.getsize(path)
         if size == 0:
@@ -996,6 +1064,11 @@ class PalaWriter:
         w._xlock = lock
         w._fh = open(path, "ab", buffering=0)  # noqa: SIM115 — closed in close()
         first = Header.decode(first_header)
+        # The segment being resumed keeps the payload key it was using.
+        w._init_payload_keys(
+            payload_keys,
+            segment=record_hash(first_header) if payload_keys is not None else None,
+        )
         w._frontier, w._frontier_gap = frontier, frontier_gap
         w._frontier_pending = []
         w._frontier_deferred = (w._path, record_count) if first.seq == 0 else None
@@ -1040,6 +1113,7 @@ class PalaWriter:
         span_id: bytes = ZERO16,
         parent_span_id: bytes = ZERO16,
         return_seq: bool = False,
+        body_fn: Callable[[], bytes] | None = None,
     ) -> bytes | tuple[int, bytes]:
         with self._lock:
             if not self._started:
@@ -1056,6 +1130,10 @@ class PalaWriter:
                     )
                 self._resume_boot_pending = False
 
+            if body_fn is not None:
+                # A body that depends on the record's own seq: built here,
+                # where no other record can take that seq.
+                body = body_fn()
             seq, rh = self._write_locked(
                 record_type, tlvs=tlvs, body=body,
                 span_id=span_id, parent_span_id=parent_span_id,
@@ -1141,6 +1219,8 @@ class PalaWriter:
             if len(self._frontier_pending) >= _FRONTIER_PENDING_LIMIT:
                 self._materialize_frontier_locked()
         self._seq += 1
+        if self._seg_ident is None and self._payload_keys is not None:
+            self._seg_ident = rh  # the first record of the file being written
         if record_type == RT_SPAN_START:
             self._open_spans.add(span_id)
         elif record_type == RT_SPAN_END:
@@ -1417,17 +1497,24 @@ class PalaWriter:
             (EVT_KIND, struct.pack("<H", KIND_TOOL_CALL)),
             (EVT_TOOL_NAME, raw),
         ]
-        if args_digest is not None:
-            if len(args_digest) != 32:
-                raise ValueError("args_digest must be 32 bytes")
-            tlvs.append((EVT_PAYLOAD_DIGEST, args_digest))
+        at = len(tlvs)
+        if args_digest is not None and len(args_digest) != 32:
+            raise ValueError("args_digest must be 32 bytes")
         if detail is not None:
             tlvs.append((EVT_DETAIL, _detail(detail)))
         self._append_source(tlvs, source)
         return self._emit(
-            RT_EVENT, tlvs=self._origin(role), body=encode_tlvs(tlvs), span_id=span_id,
-            return_seq=return_seq,
+            RT_EVENT, tlvs=self._origin(role), span_id=span_id, return_seq=return_seq,
+            body_fn=lambda: self._tool_body_locked(tlvs, at, args_digest),
         )
+
+    def _tool_body_locked(
+        self, tlvs: list[tuple[int, bytes]], at: int, digest: bytes | None
+    ) -> bytes:
+        """A tool event's body, its payload digest set in where r3 has it."""
+        if digest is None:
+            return encode_tlvs(tlvs)
+        return encode_tlvs(tlvs[:at] + self._payload_tlvs_locked(digest) + tlvs[at:])
 
     def tool_result(
         self,
@@ -1455,13 +1542,13 @@ class PalaWriter:
             (EVT_REF_HASH, call_hash),
             (EVT_OUTCOME, struct.pack("<H", outcome)),
         ]
-        if result_digest is not None:
-            if len(result_digest) != 32:
-                raise ValueError("result_digest must be 32 bytes")
-            tlvs.append((EVT_PAYLOAD_DIGEST, result_digest))
+        at = len(tlvs)
+        if result_digest is not None and len(result_digest) != 32:
+            raise ValueError("result_digest must be 32 bytes")
         self._append_source(tlvs, source)
         return self._emit(
-            RT_EVENT, tlvs=self._origin(role), body=encode_tlvs(tlvs), span_id=span_id
+            RT_EVENT, tlvs=self._origin(role), span_id=span_id,
+            body_fn=lambda: self._tool_body_locked(tlvs, at, result_digest),
         )
 
     def tools_offered_no_call(
@@ -1735,6 +1822,10 @@ class PalaWriter:
         self._seg_bytes = 0
         self._seg_started_mono = _monotonic()
         self._seg_ordinal = None if self._seg_ordinal is None else self._seg_ordinal + 1
+        # A new segment, a new payload key: deleting the segment that was
+        # just closed and destroying its key are then one act (§12.1).
+        self._seg_ident = None
+        self._seg_payload_key = None
         if continuation is not None:
             header_bytes, body, rh = continuation
             # Committed, never re-checked for rotation: a continuation that

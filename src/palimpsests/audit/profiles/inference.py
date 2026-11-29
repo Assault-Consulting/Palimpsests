@@ -56,6 +56,8 @@ EVT_REFUSED_EMPTY = 0x0017  # u32 — reports refused for an empty credential (k
 EVT_REFUSED_WRONG = 0x0018  # u32 — reports refused for a wrong credential (kind 14, r9)
 EVT_ACCEPTED = 0x0019  # u32 — reports accepted on the route so far (kind 14, r9)
 EVT_REJECTED = 0x001A  # u32 — reports read and rejected, so far (kind 14, r9)
+EVT_PAYLOAD_KEYED = 0x001B  # 32 bytes — keyed digest of canonical args / result (r10, §12)
+EVT_PAYLOAD_KEY_ID = 0x001C  # u32, non-zero — key_id of the segment key it was taken under (r10)
 
 # EVT_KIND values — operations (profile §3)
 KIND_MODEL_LOAD = 1
@@ -144,6 +146,8 @@ __all__ = [
     "EVT_DISPOSITION",
     "EVT_TOOL_NAME",
     "EVT_PAYLOAD_DIGEST",
+    "EVT_PAYLOAD_KEYED",
+    "EVT_PAYLOAD_KEY_ID",
     "EVT_OUTCOME",
     "EVT_TOOLS_OFFERED",
     "EVT_TOOLS_DIGEST",

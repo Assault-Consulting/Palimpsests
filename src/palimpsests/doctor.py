@@ -114,6 +114,7 @@ def _status(http, api_key: str | None, env: dict) -> tuple[dict | None, list[Fin
             "unset PALIMPSESTS_AUDIT_DURABILITY (the default is record), or keep an "
             "anchor outside the host and accept the window",
         ))
+    found.extend(_payload_digest_findings((status.get("chain") or {}).get("payload_digest")))
     if not status.get("auth_required"):
         found.append(Finding(
             WARN, "serve_without_key",
@@ -152,6 +153,43 @@ _SILENCE_HINT = {
     "mcp": "is the server started through the proxy, and was a tool called since?",
     "otel": "is the trace exporter pointed at this serve's /v1/traces?",
 }
+
+
+def _payload_digest_findings(stated: dict | None) -> list[Finding]:
+    """What the serve says of its payload digests, and whether the key is where it says."""
+    if not stated:
+        return []  # a serve from before keyed digests says nothing
+    if stated.get("mode") != "keyed":
+        return [Finding(
+            WARN, "payload_digest_plain",
+            "tool arguments and results are recorded as unkeyed digests: whoever holds "
+            "the chain can confirm a guessed value",
+            "unset PALIMPSESTS_AUDIT_PAYLOAD_DIGEST (the default is keyed)",
+        )]
+    key_id, directory = stated.get("key_id"), stated.get("keys")
+    found = [Finding(
+        OK, "payload_digest_keyed",
+        f"tool arguments and results are recorded as keyed digests (key_id {key_id})",
+    )]
+    if key_id is None or not directory or not Path(directory).is_dir():
+        return found  # no key in use yet, or the serve's files are not on this machine
+    files = sorted(Path(directory).glob(f"{key_id:08x}-*.key"))
+    if not files:
+        found.append(Finding(
+            FAIL, "payload_key_missing",
+            f"the key the serve is writing under (key_id {key_id}) is not in {directory}: "
+            "after a restart its digests can be checked by no one",
+            "restore the key file from where it was moved to; if it is gone, the serve "
+            "goes on under a new key at its next start",
+        ))
+        return found
+    if os.name == "posix" and files[0].stat().st_mode & 0o077:
+        found.append(Finding(
+            WARN, "payload_key_readable_by_others",
+            f"{files[0]} can be read by other users of this machine",
+            f"chmod 600 {files[0]}",
+        ))
+    return found
 
 
 def _history(status: dict, integration: str) -> list[Finding]:

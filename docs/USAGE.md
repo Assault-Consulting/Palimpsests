@@ -285,6 +285,8 @@ tokens rather than an OOM.
 | `PALIMPSESTS_SERVE_API_KEY` | — | bearer key for `palimpsests serve`; the integrations read the same variable |
 | `PALIMPSESTS_SERVE_URL` | `http://127.0.0.1:11435` | where the integrations look for the serve |
 | `PALIMPSESTS_AUDIT_DURABILITY` | `record` | when a record of the serve's chain is on stable storage: `record` (every record synced before the call returns), `group` / `group:<seconds>` (synced within that window), `os` (the kernel decides — a power loss can remove the last records without a trace). See `docs/WRITER-SURFACE.md` §4 |
+| `PALIMPSESTS_AUDIT_PAYLOAD_DIGEST` | `keyed` | the form of the digest of a tool's arguments and result on the serve's chain: `keyed` (under a key kept outside the chain, so a guessed value cannot be confirmed from the chain — inference profile §12) or `plain` (the unkeyed SHA-256 that 0.15 wrote). A value that is neither stops the serve |
+| `PALIMPSESTS_AUDIT_PAYLOAD_KEYS` | `payload-keys` under the configuration directory | where the keys of keyed payload digests are kept; never the directory the chain is in — the serve does not start if it is |
 | `PALIMPSESTS_AUDIT_ROTATE_BYTES` | — | cut the serve's chain into segments at this size: bytes, or a number with `KiB`, `MiB`, `GiB` (`docs/RETENTION.md` §3) |
 | `PALIMPSESTS_AUDIT_ROTATE_RECORDS` | — | cut it at this many records per segment |
 | `PALIMPSESTS_AUDIT_ROTATE_AGE` | — | cut it when a segment is this old: seconds, or a number with `s`, `m`, `h`, `d`; the clock starts again when the serve does |
