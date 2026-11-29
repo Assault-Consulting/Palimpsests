@@ -38,7 +38,7 @@
       "description": "Record the tool calls of Claude Code, Codex, OpenTelemetry frameworks, LiteLLM and MCP servers in a tamper-evident log that stays on your own machine.",
       "url": "https://palimpsests.dev/integrations/",
       "inLanguage": "en",
-      "dateModified": "2026-11-26",
+      "dateModified": "2026-11-29",
       "author": {
         "@id": "https://palimpsests.dev/#org"
       },
@@ -83,7 +83,7 @@
           "name": "Is the content of a tool call stored in the log?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. Arguments and results are stored as SHA-256 digests of a canonical form. Their content never enters the chain."
+            "text": "No. Arguments and results are stored as SHA-256 digests of a canonical form. Their content never enters the chain. A digest is a fingerprint, not a secret: someone who holds the chain and guesses a predictable value, such as an e-mail address, can confirm the guess."
           }
         },
         {
@@ -160,7 +160,7 @@
       <span class="eyebrow">Integrations · Claude Code · Codex · OpenTelemetry · LiteLLM · MCP</span>
       <h1 class="display">Audit logging for the tool calls your agents already make</h1>
       <p class="lede">Palimpsests records the tool calls your AI agents already make — from Claude Code, Codex, frameworks instrumented with OpenTelemetry, LiteLLM and MCP servers — in a tamper-evident log on your own machine, whether the model is local or hosted. Each integration below has a recorded run on real traffic. The audit record stays on your machine, even when the model doesn’t.</p>
-      <p class="updated">Updated <time datetime="2026-11-26">26 November 2026</time></p>
+      <p class="updated">Updated <time datetime="2026-11-29">29 November 2026</time></p>
       <p>New to the idea? Start with <a href="/ai-agent-audit-trail/">an audit trail for AI agents: what it is and how to keep one</a>.</p>
 
       <h2 id="start">Before you start</h2>
@@ -231,7 +231,7 @@ litellm.callbacks = [PalimpsestsAudit()]</code></pre>
         <h3>Which AI agents can Palimpsests record?</h3>
         <p>Claude Code through its HTTP hooks, Codex through a one-file command hook, any framework that emits OpenTelemetry GenAI execute_tool spans, LiteLLM through a callback, MCP servers that speak stdio through a proxy, and OpenCode through a plugin. Each has a recorded run on real traffic.</p>
         <h3>Is the content of a tool call stored in the log?</h3>
-        <p>No. Arguments and results are stored as SHA-256 digests of a canonical form. Their content never enters the chain.</p>
+        <p>No. Arguments and results are stored as SHA-256 digests of a canonical form. Their content never enters the chain. A digest is a fingerprint, not a secret: someone who holds the chain and guesses a predictable value, such as an e-mail address, can confirm the guess.</p>
         <h3>Does a recorded tool call prove the tool ran?</h3>
         <p>No. A record marked reported-by-client proves that a client reported a call and a result, and when. A result of ok means a result came back, never that the action succeeded; where the recorder cannot tell a failure from a success the result is marked unobserved.</p>
         <h3>Does it work when the model runs in the cloud?</h3>

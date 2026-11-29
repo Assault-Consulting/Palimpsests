@@ -230,12 +230,55 @@ consequences for retention:
   deployer policy applied *outside* the log** — the log carries the
   tamper-evident record that an event occurred and the digest that binds
   its content, not the content itself. This keeps the log small (§1) and
-  keeps personal data out of it by construction.
+  keeps the content out of it. It does not by itself keep *personal data*
+  out of it: see "What a digest still tells" below.
 - **Where a deployment does choose to carry payloads in the log**, an
   encrypted-payload profile supports **cryptographic erasure** (spec
   §4.4): destroying a per-record key erases the payload while every hash
   in the chain and Merkle tree still verifies — reconciling a retention
   duty with a GDPR Art. 17 erasure duty.
+
+### What a digest still tells
+
+A digest of personal data is a pseudonym of it, not an anonymisation.
+The payload digest the inference profile defines (`EVT_PAYLOAD_DIGEST`,
+profile §11) is a plain SHA-256 of the canonical form of a tool's
+arguments or result, with no key and no salt. Four things follow, and a
+deployment that logs tool calls about people should plan for them:
+
+- **A guess can be confirmed.** Anyone holding the chain can hash a
+  guessed value and compare. Where the arguments are predictable — an
+  e-mail address, a phone number, a customer number, a file path — the
+  digest reveals them to whoever guesses. The right to verify the log is
+  then, for those values, close to the right to read them.
+- **Equal content gives equal digests, in every chain.** The same
+  arguments digest to the same 32 bytes in the chains of two unrelated
+  operators. Someone holding both chains can link the records without
+  either operator's consent.
+- **`KEY_SHRED` does not remove it.** Cryptographic erasure (core §4.4)
+  destroys the key of an encrypted *body*. The digest is not encrypted
+  under that key; a guess can be confirmed after the erasure as before.
+- **The digest of guessable personal data is therefore still personal
+  data.** The names of tools and models are operation metadata; a digest
+  of what a tool was asked about a person is not.
+
+Until the profile offers a keyed digest, the mitigations are a
+deployment's own: do not hand the chain to parties who should not be
+able to test guesses, or do not report arguments for tools whose
+arguments identify people (an event recorded without a payload digest
+is valid — profile §11).
+
+### Erasure is the destruction of every copy of the key
+
+Cryptographic erasure holds only when **every** copy of `K[key_id]` is
+gone: the key store, its backups, an escrow copy, an export from an HSM,
+a copy in a snapshot of the host. A `KEY_SHRED` record is the writer's
+*declaration* that the key was destroyed; nothing in the chain can prove
+it, and a verifier reports the declaration, not the fact (see
+CLARIFICATIONS C-9). Because shred granularity equals key granularity
+(core §4.4), a deployment that expects GDPR Art. 17 requests about
+single persons should key bodies per data subject: a key shared by many
+subjects can only be destroyed for all of them at once.
 
 ## 6. References
 

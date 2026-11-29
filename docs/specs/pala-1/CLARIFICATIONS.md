@@ -110,6 +110,27 @@ container is empty rather than present the result as a verified chain.
 Whether an empty container should carry a stronger verdict is a question
 for an implementation's own report format, not for the frozen core.
 
+## C-9 — What a `KEY_SHRED` record does and does not establish
+
+§4.4 says erasure is "destroying `K[key_id]`; a `KEY_SHRED` record notes
+it". Two readings of that sentence are worth closing; neither changes a
+byte or a verifier's answer.
+
+- **The record is a declaration, not a proof.** A `KEY_SHRED` record
+  says that its writer states the key was destroyed. No verifier can
+  establish from the chain that a key no longer exists anywhere, and
+  §7 does not ask it to. A report in words SHOULD present the record as
+  the writer's statement.
+- **"Destroying `K[key_id]`" means every copy.** Keys live outside the
+  log (§4.4), so the log cannot know how many copies there are. The
+  erasure is real only when backups, escrow copies, exports and
+  snapshots of the key are gone as well; a deployment's procedure, not
+  the format, carries that.
+
+§4.4 already leaves granularity to the deployment. The consequence for
+erasure on request is direct: a key that protects the bodies of several
+data subjects can be destroyed only for all of them together.
+
 ## Implementation count
 
 §11's "four independent implementations — two of them external" was
