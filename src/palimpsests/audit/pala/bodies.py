@@ -47,7 +47,11 @@ def seal_body(
     ``body = nonce ‖ ciphertext ‖ tag`` — and ``body_len`` in the header
     MUST count all of it, nonce included (§2.3). The nonce is derived from
     ``seq`` (unique within a chain by §4.1); the AAD binds the ciphertext
-    to its chain slot so bodies cannot be swapped between records.
+    to its chain slot so bodies cannot be swapped between records. A
+    ``seq`` can be written twice — records lost before they reached the
+    disk, a chain restored and continued, a torn tail — so a writer that
+    resumes a chain seals under a new key, at every resume
+    (``CLARIFICATIONS.md`` C-10).
 
     Order of operations is §4.4's, because it is otherwise circular:
     encrypt → digest → the caller fills the header → the caller hashes it.

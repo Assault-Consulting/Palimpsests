@@ -62,7 +62,7 @@
       "seq": 5,
       "boot_id_hex": "303132333435363738393a3b3c3d3e3f",
       "record_type": "0x0012",
-      "note": "seq 5 written again in another boot, as after a torn tail was removed",
+      "note": "seq 5 written again in another boot, as after a crash lost records that had not reached the disk",
       "info_hex": "50414c412d312f696e666572656e63652f7061796c6f61642d6b65790500000000000000303132333435363738393a3b3c3d3e3f1200",
       "record_key_hex": {
         "K1": "8013bb72dc774b8d46ba8acf78ba7ececffbd9338c6414927de1156ef1362562",
