@@ -279,29 +279,34 @@ against it are recorded here and not in §5, for the reason §7 gives:
 a profile run says nothing about the frozen core, and the runs in §5 say
 nothing about the profile.
 
-**The task is registered before any run.** It is
-[`verification-kit/PROFILE-R9.md`](verification-kit/PROFILE-R9.md): the
-profile at revision r9, the six input files at the tag `v0.15.0` with
-their SHA-256, a pass bar of eight items (P1–P8), four constructed cases
-as a SHOULD, and the same boundary, logging rule and disclosure rule as
-§1, §2 and the kit. The record a run returns is
-`verification-kit/RUN-RECORD-PROFILE-TEMPLATE.md`.
+**The task is registered before any run.** There are two, one per
+revision that a release has carried:
 
-Why r9, and why that tag: r9 is the revision Palimpsests 0.15 implements,
-and r1–r9 are not edited in place from Palimpsests 0.15 on
-(`profiles/inference.md` §9.1). The profile has since gained r10, which
-adds a keyed form of the payload digest (§12) and changes nothing r9
-says; r10 is the revision named for 1.0, and it gets a track of its own
-with the first release whose writer emits it. Until then the registered
-task is r9, and a reading of r9 stays a reading of everything r10 keeps. A run against the tag therefore reads
-the text and the vectors that every later release means by "r9". A
+| Task | Revision | Inputs | Pass bar | Record |
+|---|---|---|---|---|
+| [`verification-kit/PROFILE-R10.md`](verification-kit/PROFILE-R10.md) | **r10** — the revision named for 1.0 | seven files at the tag `v0.16.0`, with their SHA-256 | eleven items (P1–P11), seven constructed cases as a SHOULD | `RUN-RECORD-PROFILE-R10-TEMPLATE.md` |
+| [`verification-kit/PROFILE-R9.md`](verification-kit/PROFILE-R9.md) | r9 — what Palimpsests 0.15 implements | six files at the tag `v0.15.0`, with their SHA-256 | eight items (P1–P8), four constructed cases as a SHOULD | `RUN-RECORD-PROFILE-TEMPLATE.md` |
+
+Both carry the same boundary, logging rule and disclosure rule as §1, §2
+and the kit. **A new run reads r10.** r10 adds a keyed form of the
+payload digest (profile §12) and changes nothing r9 says: its first
+eight items are those of r9 on a chain that grew by five records, and
+its last three are the keyed digest. The r9 task is kept as registered;
+a reading of r9 stays a reading of everything r10 keeps.
+
+Why these tags: each is the first release whose writer emits the
+revision, and from that release the revision is not edited in place
+(`profiles/inference.md` §9.1). A run against the tag therefore reads
+the text and the vectors that every later release means by that
+revision. A
 confirmed defect is corrected in a later revision that says what it
 corrects; it does not change what the run read.
 
 What the vectors do not exercise, and so no run through this task can
 confirm: the `MERKLE` checkpoint of profile §10, the `ORIGIN`, session
-and `AGGREGATE` bodies, and the inputs of the digests carried at `seq`
-8–22. The task says so to the implementer.
+and `AGGREGATE` bodies, the inputs of the digests carried at `seq`
+8–22, and — of r10's §12 — a `KEY_SHRED` for a segment key and a change
+of key at a segment cut. Each task says so to the implementer.
 
 *No profile run is on record. Rows are added below as runs are
 received; until one is, the profile has not been read independently as

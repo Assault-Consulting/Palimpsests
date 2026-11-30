@@ -25,22 +25,30 @@ the profile track.
 | Track | What is read | Pinned at | Task |
 |---|---|---|---|
 | **Core** | the PALA-1 core format, version 1.0, frozen 2026-08-09 | the format's tag `pala1-v1.0` | §2 of this file |
-| **Profile** | the inference profile at revision **r9** — the latest revision, and the one Palimpsests 1.0 implements | the release tag `v0.15.0`, the first release that carries r9 | [`PROFILE-R9.md`](PROFILE-R9.md) |
+| **Profile, r10** | the inference profile at revision **r10** — the latest revision, and the one Palimpsests 1.0 implements | the release tag `v0.16.0`, the first release whose writer emits r10 | [`PROFILE-R10.md`](PROFILE-R10.md) |
+| Profile, r9 | the inference profile at revision r9, which Palimpsests 0.15 implements | the release tag `v0.15.0`, the first release that carries r9 | [`PROFILE-R9.md`](PROFILE-R9.md) |
 
 The tracks are independent: do either, or both. The profile track needs
 a core verifier, and you may write one during it.
+
+**Which profile track.** A new run reads **r10**. r10 contains r9 and
+adds one thing, a keyed form of the payload digest; its track asks
+everything the r9 track asks, on r10's files, and three items more. The
+r9 track stays as it was registered, for a reader who wants the profile
+exactly as Palimpsests 0.15 wrote it; `PROFILE-R9.md` calls r9 the
+latest revision, which it was when that file was written.
 
 Three things neither track is:
 
 - **Not a test of a `palimpsests` package release.** Each track is pinned
   to a tag so that its inputs never move. Whatever the package's current
-  version, the core track's inputs are the same four files and the
-  profile track's the same six.
+  version, the core track's inputs are the same four files, the r9
+  track's the same six and the r10 track's the same seven.
 - **Not a test of whichever profile text is on `main` today.** The core
   track carries `profiles/inference.md` as it stood on the freeze day —
   context only; nothing in the core pass bar depends on it. The profile
-  track carries it at r9. If the profile has moved past r9 by the time
-  you read this, r9 is still what the profile track tests; a later
+  tracks carry it at r9 and at r10. If the profile has moved past r10 by
+  the time you read this, each track still tests its own revision; a later
   revision gets a track file of its own.
 - **Not the SCITT statement.** That is a separate surface with its own
   task and its own record (`../INDEPENDENT-VERIFICATION.md` §7).
@@ -54,12 +62,14 @@ It is only meaningful if you work from the allowed inputs alone.
 
 - **The input files of your track**, fetched at the track's tag (§1.6).
   Core: `PALA-1.md`, `profiles/robotics.md`, `profiles/inference.md`,
-  `test-vectors.json`. Profile: the six files listed in `PROFILE-R9.md`.
-- **The files of this kit**: this README, `PROFILE-R9.md`, the two
-  run-record templates and `fetch-inputs.sh`.
+  `test-vectors.json`. Profile: the seven files listed in
+  `PROFILE-R10.md`, or the six of `PROFILE-R9.md`.
+- **The files of this kit**: this README, `PROFILE-R10.md`,
+  `PROFILE-R9.md`, the run-record templates and `fetch-inputs.sh`.
 - **Public standards the specification itself cites**: RFC 2119,
   RFC 6962, RFC 3161, AES-GCM (NIST SP 800-38D, FIPS 197); for the
-  profile track also RFC 8785 and RFC 7493.
+  profile track also RFC 8785 and RFC 7493, and at r10 RFC 2104 and
+  RFC 5869.
 - General knowledge of programming, hashing and cryptography, and any
   general-purpose library — a JSON parser, SHA-256, AES-GCM.
 
@@ -121,7 +131,8 @@ Allowed, with disclosure. Three conditions:
 
 ```sh
 sh fetch-inputs.sh            # core track    -> ./pala1-package/
-sh fetch-inputs.sh profile    # profile track -> ./pala1-profile-r9-package/
+sh fetch-inputs.sh profile-r10   # profile track, r10 -> ./pala1-profile-r10-package/
+sh fetch-inputs.sh profile    # profile track, r9 -> ./pala1-profile-r9-package/
 ```
 
 It needs a POSIX shell, `curl`, and `sha256sum` or `shasum`, and checks
@@ -148,11 +159,13 @@ b4ea536bec5d4a52cf1f2bbbd20ee8ea25b627bab41d7fa5da4012bd114381d5  PALA-1.md
 476c05ce8ef765c57b0b67bea8ac4ddf73a85d8e0435aac38b19831ae20a8193  test-vectors.json
 ```
 
-The profile track's addresses and digests are in `PROFILE-R9.md` §P1.
+The profile track's addresses and digests are in `PROFILE-R10.md` §P1
+(and, for r9, `PROFILE-R9.md` §P1).
 
 ## 2. The task — core track
 
-The profile track's task is in [`PROFILE-R9.md`](PROFILE-R9.md).
+The profile track's task is in [`PROFILE-R10.md`](PROFILE-R10.md); the
+r9 task is in [`PROFILE-R9.md`](PROFILE-R9.md).
 
 In any language, with no code from this repository:
 
@@ -207,14 +220,15 @@ Three things:
 1. **Your verifier source** — any language; nothing about your method
    has to resemble anything of ours.
 2. **The filled run record** — `RUN-RECORD-TEMPLATE.md` for the core
-   track, `RUN-RECORD-PROFILE-TEMPLATE.md` for the profile track,
+   track, `RUN-RECORD-PROFILE-R10-TEMPLATE.md` for the profile track
+   at r10 (`RUN-RECORD-PROFILE-TEMPLATE.md` at r9),
    including the eligibility attestation.
 3. **Your ambiguity log** — part of the template. "None" is a valid and
    valuable answer.
 
 Send them by opening an issue on the repository — titled
-`PALA-1 verification run` for the core track, `PALA-1 profile run (r9)`
-for the profile track — with the three items attached, or by email to
+`PALA-1 verification run` for the core track, `PALA-1 profile run (r10)`
+or `(r9)` for the profile track — with the three items attached, or by email to
 the security contact in `SECURITY.md`. Every submission is answered.
 
 A run that meets §1 is archived byte-exact under
