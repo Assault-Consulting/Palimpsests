@@ -1,6 +1,13 @@
 {
   "_comment": "Facts that dated sources state but a surface report cannot carry. Every entry names its source; scripts/build_compatibility.py renders integrations/COMPATIBILITY.md from this file and results/surfaces-*.md. Do not write a row here that no report or run record states.",
   "reports": {
+    "surfaces-2026-11-30.md": {
+      "notes": {
+        "litellm": "the detail in the report is wrong, the SKIP is right: litellm 1.110.2 is installed but will not import, because its native extension is blocked by this machine's Application Control policy (Smart App Control on, code-integrity enforcement active) — the same condition as on 2026-11-22. probe_litellm collapses absent and unimportable into one message and leaves the version empty. A condition of the machine, not of the surface; LiteLLM is unchecked on Windows at this state. Source: results/surfaces-2026-11-30-notes.md",
+        "claude-code": "the known Windows limitation, unchanged: the client cannot be pointed at a temporary home without failing to start a turn, so the probe cannot isolate it. Its verdict at this state is the GREEN on Linux in surfaces-2026-11-29.md. Source: results/surfaces-2026-11-30-notes.md",
+        "opencode": "the reason this run was made: no platform had checked OpenCode after the report-writing change, and this is that check — GREEN on 1.19.6. Source: results/surfaces-2026-11-30-notes.md"
+      }
+    },
     "surfaces-2026-11-22-2.md": {
       "notes": {
         "litellm": "run by the AI assistant in its own Linux sandbox VM, not on a machine of the team; repeats the Linux check at the commit the release is cut from, after the serve's start changed (#393). Source: results/surfaces-2026-11-22-2-notes.md",
