@@ -8,6 +8,292 @@ API changes.
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-11-30
+
+**The PALA-1 core is unchanged (frozen at v1.0). The inference profile moves
+from r9 to r10, and r10 is the revision Palimpsests 1.0 implements.** This
+release changes what a chain tells about the content it does not hold. Until
+now the digest of a tool's arguments and of its result was an unkeyed SHA-256:
+whoever held a chain could test a guessed value against it, and equal values
+gave equal digests in every chain. From 0.16 `palimpsests serve` writes the
+digest **keyed** (r10, profile §12): under a key derived for the one record
+from a segment key kept outside the chain. One record is proved by handing
+over its value and its record key (`pala payload-key`, `pala payload-check`);
+a segment's key is destroyed, and the destruction noted on the chain, with
+`pala payload-shred`. The documents now say what the unkeyed digest tells,
+and that a `KEY_SHRED` record is a declaration.
+
+**What an operator must do.** The keys are in a directory beside the
+configuration directory (`~/.config/palimpsests-keys`), not in it. Back it
+up on its own, apart from the chain: a chain without its keys still
+verifies, and its payload digests prove nothing. A serve upgraded on an
+existing chain continues that chain; records written before the upgrade
+keep their unkeyed digests. `PALIMPSESTS_AUDIT_PAYLOAD_DIGEST=plain` keeps
+the unkeyed form.
+
+**Breaks a consumer will meet** — each is described under Changed below:
+
+- tool events written by `palimpsests serve` carry `EVT_PAYLOAD_KEYED` and
+  `EVT_PAYLOAD_KEY_ID` in place of `EVT_PAYLOAD_DIGEST`; a reader from
+  before 0.16 skips them and shows such an event without a payload digest
+  (r10);
+- a writer names `inference r10` in `WRITER_OPEN`;
+- the inference profile's companion vectors hold four boots and 37 records;
+  the 32 records of r9 are byte-identical (r10);
+- `verify_statement` called with a reader and `expected_head=None` used to
+  answer `head_mismatch` and now compares with the head at the statement's
+  `last_seq`.
+
+A chain written by a bare `PalaWriter`, and the unkeyed tag itself, are
+unchanged. The verification report stays `pala-verification-report/2` and
+gains names beside its fixed sentences.
+
+Surface checks for this release: `results/surfaces-2026-11-29.md` (Linux:
+LiteLLM, the MCP proxy, Claude Code and OTLP, with the client versions of
+22 November) and `results/surfaces-2026-11-30.md` (Windows: the MCP proxy,
+OpenCode 1.19.6 and OTLP). **LiteLLM and Claude Code were not checked on
+Windows; nothing was checked on macOS.** No probe exists for Codex.
+
+### Security
+
+- **Vulnerability scanners no longer read an archived run's pins as this
+  project's dependencies.** `docs/interop/dps-reading-1` and `-1b` keep
+  the `requirements.txt` their readings were run with, which pins
+  `cryptography` 46.0.6; five advisories published since apply to that
+  version. The files are records and are not changed. An
+  `osv-scanner.toml` beside each names the five advisories and why they
+  do not apply: nothing in the package installs or ships those pins. The
+  package's own extras require `cryptography` 50.0.2 or later, to which
+  none of the five applies.
+
+### Added
+
+- **`verify_statement` can take the expected head from the chain.** With a
+  `reader` and no `expected_head`, a SCITT statement is compared with the
+  hash of the record at its own `last_seq` in that chain: "is this
+  statement about this chain", for a chain that has grown since the
+  statement was signed, without the caller reading the payload first. The
+  range is judged before the chain is consulted; a chain with no record at
+  that seq is refused as `chain_too_short`. `StatementCheck.head_seq` is
+  the seq compared at, `None` when the caller supplied the head. A call
+  that passes a head is unchanged. One call changes its answer: `None` as
+  the head *with* a reader was always `head_mismatch` and is now this
+  check.
+- **The verification report's fixed sentences have names.** `NOTES` and
+  `HEALTH_BASES` are exported from `palimpsests.audit.report`, and a report
+  carries `note_id` beside each `note` and `basis_id` beside each `basis`,
+  so a consumer can show them in another language by name instead of by
+  matching English text. The format stays `pala-verification-report/2`:
+  the fields are additions, optional in the schema, and a report written by
+  0.15.0 still validates.
+
+- `scripts/compare_dist.py`: compares a rebuilt wheel or sdist with a
+  published one by contents — member names in order, each member's SHA-256,
+  timestamp and mode — and says whether a difference is in the contents or
+  in the compression alone.
+
+- **Reading a payload digest back.** `decode_payload_digest(record)` and
+  `PayloadDigestView` in `palimpsests.audit.reader`: for a TOOL_CALL or
+  TOOL_RESULT, the form (`plain`, `keyed`, `none`), the 32 bytes, the
+  `key_id` of a keyed one, and `problem` where a body breaks profile
+  §12.2. `pala export` lines of tool events carry the same as
+  `payload_digest`. Provisional until 1.0.
+- **`palimpsests pala payload-key <chain> --seq N`** prints, for the
+  owner, the key of that one record; the segment key is never printed.
+  **`palimpsests pala payload-check <chain> --seq N --value FILE
+  [--record-key HEX]`** checks a value against a record: exit `0` match,
+  `1` mismatch, `3` undecided (no digest, no key, a destroyed key, a key
+  that is not 32 bytes, a value with no canonical form). An unkeyed
+  digest needs no key. `--raw` digests the file's bytes as they are.
+- **`palimpsests pala payload-shred --key-id N`** destroys a segment's
+  payload key and notes it on the chain. The key file is destroyed first
+  and checked to be gone; `KEY_SHRED` is written after. A destruction
+  stopped in between is noted at the next start of the serve or of the
+  command. A destroyed key's `key_id` is never given to another key. The
+  serve must be stopped while the command runs.
+
+- **Inference profile r10: a keyed payload digest (specification and
+  vectors).** Tags 0x001B `EVT_PAYLOAD_KEYED` and 0x001C
+  `EVT_PAYLOAD_KEY_ID`, profile §12: HMAC-SHA-256 over the §11 digest of
+  a tool's arguments or result, under a key derived for the one record
+  from a segment key kept outside the log. A guessed value cannot be
+  confirmed from the chain, equal values give unrelated digests, and one
+  record can be proved by handing over its value and its record key.
+  `EVT_PAYLOAD_DIGEST` keeps its value and meaning. New vectors,
+  `payload-keyed-digest-vectors.json`, generated with the standard
+  library only and gated in CI; `payload-digest-vectors.json` and every
+  record of `inference-vectors.json` are byte-identical. **r10 is now the
+  revision named for 1.0** (§9.1). The writer of this release still emits
+  r9; nothing it writes or reads changes here.
+
+- **The verification kit has a second track: the inference profile at
+  r9.** `docs/specs/pala-1/verification-kit/PROFILE-R9.md` is the task —
+  six input files pinned by SHA-256 at the `v0.15.0` tag, a pass bar of
+  eight items over the profile's 32-record vector chain and its 37
+  payload-digest cases, four cases to construct, and what the vectors do
+  not exercise. `fetch-inputs.sh profile` assembles the package;
+  `RUN-RECORD-PROFILE-TEMPLATE.md` is the record. The task is registered
+  in `INDEPENDENT-VERIFICATION.md` §8 before any run; none is on record.
+
+- **Payload keys.** One key per chain segment, a file of its own in
+  `payload-keys` under the configuration directory
+  (`PALIMPSESTS_AUDIT_PAYLOAD_KEYS` names another; the serve does not
+  start if it is the chain's own directory). A cut takes a new key; a
+  restart on a segment uses that segment's key; a key that is gone is
+  replaced under a new `key_id` and no `KEY_SHRED` is written for it.
+  `palimpsests pala bundle` never includes a key.
+- **`PalaWriter(path, payload_keys=PayloadKeyStore(dir))`**, the property
+  `payload_digest_mode` and `payload_key_id()`. Without a store the class
+  writes the unkeyed form, byte for byte as before.
+  `palimpsests.audit.payload_keys` has `record_key`, `keyed_digest` and
+  `check_disclosure` (standard library only).
+- **The serve says which form it writes**: a line at start, `payload_digest`
+  in `GET /v1/pala/status`, `payload_digest_form` in a dry run's
+  `would_record`, and four `palimpsests doctor` findings
+  (`payload_digest_keyed`, `payload_digest_plain`, `payload_key_missing`,
+  `payload_key_readable_by_others`).
+
+### Changed
+
+- **The documents say what a payload digest still tells.** `docs/RETENTION.md`
+  no longer says the log keeps personal data out "by construction": the
+  payload digest of a tool's arguments or result is an unkeyed SHA-256, so
+  a guessed value can be confirmed by anyone holding the chain, equal
+  content gives equal digests in every chain, and `KEY_SHRED` does not
+  remove a digest. The threat model names both risks as unmitigated in the
+  format today. `CLARIFICATIONS.md` C-9 (non-normative) states that a
+  `KEY_SHRED` record is a declaration and that erasure requires the
+  destruction of every copy of the key. No code and no verifier answer
+  changes.
+
+- **A `KEY_SHRED` that names targets** raises no `shred_target_key_mismatch`
+  for a target whose keyed payload digest was taken under the destroyed
+  key (profile §12.4); for a body key the rule is unchanged.
+
+- **Payload keys are kept beside the configuration directory, not in
+  it.** The serve's default key directory is the configuration
+  directory's name with `-keys` (`~/.config/palimpsests-keys`), where it
+  was `payload-keys` beneath it: the chain is in the configuration
+  directory, and a key directory under it was copied and backed up with
+  the chain. `PALIMPSESTS_AUDIT_PAYLOAD_KEYS` is now refused when it
+  names the chain's directory **or any directory inside it**. No release
+  carried the earlier default.
+- **The plain-language documents say what a keyed fingerprint is**:
+  `docs/START-HERE.md`, the EU AI Act mapping (input data; security and
+  privacy), the integration READMEs, and on the site the integrations
+  page, the audit-trail page and the mapping on the Article 12 page.
+
+- **`palimpsests serve` writes keyed payload digests by default
+  (inference profile r10, §12).** The digest of a tool's arguments and of
+  its result is no longer the unkeyed SHA-256 (`EVT_PAYLOAD_DIGEST`) but
+  `EVT_PAYLOAD_KEYED` with `EVT_PAYLOAD_KEY_ID`: an HMAC under a key
+  derived for the one record from a segment key kept outside the chain.
+  Whoever holds a chain and not its keys can no longer confirm a guessed
+  value, and equal values give unrelated digests. Every reporting route —
+  events, the agent hooks, traces, the wire — is affected alike; reports
+  and replies do not change. **A reader from before 0.16 skips the new
+  tags and shows these events without a payload digest.**
+  `PALIMPSESTS_AUDIT_PAYLOAD_DIGEST=plain` keeps the unkeyed form.
+- **The writer names r10** in `WRITER_OPEN` (`…; inference r10`), and the
+  packaged inference vectors are at r10: 37 records, the 32 of r9
+  byte-identical, with a keyed call and result at `seq` 34 and 35.
+
+### Fixed
+
+- **The consumer canary installs this checkout with the extras the
+  consumer asks for.** The workflow named `[pala]` itself. When the
+  consumer began to use the SCITT bridge and required
+  `palimpsests[pala,scitt]`, its new tests failed here for a missing
+  `cbor2` and the canary reported a break that this commit had not made.
+  `scripts/consumer_canary.py extras` now reads the extras from the
+  consumer's own requirement; an extra this checkout does not define stops
+  the canary as broken, not as red.
+- The canary's ledger of expected failures is empty: the consumer follows
+  0.15, and all 41 lines pass.
+
+- The server's start-up line printed a size threshold as `1.67772e+07`.
+  It prints `16777216`: an operator compares that line with what they set.
+
+### Documentation
+
+- **`CLARIFICATIONS.md` C-10: a `seq` written twice, and the body nonce.**
+  A `seq` can be written a second time — records lost before they
+  reached the disk, a chain restored from a backup and continued, a torn
+  tail — so a writer that encrypts bodies under the same key at that
+  `seq` repeats an AES-GCM nonce over bytes that may survive outside the
+  chain. The entry states the rule (a key that encrypts bodies does not
+  outlive the writer's run: a new `key_id` at every resume) and that the
+  reference writer, whose bodies are cleartext, is not affected. No
+  byte, vector or verifier answer changes; `seal_body`'s docstring
+  points to the entry, and inference profile §12.1 (r10) gives the same
+  three cases as the reason `boot_id` is in the payload-key `info`.
+
+- **`docs/REPRODUCIBLE-BUILD.md` states where byte-for-byte ends.** A
+  rebuild of 0.15.0 from a clean clone of the tag, on a different Python
+  3.12 build than the release runner's, gave archives with different
+  SHA-256 and identical contents: the compression library decides the
+  compressed bytes. The document said a rebuild matches a published file
+  byte for byte; it now says to compare hashes first and contents second.
+- `docs/compliance/EU-AI-ACT-MAPPING.md`: three rows that still read
+  `Shipped (main)` are `Shipped (v0.11)`, and prefix-consistency proofs,
+  listed as planned, are `Shipped (v0.12)` — 25 of 27 rows. Checked against
+  the published 0.15.0 package.
+- The runbook pages are checked against 0.15.0 from PyPI and link to its
+  tag. The page on hooks that report nothing gains the refusals the log
+  itself keeps since 0.15; the OpenCode page shows the configuration as
+  printed with a key set.
+- A note, "AI on small devices, and the log they keep": what is hard about
+  keeping a record on a device, what PALA-1 does about each part, and what
+  is not built.
+- `RELEASING.md` records what the first provenance bundle on a GitHub
+  Release holds (0.15.0).
+
+- **Runbook: seven more pages**, each run against 0.15.0 from PyPI. A new
+  group, "Check and keep the record": check a log for tampering; keep a log
+  for six months without filling the disk; hand an auditor one file of
+  evidence; prove that a log was only added to. In "Record what an AI agent
+  does": LiteLLM, OpenTelemetry traces, the OpenCode plugin. The pages on
+  verification, Article 12 and integrations link to them.
+
+- **Site: the Article 12 mapping is on the site.** The page
+  `/eu-ai-act-article-12/` promised "requirement by requirement" and sent
+  the reader to a file on GitHub for it. The requirement tables of
+  `docs/compliance/EU-AI-ACT-MAPPING.md` are now a section of the page,
+  built from that file by the site generator, with the count of rows that
+  ship computed, not typed. The repository document stays the source and
+  keeps what the page leaves out: how each row was verified, what goes
+  beyond the Act, and the other frameworks.
+- Site: a new page, `/ai-agent-audit-trail/` — what an agent does that is
+  worth recording, what makes a log an audit trail, what goes on the
+  record, three ways to connect an agent, and what the trail does not
+  prove. It is the first page written in markdown under `pages/`.
+- Site: one footer on every page. The home page, the product pages and
+  the generated pages each had their own list of links.
+- Site: the home page states the OpenSSF Scorecard figure with its date
+  and links to the live report.
+
+- Site: four product pages changed on 2026-11-22 still showed "Updated 20
+  November 2026" and the same date in their structured data. Corrected; a
+  test now holds a page's visible date to the date the sitemap gives it.
+
+- Verification kit: the project's website, notes and Internet-Draft are
+  no longer off limits during a run. An implementer lists what they read;
+  the repository, the package, the documents beside the specification and
+  other people's implementations stay off limits.
+
+- **The verification kit answers the questions it used to leave open.**
+  What it tests (the core at `pala1-v1.0`, not a package release, not the
+  inference profile as revised since, not the SCITT statement); what may
+  be used and what may not, by name — including the `palimpsests` package,
+  the documents next to the specification and other people's
+  implementations; what other reading must be listed; the conditions for
+  AI assistance; the eleven values by number and which anchor the seventh
+  is checked against; the two ways to report and how each is recorded;
+  that a recorded run is published, and under which licence. The frozen
+  inputs and their digests are unchanged.
+- `INDEPENDENT-VERIFICATION.md` §5.1 lists the fifth run, which the kit
+  and the README counted and the record did not show.
+
 ## [0.15.0] — 2026-11-22
 
 **The PALA-1 core is unchanged (frozen at v1.0). The inference profile moves
@@ -2509,7 +2795,8 @@ Initial release.
   from the OS keychain, falling back to an ephemeral key headless.
 - **CLI** — `chat`, `models`, `engine list` / `engine use`.
 
-[Unreleased]: https://github.com/Assault-Consulting/Palimpsests/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/Assault-Consulting/Palimpsests/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.16.0
 [0.15.0]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.15.0
 [0.14.1]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.14.1
 [0.14.0]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.14.0
