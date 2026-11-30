@@ -320,7 +320,7 @@ def test_r10_task_and_template_list_the_same_items_and_cases() -> None:
     r9_items = re.findall(r"(?m)^\| (P\d) \| ([^|(]+)", PROFILE)
     r10_items = re.findall(r"(?m)^\| (P\d+) \| ([^|(]+)", R10)
     def subject(text: str) -> str:
-        return re.sub(r"\\d+|three|four", "N", text)  # the counts grew with the chain
+        return re.sub(r"\d+|three|four", "N", text)  # the counts grew with the chain
 
     assert [subject(w) for _, w in r10_items[:8]] == [subject(w) for _, w in r9_items]
 
