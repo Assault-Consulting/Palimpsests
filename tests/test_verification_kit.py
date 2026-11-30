@@ -144,7 +144,7 @@ def test_the_records_of_r9_keep_their_bytes_under_a_later_revision() -> None:
 
 def test_profile_track_reads_the_revision_the_vectors_declare() -> None:
     vectors = json.loads((SPEC / "profiles" / "inference-vectors.json").read_text(encoding="utf-8"))
-    assert vectors["profile_revision"] in ("r9", "r10")
+    assert vectors["profile_revision"] == "r10"  # the tree has moved on; the r9 track has not
     assert "revision\nr9" in PROFILE or "revision r9" in PROFILE.replace("\n", " ")
     # what r9 says is still there, word for word, under the later revision
     current = (SPEC / "profiles" / "inference.md").read_text(encoding="utf-8")
@@ -207,6 +207,131 @@ def test_profile_task_and_template_list_the_same_items_and_cases() -> None:
         "unknown_kind",
     ]
     assert re.findall(r"(?m)^\| `([a-z_]+)` \| \| \|$", PROFILE_TEMPLATE)[: len(cases)] == cases
+
+
+# --- the profile track at r10 ----------------------------------------------
+
+R10 = (KIT / "PROFILE-R10.md").read_text(encoding="utf-8")
+R10_TEMPLATE = (KIT / "RUN-RECORD-PROFILE-R10-TEMPLATE.md").read_text(encoding="utf-8")
+R10_INPUTS = [
+    "PALA-1.md",
+    "test-vectors.json",
+    "profiles/inference.md",
+    "profiles/inference-vectors.json",
+    "profiles/payload-digest-vectors.json",
+    "profiles/payload-keyed-digest-vectors.json",
+    "profiles/retention-continuation.md",
+]
+
+
+def test_r10_task_and_script_pin_the_same_seven_inputs() -> None:
+    assert list(_doc_digests(R10)) == R10_INPUTS
+    assert _doc_digests(R10) == _script_digests("profile-r10")
+    assert 'REF="${PALA1_REF:-v0.16.0}"' in SCRIPT
+    assert "/Palimpsests/v0.16.0/docs/specs/pala-1/" in R10
+
+
+def test_r10_digests_are_those_of_the_files_on_disk() -> None:
+    """r10 is in a release: from here its text and its vectors are not
+    edited in place (profile section 9.1). A change to any of the seven
+    is a new revision, and a new track - not an edit that passes here."""
+    pinned = _doc_digests(R10)
+    for name in R10_INPUTS:
+        assert _sha256(name) == pinned[name], name
+    shared = set(R10_INPUTS) & set(PROFILE_INPUTS) - {
+        "profiles/inference.md", "profiles/inference-vectors.json"}
+    assert all(pinned[name] == _doc_digests(PROFILE)[name] for name in shared)
+
+
+def test_r10_pass_bar_states_what_the_vectors_hold() -> None:
+    vectors = json.loads((SPEC / "profiles" / "inference-vectors.json").read_text(encoding="utf-8"))
+    records, semantics = vectors["records"], vectors["semantics"]
+    flat = R10.replace("\n", " ")
+    assert vectors["profile_revision"] == "r10" and "revision r10" in flat
+    assert len(records) == 37 and "37 records over four boots" in flat
+    assert "all 37 `record_hash` values" in flat
+    assert sum("body_hex" in r for r in records) == 26 and "the 26 records with a body" in flat
+
+    boots = [0] + [r["seq"] for r in records if r["record_type"] == "0x0002"][1:]
+    assert boots == [0, 24, 27, 32] and "they begin at `seq` 0, 24, 27 and 32" in flat
+
+    numbered = [key for key in semantics if key.isdigit()]
+    assert f"{len(numbered)} entries — `seq` {', '.join(numbered)}" in flat
+    for key in numbered:
+        entry = semantics[key]
+        if "ref_seq" in entry:
+            assert records[entry["ref_seq"]]["record_hash"] == entry["ref_hash"], key
+
+    # the last record closes the last boot; the case that removes it names its seq
+    assert records[-1]["label"].startswith("writer_close") and "without its `seq` 36" in flat
+
+    rules = [k for k in semantics if not k.isdigit() and k not in ("$comment", "payload_key")]
+    assert rules == re.findall(r"(?m)^\| `([a-z_]+)` \| \| \|$", R10_TEMPLATE)[-len(rules):]
+    for rule in rules:
+        assert f"`{rule}`" in R10, rule
+    assert f"holds {['zero','one','two','three','four','five','six'][len(rules)]} rules" in (
+        R10_TEMPLATE)
+
+    key = semantics["payload_key"]
+    assert sorted(key["values"]) == sorted(key["record_key_hex"]) == ["34", "35"]
+    assert key["key_id"] == 1 and "`EVT_PAYLOAD_KEY_ID` 1" in flat
+    assert "`seq` 34 and 35" in flat
+
+
+def test_r10_pass_bar_counts_the_keyed_digest_cases() -> None:
+    keyed = json.loads(
+        (SPEC / "profiles" / "payload-keyed-digest-vectors.json").read_text(encoding="utf-8")
+    )
+    flat = R10.replace("\n", " ")
+    counts = keyed["counts"]
+    assert counts == {"contexts": 4, "values": 4, "cases": 54, "no_digest": 15,
+                      "disclosures": 8}
+    assert len(keyed["segment_keys"]) == 2
+    record_keys = sum(len(c["record_key_hex"]) for c in keyed["contexts"])
+    assert record_keys == 8
+    assert "each of the 4 contexts" in flat and "each of the 2 segment keys" in flat
+    assert "4 `info_hex` and 8 `record_key_hex` values" in flat
+    assert "all 54 `keyed_digest` values" in flat and "The 15 entries of `no_digest`" in flat
+    assert "two published test keys, four record contexts, 54 keyed digests, 8 disclosures" in flat
+    expect = [d["expect"] for d in keyed["disclosures"]]
+    assert (expect.count("match"), expect.count("mismatch"), expect.count("refused")) == (1, 5, 2)
+    assert "1 match, 5 mismatches, 2 refused" in flat
+    assert "1 match, 5 mismatches, 2 refused" in R10_TEMPLATE
+
+
+def test_r10_task_and_template_list_the_same_items_and_cases() -> None:
+    items = re.findall(r"(?m)^\| (P\d+) \|", R10)
+    assert items == [f"P{i}" for i in range(1, 12)]
+    assert re.findall(r"(?m)^\| (P\d+) \|", R10_TEMPLATE) == items
+    assert "Eleven items" in R10
+
+    cases = re.findall(r"(?m)^\| `([a-z_]+)` \| [a-z`]", R10)
+    assert cases == [
+        "unclosed_boot",
+        "last_boot_unclosed",
+        "continuation_wrong_predecessor",
+        "unknown_kind",
+        "both_forms",
+        "keyed_without_key_id",
+        "same_value_next_record",
+    ]
+    assert re.findall(r"(?m)^\| `([a-z_]+)` \| \| \|$", R10_TEMPLATE)[: len(cases)] == cases
+    # r10 asks everything r9 asks: the first eight items keep their subject
+    r9_items = re.findall(r"(?m)^\| (P\d) \| ([^|(]+)", PROFILE)
+    r10_items = re.findall(r"(?m)^\| (P\d+) \| ([^|(]+)", R10)
+    def subject(text: str) -> str:
+        return re.sub(r"\\d+|three|four", "N", text)  # the counts grew with the chain
+
+    assert [subject(w) for _, w in r10_items[:8]] == [subject(w) for _, w in r9_items]
+
+
+def test_the_registry_and_the_readme_send_a_new_run_to_r10() -> None:
+    registry = (SPEC / "INDEPENDENT-VERIFICATION.md").read_text(encoding="utf-8")
+    assert "verification-kit/PROFILE-R10.md" in registry
+    assert "verification-kit/PROFILE-R9.md" in registry
+    assert "**A new run reads r10.**" in registry and "A new run reads **r10**" in README
+    assert "sh fetch-inputs.sh profile-r10" in README and "sh fetch-inputs.sh profile-r10" in R10
+    assert "*No profile run is on record." in registry
 
 
 # --- both -------------------------------------------------------------------
