@@ -32,6 +32,7 @@ POSTED = {
     "draft-sparysh-pala-audit-00.md",
     "draft-sparysh-pala-audit-01.md",
     "draft-sparysh-pala-audit-02.md",
+    "draft-sparysh-pala-audit-03.md",
 }
 FENCE = re.compile(r"^(```|~~~)\s*$")
 TABLE_RULE = re.compile(r"\|\s*:?-{3,}:?\s*\|")  # a markdown |---| row
