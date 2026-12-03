@@ -43,12 +43,13 @@ artifact.
   test-vector table as a table, adds the project page to the authors'
   addresses. Its "Changes from -01" appendix lists every change.
 
-- `draft-sparysh-pala-audit-03.md` — in preparation, for submission
-  from the `rendered-drafts` artifact of this source's merge commit. A
-  Privacy Considerations section with the keyed payload
-  digest of inference profile r10; statement identity (one accepted
-  encoding, `statement_id`); the body-key rule of
-  `CLARIFICATIONS.md` C-10; seven further security boundaries; the
+- `draft-sparysh-pala-audit-03.md` — posted 2026-12-03, expires
+  2027-06-06; submitted from the `rendered-drafts` artifact of this
+  source as merged in `024dace7`; the posted text is byte-identical to
+  the CI rendering of that source. A Privacy Considerations section
+  with the keyed payload digest of inference profile r10; statement
+  identity (one accepted encoding, `statement_id`); the body-key rule
+  of `CLARIFICATIONS.md` C-10; seven further security boundaries; the
   refusal, identity and keyed-digest vectors; the root-carrying
   construction reproduced outside the project (run B4); related work
   re-checked against current revisions. Its "Changes from -02" appendix
@@ -125,3 +126,7 @@ Carried over; none is reason enough on its own to post a revision.
 - Before rendering: re-check every Internet-Draft description against
   the revision its reference now resolves to; references follow the
   latest revision, descriptions do not.
+- Rendering: the source emits RFC XML v2, which the submission tool
+  converts; idnits3 reports every v2 element as deprecated (218
+  warnings on -03, none blocking). `v: 3` in the front matter makes
+  kramdown-rfc emit v3; the render check must pass on it unchanged.
