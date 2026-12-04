@@ -3,9 +3,9 @@ title: Keep a log for six months without filling the disk
 slug: rotate-a-hash-chained-log
 group: check
 order: 2
-updated: 2026-11-22
+updated: 2026-12-04
 description: Let the server cut its log into pieces as it writes, state how long you keep them, delete old pieces whole, and still check what is left as one chain.
-next: detect-log-tampering, prove-a-log-is-append-only, audit-evidence-bundle
+next: erase-data-from-an-ai-audit-log, detect-log-tampering, prove-a-log-is-append-only
 seo_title: Log rotation for a hash chain: keep six months, not more
 seo_description: Cut a hash-chained log into pieces as it is written, state how long you keep them, delete old pieces whole, and still check what is left as one chain.
 ---

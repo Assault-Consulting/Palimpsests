@@ -39,8 +39,8 @@
       "description": "Keep a copy of the log's latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.",
       "url": "https://palimpsests.dev/runbook/detect-log-tampering/",
       "mainEntityOfPage": "https://palimpsests.dev/runbook/detect-log-tampering/",
-      "datePublished": "2026-11-22",
-      "dateModified": "2026-11-22",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
       "inLanguage": "en",
       "proficiencyLevel": "Beginner",
       "image": "https://palimpsests.dev/og.png",
@@ -132,7 +132,7 @@
   <div class="wrap">
     <div class="doc__in">
 <p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
-<span class="eyebrow">Runbook · Check and keep the record · updated <time datetime="2026-11-22">22 November 2026</time></span>
+<span class="eyebrow">Runbook · Check and keep the record · updated <time datetime="2026-12-04">4 December 2026</time></span>
 <h1 class="display">Check a log for tampering</h1>
 <p class="lede">Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</p>
 <p>A Palimpsests log is a chain: every record carries a fingerprint of the one before it. Change a record in the middle and the fingerprints stop matching from there on. The one change a chain cannot show by itself is a cut at the end, because a shorter chain is still a chain. For that you keep the latest fingerprint, called the head, in a second place.</p>
@@ -190,9 +190,9 @@ completeness: FAILED — the anchored head names no record in this chain — the
 </ul>
 <h2 id="next">Next</h2>
 <ul>
+  <li><a href="/runbook/make-ai-logs-immutable/">How to make AI logs immutable, as far as that can be done</a> — No log on a machine you control is truly immutable or tamper-proof. Three layers get you close, and make sure that a change that does get through is seen.</li>
   <li><a href="/runbook/audit-evidence-bundle/">Hand an auditor one file of evidence</a> — Pack the log, the result of checking it and the list of what is inside into one file that the person receiving it can check again without trusting you.</li>
   <li><a href="/runbook/prove-a-log-is-append-only/">Prove that a log was only added to</a> — Write down one number and one fingerprint today. Later, a short proof shows that everything the log held then is still its beginning, unchanged.</li>
-  <li><a href="/runbook/rotate-a-hash-chained-log/">Keep a log for six months without filling the disk</a> — Let the server cut its log into pieces as it writes, state how long you keep them, delete old pieces whole, and still check what is left as one chain.</li>
 </ul>
 <div class="related">
   <a class="btn" href="/runbook/">All runbook pages →</a>

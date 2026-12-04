@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prove what an AI agent did, one action at a time</title>
+<meta name="description" content="Prove what an AI agent did: hand over one tool call and a key for that record. The checker confirms it against the log, and sees nothing else." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="Prove what an AI agent did, one action at a time" />
+<meta property="og:description" content="Prove what an AI agent did: hand over one tool call and a key for that record. The checker confirms it against the log, and sees nothing else." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="Prove what an AI agent did, one action at a time" />
+<meta name="twitter:description" content="Prove what an AI agent did: hand over one tool call and a key for that record. The checker confirms it against the log, and sees nothing else." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/#article",
+      "headline": "Prove what an AI agent did, one action at a time",
+      "description": "Show another person that the agent called a tool with exactly these arguments, by handing over that one action and a key for it. Nothing else in the log is opened.",
+      "url": "https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Prove what an AI agent did, one action at a time",
+          "item": "https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Check and keep the record · updated <time datetime="2026-12-04">4 December 2026</time></span>
+<h1 class="display">Prove what an AI agent did, one action at a time</h1>
+<p class="lede">Show another person that the agent called a tool with exactly these arguments, by handing over that one action and a key for it. Nothing else in the log is opened.</p>
+<p>The log does not hold what the agent sent to a tool. It holds a fingerprint of it. So the log alone cannot tell anyone what the arguments were. It can do something more useful: when you show the arguments, it can confirm that they are the ones the agent used, and no others.</p>
+<p>This page proves one action to another person. You give them the arguments, and a key that opens that one record. They check it against their copy of the log. They learn nothing about any other record.</p>
+<h2 id="you-need">You need</h2>
+<ul>
+  <li>A log written by the server of Palimpsests 0.16 or newer, and its key directory, <code>~/.config/palimpsests-keys</code>. Only the owner of the log has that directory.</li>
+  <li>The arguments of the action you want to prove, as you kept them. The log does not have them.</li>
+  <li>The other person needs a copy of the log and Palimpsests installed. They need no key directory and no account.</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<h3 id="1-find-the-record">1. Find the record</h3>
+<p>List the tool calls with their numbers:</p>
+<pre><code>palimpsests pala export ~/.config/palimpsests/serve.pala | grep '"kind_name":"TOOL_CALL"'</code></pre>
+<p>Say the action you want to prove is record 5: the agent sent an e-mail.</p>
+<h3 id="2-put-the-arguments-in-a-file">2. Put the arguments in a file</h3>
+<p>Write them as JSON, as the agent sent them. Spacing and the order of keys do not matter.</p>
+<pre><code>cat &gt; arguments.json &lt;&lt;'JSON'
+{"to": "anna.kovalenko@example.org", "subject": "Your invoice"}
+JSON</code></pre>
+<h3 id="3-owner-print-the-key-of-that-one-record">3. Owner: print the key of that one record</h3>
+<pre><code>palimpsests pala payload-key ~/.config/palimpsests/serve.pala --seq 5</code></pre>
+<p>It prints 64 characters. That is the key of record 5 and of nothing else. Hand over <code>arguments.json</code> and these 64 characters.</p>
+<h3 id="4-the-other-person-check">4. The other person: check</h3>
+<pre><code>palimpsests pala payload-check serve.pala --seq 5 \
+    --value arguments.json --record-key &lt;the 64 characters&gt;</code></pre>
+<pre><code>MATCH: the record at seq 5 commits to this value (keyed digest)</code></pre>
+<p>The command exits with 0. Record 5 was made from exactly these arguments.</p>
+<h3 id="5-know-what-the-other-answers-look-like">5. Know what the other answers look like</h3>
+<p>Different arguments, same key:</p>
+<pre><code>MISMATCH: the record at seq 5 does not commit to this value under this key</code></pre>
+<p>The same arguments and the same key, tried on record 15, where the agent sent the same e-mail again:</p>
+<pre><code>MISMATCH: the record at seq 15 does not commit to this value under this key</code></pre>
+<p>That is the point of a key per record. The key you handed over opens record 5. It does not show that record 15 holds the same e-mail.</p>
+<p>No key at all:</p>
+<pre><code>UNDECIDED: this digest is keyed (key_id 4090903785) and no key was given; ask its owner for the record key</code></pre>
+<p>A record with no fingerprint, such as a call that was cancelled before any result:</p>
+<pre><code>UNDECIDED: the record at seq 11 carries no payload digest</code></pre>
+<h2 id="results-as-well-as-arguments">Results as well as arguments</h2>
+<p>A result is proved the same way, with the number of the <code>TOOL_RESULT</code> record. If the tool returned plain text, put the exact text in a file and add <code>--raw</code>:</p>
+<pre><code>printf 'permission denied' &gt; result.txt
+palimpsests pala payload-check serve.pala --seq 8 --value result.txt --raw --record-key &lt;key of record 8&gt;</code></pre>
+<pre><code>MATCH: the record at seq 8 commits to this value (keyed digest)</code></pre>
+<h2 id="exit-codes">Exit codes</h2>
+<ul>
+  <li><code>0</code> MATCH.</li>
+  <li><code>1</code> MISMATCH: the record was made from something else, or the key is not this record's.</li>
+  <li><code>3</code> UNDECIDED: no fingerprint on the record, no key, a key that was destroyed, or a key that is not 64 characters.</li>
+</ul>
+<h2 id="what-it-does-not-tell-you">What it does not tell you</h2>
+<ul>
+  <li><b>It proves what was reported, not what happened.</b> A match says the agent reported these arguments for this call. Whether the tool then did what it was asked is another question.</li>
+  <li><b>You must have kept the arguments.</b> The log cannot give them back. If nobody kept them, nothing can be proved about them.</li>
+  <li><b>Check that the log itself is whole first.</b> A match against a log that someone rewrote means little. See the page on tampering.</li>
+  <li><b>A key you hand over stays handed over.</b> The other person can repeat the check for as long as they keep the key, even after you destroy your own keys.</li>
+  <li><b>Lose the key directory and you can prove nothing.</b> The log still verifies as a chain. Its fingerprints stop being checkable by anyone.</li>
+  <li><b>Results that are JSON objects, reported by your own code:</b> in 0.16.0 the server fingerprints such a result in a form this command does not reproduce, so the check answers MISMATCH for it. Arguments, and results that are text, are not affected.</li>
+  <li>A log written before 0.16 holds plain fingerprints. For those, leave out <code>--record-key</code>: no key is needed, and anyone holding the log can test any guess.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>palimpsests 0.16.0 from PyPI, Linux, 4 December 2026: a log of 18 records written by the server across one restart. Every output on this page is from that run, with the checker pointed at an empty key directory so that it had only the record key.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/runbook/detect-log-tampering/">Check a log for tampering</a></li>
+  <li><a href="https://palimpsests.dev/verify-without-reading/">Verify without reading</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/blob/v0.16.0/docs/RETENTION.md">Retention and erasure: what a fingerprint still tells</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
+  <li><a href="/runbook/audit-evidence-bundle/">Hand an auditor one file of evidence</a> — Pack the log, the result of checking it and the list of what is inside into one file that the person receiving it can check again without trusting you.</li>
+  <li><a href="/runbook/erase-data-from-an-ai-audit-log/">Erase what an AI log can prove, and leave the log whole</a> — Destroy one key and the fingerprints in a log stop proving anything about what the tools were sent. The log still verifies, and it records that the key was destroyed.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

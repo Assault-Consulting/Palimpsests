@@ -1,7 +1,7 @@
 ---
 title: An audit trail for AI agents: what it is and how to keep one
 slug: ai-agent-audit-trail
-updated: 2026-11-29
+updated: 2026-12-04
 description: An AI agent acts through tools: it reads files, runs commands, sends requests. An audit trail is the record of those actions that someone else can check later.
 eyebrow: AI agents · audit trail
 crumb: Audit trail for AI agents
@@ -35,9 +35,11 @@ For each tool call, two records: the call and its result.
 
 The contents are not stored. Arguments and results go in as fingerprints, so the trail shows that something happened and lets you prove what it was if you kept it, without the trail itself holding the content.
 
+The full list, with a command for each item, is the checklist [what to log for an AI agent](https://palimpsests.dev/runbook/what-to-log-for-ai-agents/).
+
 A plain fingerprint has one weakness: someone holding the trail can test a guess against it, and an e-mail address or a file path is easy to guess. From version 0.16 the server writes keyed fingerprints instead. The key stays with you, outside the trail, and is different for every record. Without it a guess cannot be tested. To prove one record you hand over its content and that record's key, and nothing else is revealed.
 
-## Three ways to connect an agent
+## Four ways to connect an agent
 
 **A hook in the client.** Some clients can report each tool call as it happens. This is the closest view of what the agent ran.
 
@@ -59,6 +61,10 @@ Every route, with what was run and on which version, is on the [integrations pag
 
 On your machine. The model may run in the cloud; the tools run where you are, and so does the record of them. Nothing in the trail has to leave your hardware. See [an audit log for agents that run on cloud models](https://palimpsests.dev/notes/audit-log-for-agents-on-cloud-models/) and [air-gapped deployments](https://palimpsests.dev/air-gapped/).
 
+**Your own code.** If you wrote the agent, two HTTP calls where it runs a tool are enough.
+
+- [How to log what an AI agent did, from your own code](https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/)
+
 ## What it proves, and what it does not
 
 It proves that these reports were made, in this order, and have not been changed since. With the latest fingerprint kept somewhere else, it also proves that nothing was cut off the end.
@@ -74,6 +80,9 @@ It does not prove the rest, and it is better to know that now.
 ## Check one yourself
 
 - [Check a log for tampering](https://palimpsests.dev/runbook/detect-log-tampering/)
+- [Prove what an AI agent did, one action at a time](https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/)
+- [How to make AI logs immutable, as far as that can be done](https://palimpsests.dev/runbook/make-ai-logs-immutable/)
+- [AI agent observability vs an audit trail: five questions](https://palimpsests.dev/runbook/ai-agent-observability-vs-audit-trail/)
 - [Hand an auditor one file of evidence](https://palimpsests.dev/runbook/audit-evidence-bundle/)
 - [Keep a log for six months without filling the disk](https://palimpsests.dev/runbook/rotate-a-hash-chained-log/)
 

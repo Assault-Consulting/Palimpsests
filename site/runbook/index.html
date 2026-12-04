@@ -61,6 +61,11 @@
         },
         {
           "@type": "TechArticle",
+          "headline": "How to log what an AI agent did, from your own code",
+          "url": "https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/"
+        },
+        {
+          "@type": "TechArticle",
           "headline": "Log Claude Code tool calls on your own machine",
           "url": "https://palimpsests.dev/runbook/log-claude-code-tool-calls/"
         },
@@ -91,6 +96,11 @@
         },
         {
           "@type": "TechArticle",
+          "headline": "What to log for an AI agent: a checklist you can run",
+          "url": "https://palimpsests.dev/runbook/what-to-log-for-ai-agents/"
+        },
+        {
+          "@type": "TechArticle",
           "headline": "Check a log for tampering",
           "url": "https://palimpsests.dev/runbook/detect-log-tampering/"
         },
@@ -108,6 +118,26 @@
           "@type": "TechArticle",
           "headline": "Prove that a log was only added to",
           "url": "https://palimpsests.dev/runbook/prove-a-log-is-append-only/"
+        },
+        {
+          "@type": "TechArticle",
+          "headline": "Prove what an AI agent did, one action at a time",
+          "url": "https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/"
+        },
+        {
+          "@type": "TechArticle",
+          "headline": "How to make AI logs immutable, as far as that can be done",
+          "url": "https://palimpsests.dev/runbook/make-ai-logs-immutable/"
+        },
+        {
+          "@type": "TechArticle",
+          "headline": "Erase what an AI log can prove, and leave the log whole",
+          "url": "https://palimpsests.dev/runbook/erase-data-from-an-ai-audit-log/"
+        },
+        {
+          "@type": "TechArticle",
+          "headline": "AI agent observability vs an audit trail: five questions to tell them apart",
+          "url": "https://palimpsests.dev/runbook/ai-agent-observability-vs-audit-trail/"
         }
       ]
     },
@@ -203,6 +233,8 @@ export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1</code></pre>
 <h3><a href="/runbook/opencode-with-a-local-model/">Use a local model in OpenCode</a></h3>
 <p>Point OpenCode at a model on your own machine through Palimpsests&#x27; OpenAI-compatible server, with the configuration printed for you, and know which of its tool calls reach the record.</p>
 <h2 id="record">Record what an AI agent does</h2>
+<h3><a href="/runbook/how-to-log-what-an-ai-agent-did/">How to log what an AI agent did, from your own code</a></h3>
+<p>Two HTTP calls from the place where your agent runs a tool, and every action lands in a log that cannot be changed without the change showing. No SDK, any language.</p>
 <h3><a href="/runbook/log-claude-code-tool-calls/">Log Claude Code tool calls on your own machine</a></h3>
 <p>Record every tool call Claude Code makes in a tamper-evident log on your own machine, with three hook entries and a local server. Fingerprints instead of content, and failures marked as failures.</p>
 <h3><a href="/runbook/claude-code-hooks-not-working/">Claude Code hooks not working? Find where the reports go missing</a></h3>
@@ -215,6 +247,8 @@ export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1</code></pre>
 <p>An agent framework that already sends OpenTelemetry traces can send them to Palimpsests too. Three variables, and every tool it runs lands in a tamper-evident log.</p>
 <h3><a href="/runbook/opencode-tool-call-logging/">Log the tools OpenCode runs with a plugin</a></h3>
 <p>Copy one file into OpenCode&#x27;s plugins folder, and each tool it runs is reported to a tamper-evident log on your machine, whichever model is behind it.</p>
+<h3><a href="/runbook/what-to-log-for-ai-agents/">What to log for an AI agent: a checklist you can run</a></h3>
+<p>Nine things worth having on record about an AI agent, why each matters, and one command that shows whether your log holds it.</p>
 <h2 id="check">Check and keep the record</h2>
 <h3><a href="/runbook/detect-log-tampering/">Check a log for tampering</a></h3>
 <p>Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</p>
@@ -224,6 +258,14 @@ export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1</code></pre>
 <p>Pack the log, the result of checking it and the list of what is inside into one file that the person receiving it can check again without trusting you.</p>
 <h3><a href="/runbook/prove-a-log-is-append-only/">Prove that a log was only added to</a></h3>
 <p>Write down one number and one fingerprint today. Later, a short proof shows that everything the log held then is still its beginning, unchanged.</p>
+<h3><a href="/runbook/prove-what-an-ai-agent-did/">Prove what an AI agent did, one action at a time</a></h3>
+<p>Show another person that the agent called a tool with exactly these arguments, by handing over that one action and a key for it. Nothing else in the log is opened.</p>
+<h3><a href="/runbook/make-ai-logs-immutable/">How to make AI logs immutable, as far as that can be done</a></h3>
+<p>No log on a machine you control is truly immutable or tamper-proof. Three layers get you close, and make sure that a change that does get through is seen.</p>
+<h3><a href="/runbook/erase-data-from-an-ai-audit-log/">Erase what an AI log can prove, and leave the log whole</a></h3>
+<p>Destroy one key and the fingerprints in a log stop proving anything about what the tools were sent. The log still verifies, and it records that the key was destroyed.</p>
+<h3><a href="/runbook/ai-agent-observability-vs-audit-trail/">AI agent observability vs an audit trail: five questions to tell them apart</a></h3>
+<p>Traces tell you why an agent was slow or wrong. An audit trail lets someone else check what it did. Five questions show which one you have, and what the other would add.</p>
 <div class="related">
   <a class="btn" href="/integrations/">Integrations →</a>
   <a class="btn" href="/">Palimpsests →</a>

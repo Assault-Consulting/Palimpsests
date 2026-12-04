@@ -39,7 +39,7 @@
       "description": "An AI agent acts through tools: it reads files, runs commands, sends requests. An audit trail is the record of those actions that someone else can check later.",
       "url": "https://palimpsests.dev/ai-agent-audit-trail/",
       "inLanguage": "en",
-      "dateModified": "2026-11-29",
+      "dateModified": "2026-12-04",
       "author": {
         "@id": "https://palimpsests.dev/#org"
       },
@@ -161,7 +161,7 @@
 <span class="eyebrow">AI agents · audit trail</span>
 <h1 class="display">An audit trail for AI agents: what it is and how to keep one</h1>
 <p class="lede">An AI agent acts through tools: it reads files, runs commands, sends requests. An audit trail is the record of those actions that someone else can check later.</p>
-<p class="updated">Updated <time datetime="2026-11-29">29 November 2026</time></p>
+<p class="updated">Updated <time datetime="2026-12-04">4 December 2026</time></p>
 <h2 id="what-an-agent-does-that-is-worth-recording">What an agent does that is worth recording</h2>
 <p>A model produces text. An agent does things: it reads a file, runs a command, calls an API, writes to a database. Each of those is a tool call, and the tool call is the moment the agent touches something outside itself.</p>
 <p>So the question after the fact is rarely "what did the model say". It is "what did the agent do, in what order, and did each thing work". An audit trail answers that.</p>
@@ -182,8 +182,9 @@
   <li><b>What went wrong around it</b>: a restart, a writer that stopped without closing, reports that were refused. A gap that is written down is one you can explain later.</li>
 </ul>
 <p>The contents are not stored. Arguments and results go in as fingerprints, so the trail shows that something happened and lets you prove what it was if you kept it, without the trail itself holding the content.</p>
+<p>The full list, with a command for each item, is the checklist <a href="https://palimpsests.dev/runbook/what-to-log-for-ai-agents/">what to log for an AI agent</a>.</p>
 <p>A plain fingerprint has one weakness: someone holding the trail can test a guess against it, and an e-mail address or a file path is easy to guess. From version 0.16 the server writes keyed fingerprints instead. The key stays with you, outside the trail, and is different for every record. Without it a guess cannot be tested. To prove one record you hand over its content and that record's key, and nothing else is revealed.</p>
-<h2 id="three-ways-to-connect-an-agent">Three ways to connect an agent</h2>
+<h2 id="four-ways-to-connect-an-agent">Four ways to connect an agent</h2>
 <p><b>A hook in the client.</b> Some clients can report each tool call as it happens. This is the closest view of what the agent ran.</p>
 <ul>
   <li><a href="https://palimpsests.dev/runbook/log-claude-code-tool-calls/">Log Claude Code tool calls on your own machine</a></li>
@@ -201,6 +202,10 @@
 <p>Every route, with what was run and on which version, is on the <a href="https://palimpsests.dev/integrations/">integrations page</a>.</p>
 <h2 id="where-the-trail-lives">Where the trail lives</h2>
 <p>On your machine. The model may run in the cloud; the tools run where you are, and so does the record of them. Nothing in the trail has to leave your hardware. See <a href="https://palimpsests.dev/notes/audit-log-for-agents-on-cloud-models/">an audit log for agents that run on cloud models</a> and <a href="https://palimpsests.dev/air-gapped/">air-gapped deployments</a>.</p>
+<p><b>Your own code.</b> If you wrote the agent, two HTTP calls where it runs a tool are enough.</p>
+<ul>
+  <li><a href="https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/">How to log what an AI agent did, from your own code</a></li>
+</ul>
 <h2 id="what-it-proves-and-what-it-does-not">What it proves, and what it does not</h2>
 <p>It proves that these reports were made, in this order, and have not been changed since. With the latest fingerprint kept somewhere else, it also proves that nothing was cut off the end.</p>
 <p>It does not prove the rest, and it is better to know that now.</p>
@@ -214,6 +219,9 @@
 <h2 id="check-one-yourself">Check one yourself</h2>
 <ul>
   <li><a href="https://palimpsests.dev/runbook/detect-log-tampering/">Check a log for tampering</a></li>
+  <li><a href="https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/">Prove what an AI agent did, one action at a time</a></li>
+  <li><a href="https://palimpsests.dev/runbook/make-ai-logs-immutable/">How to make AI logs immutable, as far as that can be done</a></li>
+  <li><a href="https://palimpsests.dev/runbook/ai-agent-observability-vs-audit-trail/">AI agent observability vs an audit trail: five questions</a></li>
   <li><a href="https://palimpsests.dev/runbook/audit-evidence-bundle/">Hand an auditor one file of evidence</a></li>
   <li><a href="https://palimpsests.dev/runbook/rotate-a-hash-chained-log/">Keep a log for six months without filling the disk</a></li>
 </ul>

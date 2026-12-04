@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How to make AI logs immutable: three layers that hold</title>
+<meta name="description" content="Can AI agent logs be tampered with? Yes, by whoever owns the machine. Three layers make a log append-only and make any change show." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/make-ai-logs-immutable/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="How to make AI logs immutable: three layers that hold" />
+<meta property="og:description" content="Can AI agent logs be tampered with? Yes, by whoever owns the machine. Three layers make a log append-only and make any change show." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/make-ai-logs-immutable/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="How to make AI logs immutable: three layers that hold" />
+<meta name="twitter:description" content="Can AI agent logs be tampered with? Yes, by whoever owns the machine. Three layers make a log append-only and make any change show." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/make-ai-logs-immutable/#article",
+      "headline": "How to make AI logs immutable, as far as that can be done",
+      "description": "No log on a machine you control is truly immutable or tamper-proof. Three layers get you close, and make sure that a change that does get through is seen.",
+      "url": "https://palimpsests.dev/runbook/make-ai-logs-immutable/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/make-ai-logs-immutable/",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "How to make AI logs immutable, as far as that can be done",
+          "item": "https://palimpsests.dev/runbook/make-ai-logs-immutable/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Check and keep the record · updated <time datetime="2026-12-04">4 December 2026</time></span>
+<h1 class="display">How to make AI logs immutable, as far as that can be done</h1>
+<p class="lede">No log on a machine you control is truly immutable or tamper-proof. Three layers get you close, and make sure that a change that does get through is seen.</p>
+<p>People ask for an immutable log, or a tamper-proof one. On a machine you control, there is no such thing. Whoever has full rights on the machine can change any file on it. What you can build is this: a log that is hard to change, and in which a change that happens anyway is seen by anyone who checks.</p>
+<p>This page stacks three layers. The first stops ordinary changes. The second makes any change show. The third makes sure the proof does not live on the same machine as the log.</p>
+<h2 id="you-need">You need</h2>
+<ul>
+  <li>A log written by Palimpsests. The server keeps its own at <code>~/.config/palimpsests/serve.pala</code>.</li>
+  <li>Linux, and root, for layer 1. Layers 2 and 3 work everywhere.</li>
+  <li>A second place that the person who runs this machine cannot write to: another machine, a ticket system, a mailbox.</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<h3 id="1-let-the-system-refuse-everything-but-adding">1. Let the system refuse everything but adding</h3>
+<p>Linux can mark a file so that data can be added at the end and nothing else: no change in the middle, no cut, no delete.</p>
+<pre><code>sudo chattr +a ~/.config/palimpsests/serve.pala
+lsattr ~/.config/palimpsests/serve.pala</code></pre>
+<pre><code>-----a--------e------- /home/me/.config/palimpsests/serve.pala</code></pre>
+<p>Now try to break it. Changing a byte, deleting the file and emptying it all fail the same way:</p>
+<pre><code>Operation not permitted</code></pre>
+<p>The server only ever adds to the end, so it keeps working. Started on a file marked this way, it wrote its records as usual:</p>
+<pre><code>audit chain closed: 23 record(s), head a927fdabbf085e64a187ba5f45530b3dea29bf4dcf142db07f2bc19b9a60bce9</code></pre>
+<p>This layer stops mistakes, scripts and anyone without root. It does not stop root: <code>chattr -a</code> removes the mark. That is why there are two more layers.</p>
+<h3 id="2-make-any-change-show">2. Make any change show</h3>
+<p>Every record in the log carries a fingerprint of the record before it. Change one, and the fingerprints stop matching from there on.</p>
+<pre><code>palimpsests pala verify ~/.config/palimpsests/serve.pala</code></pre>
+<pre><code>consistency: 23 records, chain intact
+completeness: NOT CHECKED — no --anchor supplied, so tail truncation or wholesale replacement would not have been detected</code></pre>
+<p>The first line says nothing inside was changed. The second line is honest about what this check cannot see: someone could cut records off the end, or write a whole new log from scratch, and a chain would still be a chain. Layer 3 closes that.</p>
+<h3 id="3-keep-the-latest-fingerprint-somewhere-else">3. Keep the latest fingerprint somewhere else</h3>
+<p>When the server stops it prints the fingerprint of the last record, called the head. Send that one line to the second place: mail it, paste it into a ticket, copy it to another machine. Do it at every stop, or once a day.</p>
+<p>Later, check the log against the line you saved:</p>
+<pre><code>palimpsests pala verify ~/.config/palimpsests/serve.pala --anchor-file head.txt</code></pre>
+<p>If the log was cut or replaced, this fails, even if the chain inside is perfect. The page on tampering shows both failures.</p>
+<h2 id="what-each-layer-stops">What each layer stops</h2>
+<ul>
+  <li><b>A mistake, a script, a user without root.</b> Layer 1 refuses the change. If it were not there, layers 2 and 3 would show it.</li>
+  <li><b>Root on this machine, changing a record inside the log.</b> Layer 1 does not stop root. Layer 2 shows the change.</li>
+  <li><b>Root on this machine, cutting the end off or writing a new log from scratch.</b> Layers 1 and 2 do not help. Layer 3 shows it, as long as root cannot reach the second place.</li>
+</ul>
+<h2 id="what-it-does-not-do">What it does not do</h2>
+<ul>
+  <li><b>It does not make the log immutable.</b> It makes a change either refused or visible. "Tamper-evident" is the accurate word, and the only promise a log on your own machine can keep.</li>
+  <li><b>It does not make the log true.</b> If the agent reported something wrong, the wrong thing is kept, unchanged.</li>
+  <li><b>A head stored next to the log protects nothing.</b> Whoever rewrites the log rewrites the file beside it.</li>
+  <li><b>Storage that cannot be overwritten helps, and does not replace the chain.</b> Write-once storage keeps the bytes. The chain is what lets someone else check them without trusting your storage.</li>
+  <li><b>The append-only mark has a cost.</b> After a crash, the server may need to remove a half-written record from the end of the file, and the mark forbids that: remove the mark, start the server, set the mark again. This page did not test that case, and did not test the mark together with log rotation.</li>
+  <li>The mark is a Linux feature. macOS has a similar flag (<code>chflags uappnd</code>); Windows has no direct equal. Neither was tested here.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>palimpsests 0.16.0 from PyPI, Linux (ext4, as root), 4 December 2026: a server log marked with <code>chattr +a</code>. Overwriting a byte, deleting and emptying the file were each refused with "Operation not permitted". The server was then started on the marked file, took a report and closed the chain at 23 records, which verified. The outputs above are from that run.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/runbook/detect-log-tampering/">Check a log for tampering</a></li>
+  <li><a href="https://palimpsests.dev/notes/what-makes-an-audit-log-tamper-evident/">What makes an audit log tamper-evident</a></li>
+  <li><a href="https://palimpsests.dev/notes/protecting-an-audit-log-from-being-rewritten/">Protecting an audit log from being rewritten from scratch</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
+  <li><a href="/runbook/prove-a-log-is-append-only/">Prove that a log was only added to</a> — Write down one number and one fingerprint today. Later, a short proof shows that everything the log held then is still its beginning, unchanged.</li>
+  <li><a href="/runbook/rotate-a-hash-chained-log/">Keep a log for six months without filling the disk</a> — Let the server cut its log into pieces as it writes, state how long you keep them, delete old pieces whole, and still check what is left as one chain.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
