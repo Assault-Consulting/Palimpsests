@@ -246,7 +246,10 @@ jobs:
       - name: Start the serve; an unreachable engine is a clean 503
         run: |
           cd /tmp/clean-room
-          ./venv/bin/pip install --quiet fastapi uvicorn
+          # The serve extra of the wheel under test, as the README says
+          # to install it - not FastAPI by name: what a user gets is what
+          # this extra resolves to, and that is what must answer.
+          ./venv/bin/pip install --quiet "$(ls /tmp/dist/*.whl)[serve]"
           export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1
           ./venv/bin/palimpsests-serve --port 11439 &
           serve_pid=$!
