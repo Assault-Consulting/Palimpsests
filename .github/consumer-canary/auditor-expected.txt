@@ -13,6 +13,3 @@
 # against Auditor's main at 9e01dfd: the consumer has followed 0.15
 # (its requirement is palimpsests[pala,scitt]>=0.15,<0.16). What each line
 # was and why is in this file's history and in the changelog of 0.15.0.
-
-# 0.16, inference profile r10.
-tests.test_conformance_vectors::test_the_inference_profile_semantics_are_resolved_as_published  # inference profile r10 adds two keyed tool records to the companion vectors (a fourth boot, seq 32-36) with the new semantics fields payload_keyed and payload_key_id at seq 34 and 35; the test requires every semantics field to be checked or listed. The 32 records of r9 and their semantics are unchanged. Described in changelog.d/writer-keyed-payload-digest.md and docs/specs/pala-1/profiles/inference.md §12.
