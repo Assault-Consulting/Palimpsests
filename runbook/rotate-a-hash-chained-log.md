@@ -88,3 +88,4 @@ The exit code is 2: nothing is wrong with what is there, and the beginning is go
 - [Retention: sizes, the six-month duty, cutting and pruning](https://github.com/Assault-Consulting/Palimpsests/blob/v0.15.0/docs/RETENTION.md)
 - [The server's settings](https://github.com/Assault-Consulting/Palimpsests/blob/v0.15.0/docs/SERVE-SURFACE.md)
 - [The EU AI Act, Article 12, requirement by requirement](https://palimpsests.dev/eu-ai-act-article-12/)
+- [EU AI Act log retention: who keeps the logs, and for how long](https://palimpsests.dev/notes/eu-ai-act-log-retention/)

@@ -62,6 +62,7 @@ The [runbook](https://palimpsests.dev/runbook/): one task per page, in steps, ea
 
 All [notes](https://palimpsests.dev/notes/), newest first; the same list as an [RSS feed](https://palimpsests.dev/notes/feed.xml).
 
+- [EU AI Act log retention: who keeps the logs, and for how long](https://palimpsests.dev/notes/eu-ai-act-log-retention/): The EU AI Act's record-keeping rules for high-risk AI systems, read article by article: six months is a floor, it falls on whoever controls the logs, and it starts in December 2027.
 - [AI on small devices, and the log they keep](https://palimpsests.dev/notes/ai-on-small-devices-and-the-log-they-keep/): A device that decides things alone needs a record someone else can check later. What makes that hard on a device, what PALA-1 does about each part, and what it does not do yet.
 - [Protecting an audit log from being rewritten from scratch](https://palimpsests.dev/notes/protecting-an-audit-log-from-being-rewritten/): A hash chain catches an edited record but not a log rebuilt from the first record. What closes that gap, from which record on, and what stays open.
 - [Can a coding agent implement a binary format from its spec alone?](https://palimpsests.dev/notes/can-a-coding-agent-implement-a-spec/): A small, strict test for coding agents. Give one a frozen specification and its test vectors, no reference code, and ask it to reproduce eleven values byte for byte in a language it chooses.
