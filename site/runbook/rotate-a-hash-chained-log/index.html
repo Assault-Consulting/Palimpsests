@@ -39,8 +39,8 @@
       "description": "Let the server cut its log into pieces as it writes, state how long you keep them, delete old pieces whole, and still check what is left as one chain.",
       "url": "https://palimpsests.dev/runbook/rotate-a-hash-chained-log/",
       "mainEntityOfPage": "https://palimpsests.dev/runbook/rotate-a-hash-chained-log/",
-      "datePublished": "2026-11-22",
-      "dateModified": "2026-11-22",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
       "inLanguage": "en",
       "proficiencyLevel": "Beginner",
       "image": "https://palimpsests.dev/og.png",
@@ -132,7 +132,7 @@
   <div class="wrap">
     <div class="doc__in">
 <p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
-<span class="eyebrow">Runbook · Check and keep the record · updated <time datetime="2026-11-22">22 November 2026</time></span>
+<span class="eyebrow">Runbook · Check and keep the record · updated <time datetime="2026-12-04">4 December 2026</time></span>
 <h1 class="display">Keep a log for six months without filling the disk</h1>
 <p class="lede">Let the server cut its log into pieces as it writes, state how long you keep them, delete old pieces whole, and still check what is left as one chain.</p>
 <p>A log that only grows fills the disk. A log that is a chain cannot simply lose its oldest lines, because every record points at the one before it. Palimpsests cuts the chain into pieces at record boundaries and writes down, in the chain itself, what came before each cut. Old pieces can then be deleted whole, and what remains still checks.</p>
@@ -190,9 +190,9 @@ CONSISTENT, NOT COMPLETE: what is present verifies; 1 listed segment(s) are not 
 </ul>
 <h2 id="next">Next</h2>
 <ul>
+  <li><a href="/runbook/erase-data-from-an-ai-audit-log/">Erase what an AI log can prove, and leave the log whole</a> — Destroy one key and the fingerprints in a log stop proving anything about what the tools were sent. The log still verifies, and it records that the key was destroyed.</li>
   <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
   <li><a href="/runbook/prove-a-log-is-append-only/">Prove that a log was only added to</a> — Write down one number and one fingerprint today. Later, a short proof shows that everything the log held then is still its beginning, unchanged.</li>
-  <li><a href="/runbook/audit-evidence-bundle/">Hand an auditor one file of evidence</a> — Pack the log, the result of checking it and the list of what is inside into one file that the person receiving it can check again without trusting you.</li>
 </ul>
 <div class="related">
   <a class="btn" href="/runbook/">All runbook pages →</a>

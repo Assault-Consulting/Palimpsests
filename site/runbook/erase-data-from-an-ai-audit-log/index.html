@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Erase data from an AI audit log without breaking it</title>
+<meta name="description" content="Delete what an AI audit log can prove about a person: destroy one key, the chain stays intact, and the log records that the key is gone." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/erase-data-from-an-ai-audit-log/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="Erase data from an AI audit log without breaking it" />
+<meta property="og:description" content="Delete what an AI audit log can prove about a person: destroy one key, the chain stays intact, and the log records that the key is gone." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/erase-data-from-an-ai-audit-log/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="Erase data from an AI audit log without breaking it" />
+<meta name="twitter:description" content="Delete what an AI audit log can prove about a person: destroy one key, the chain stays intact, and the log records that the key is gone." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/erase-data-from-an-ai-audit-log/#article",
+      "headline": "Erase what an AI log can prove, and leave the log whole",
+      "description": "Destroy one key and the fingerprints in a log stop proving anything about what the tools were sent. The log still verifies, and it records that the key was destroyed.",
+      "url": "https://palimpsests.dev/runbook/erase-data-from-an-ai-audit-log/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/erase-data-from-an-ai-audit-log/",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Erase what an AI log can prove, and leave the log whole",
+          "item": "https://palimpsests.dev/runbook/erase-data-from-an-ai-audit-log/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Check and keep the record · updated <time datetime="2026-12-04">4 December 2026</time></span>
+<h1 class="display">Erase what an AI log can prove, and leave the log whole</h1>
+<p class="lede">Destroy one key and the fingerprints in a log stop proving anything about what the tools were sent. The log still verifies, and it records that the key was destroyed.</p>
+<p>A log that cannot be changed and a request to delete someone's data look like they cannot both be honoured. They can, because of what the log holds. It never held the data. It holds fingerprints of the data, made with a key. Destroy the key, and the fingerprints become numbers that match nothing. No record is touched, so the log still verifies.</p>
+<p>This page destroys the key of a log and shows what every check answers afterwards.</p>
+<h2 id="you-need">You need</h2>
+<ul>
+  <li>A log written by the server of Palimpsests 0.16 or newer. Older logs hold plain fingerprints, made with no key; this page does not apply to them.</li>
+  <li>The key directory, <code>~/.config/palimpsests-keys</code>.</li>
+  <li>The server stopped. It holds the log while it runs.</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<h3 id="1-find-the-key-the-records-were-written-under">1. Find the key the records were written under</h3>
+<pre><code>palimpsests pala export ~/.config/palimpsests/serve.pala \
+  | jq -c 'select(.payload_digest.key_id != null) | .payload_digest.key_id' | sort | uniq -c</code></pre>
+<pre><code>     10 4090903785</code></pre>
+<p>Ten records carry a fingerprint made under key <code>4090903785</code>. A log that was cut into parts has one key for each part.</p>
+<h3 id="2-destroy-the-key">2. Destroy the key</h3>
+<pre><code>palimpsests pala payload-shred --key-id 4090903785 \
+    --reason legal_erasure --detail "request E-17"</code></pre>
+<pre><code>destroyed: the key with key_id 4090903785; KEY_SHRED written to /home/me/.config/palimpsests/serve.pala</code></pre>
+<p>Two things happened, in this order. The key file was destroyed and checked to be gone. Then a <code>KEY_SHRED</code> record was added to the log, with the key's number, the reason and your note. The record states what was done, not what was planned.</p>
+<p><code>--reason</code> is <code>legal_erasure</code>, <code>retention_expiry</code>, <code>policy</code> or <code>unspecified</code>. <code>--detail</code> is a reference of yours, such as a ticket number. Do not put personal data in it: it stays in the log.</p>
+<h3 id="3-see-what-the-checks-answer-now">3. See what the checks answer now</h3>
+<p>The owner asks whether record 5 holds a known e-mail:</p>
+<pre><code>palimpsests pala payload-check ~/.config/palimpsests/serve.pala --seq 5 --value arguments.json</code></pre>
+<pre><code>UNDECIDED: the key with key_id 4090903785 was destroyed (KEY_SHRED at seq 25)</code></pre>
+<p>Nobody can answer that question any more, including you. The log itself is as sound as before:</p>
+<pre><code>palimpsests pala verify ~/.config/palimpsests/serve.pala</code></pre>
+<pre><code>consistency: 27 records, chain intact</code></pre>
+<p>Running the command a second time changes nothing:</p>
+<pre><code>nothing to do: the key with key_id 4090903785 was destroyed before</code></pre>
+<h2 id="what-is-left-in-the-log">What is left in the log</h2>
+<ul>
+  <li>That a tool with a given name was called, when, in what order, and how it ended. Tool names are not erased. Do not put personal data in tool names.</li>
+  <li>The fingerprints, which now prove nothing.</li>
+  <li>The <code>KEY_SHRED</code> record: a statement by the writer that the key was destroyed.</li>
+</ul>
+<h2 id="what-it-does-not-do">What it does not do</h2>
+<ul>
+  <li><b>It destroys the copy of the key on this machine.</b> A backup of the key directory, a snapshot of the disk, a copy on another machine are yours to find and destroy. The record in the log says the key was destroyed here. It cannot show that no copy exists.</li>
+  <li><b>It erases by key, not by person.</b> One key covers every record in its part of the log. Destroying it ends the proof for all of them, not only for the person who asked. If you expect such requests, cut the log into smaller parts, so that each key covers less.</li>
+  <li><b>A record key that was handed over earlier still works.</b> If you once gave someone the key of one record so they could check it, they can still check that one record.</li>
+  <li><b>It cannot be undone.</b></li>
+  <li><b>It does not delete what you kept elsewhere.</b> The arguments and results themselves were never in the log. If you stored them, delete them where you stored them.</li>
+  <li><b>Whether this satisfies a legal duty is for you and your lawyer.</b> This page shows what the tool does. It is not legal advice.</li>
+  <li>The server writes the new records after this under a new key.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>palimpsests 0.16.0 from PyPI, Linux, 4 December 2026: a server log of 23 records with ten keyed fingerprints. The key was destroyed as on this page. The outputs are from that run. A record key printed before the destruction still gave MATCH for its record afterwards.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/runbook/rotate-a-hash-chained-log/">Keep a log for six months without filling the disk</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/blob/v0.16.0/docs/RETENTION.md">Retention and erasure, in full</a></li>
+  <li><a href="https://palimpsests.dev/eu-ai-act-article-12/">EU AI Act, Article 12</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/rotate-a-hash-chained-log/">Keep a log for six months without filling the disk</a> — Let the server cut its log into pieces as it writes, state how long you keep them, delete old pieces whole, and still check what is left as one chain.</li>
+  <li><a href="/runbook/prove-what-an-ai-agent-did/">Prove what an AI agent did, one action at a time</a> — Show another person that the agent called a tool with exactly these arguments, by handing over that one action and a key for it. Nothing else in the log is opened.</li>
+  <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

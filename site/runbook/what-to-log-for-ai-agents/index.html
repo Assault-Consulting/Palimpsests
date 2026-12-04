@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>What to log for AI agents: a nine-point checklist</title>
+<meta name="description" content="What to log for an AI agent, and what to leave out: nine items, why each matters, and a command that shows whether your log has it." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/what-to-log-for-ai-agents/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="What to log for AI agents: a nine-point checklist" />
+<meta property="og:description" content="What to log for an AI agent, and what to leave out: nine items, why each matters, and a command that shows whether your log has it." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/what-to-log-for-ai-agents/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="What to log for AI agents: a nine-point checklist" />
+<meta name="twitter:description" content="What to log for an AI agent, and what to leave out: nine items, why each matters, and a command that shows whether your log has it." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/what-to-log-for-ai-agents/#article",
+      "headline": "What to log for an AI agent: a checklist you can run",
+      "description": "Nine things worth having on record about an AI agent, why each matters, and one command that shows whether your log holds it.",
+      "url": "https://palimpsests.dev/runbook/what-to-log-for-ai-agents/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/what-to-log-for-ai-agents/",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "What to log for an AI agent: a checklist you can run",
+          "item": "https://palimpsests.dev/runbook/what-to-log-for-ai-agents/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Record what an AI agent does · updated <time datetime="2026-12-04">4 December 2026</time></span>
+<h1 class="display">What to log for an AI agent: a checklist you can run</h1>
+<p class="lede">Nine things worth having on record about an AI agent, why each matters, and one command that shows whether your log holds it.</p>
+<p>When something goes wrong with an AI agent, the questions are always the same. What did it do? In what order? Did it work? Was anything missing from the record? This checklist is the list of things a log must hold to answer them.</p>
+<p>Each item says why it matters and how it looks in a Palimpsests log. The examples come from one small log: an agent that read a file, sent an e-mail, failed to delete a file, was stopped in the middle of a command, and was started again.</p>
+<h2 id="you-need">You need</h2>
+<ul>
+  <li>A log written by Palimpsests 0.16 or newer. The server keeps its own at <code>~/.config/palimpsests/serve.pala</code>.</li>
+  <li><code>jq</code>, to print one short line per record.</li>
+</ul>
+<h2 id="see-the-whole-log-in-one-screen">See the whole log in one screen</h2>
+<pre><code>palimpsests pala export ~/.config/palimpsests/serve.pala \
+  | jq -r 'select(.summary|not) | [.seq, .type_name, (.kind_name // "-"), (.outcome_name // "-"), (.source_name // "-"), (.payload_digest.form // "-")] | @tsv'</code></pre>
+<pre><code>0    GENESIS -                 -           -                   -
+1    EVENT   WRITER_OPEN       -           -                   -
+2    BOOT    -                 -           -                   -
+3    EVENT   TOOL_CALL         -           reported-by-client  keyed
+4    EVENT   TOOL_RESULT       ok          reported-by-client  keyed
+5    EVENT   TOOL_CALL         -           reported-by-client  keyed
+6    EVENT   TOOL_RESULT       ok          reported-by-client  keyed
+7    EVENT   TOOL_CALL         -           reported-by-client  keyed
+8    EVENT   TOOL_RESULT       error       reported-by-client  keyed
+9    EVENT   TOOL_CALL         -           reported-by-client  keyed
+10   EVENT   REPORTS_REFUSED   -           -                   -
+11   EVENT   TOOL_RESULT       cancelled   reported-by-client  none
+12   EVENT   WRITER_CLOSE      -           -                   -
+13   BOOT    -                 -           -                   -
+14   EVENT   WRITER_OPEN       -           -                   -
+15   EVENT   TOOL_CALL         -           reported-by-client  keyed
+16   EVENT   TOOL_RESULT       unobserved  reported-by-client  keyed
+17   EVENT   WRITER_CLOSE      -           -                   -</code></pre>
+<p>The columns are: number in the log, record type, what kind of event, how a tool ended, who reported it, and the form of the fingerprint. The command prints them separated by tabs; they are lined up here for reading.</p>
+<h2 id="the-checklist">The checklist</h2>
+<h3 id="1-every-tool-call-before-it-runs">1. Every tool call, before it runs</h3>
+<p><b>Why:</b> a tool call is the agent acting on the world. If the call is written only after the tool returns, a crash in the middle leaves nothing.</p>
+<p><b>In the log:</b> a <code>TOOL_CALL</code> record. Lines 3, 5, 7, 9 and 15 above.</p>
+<h3 id="2-every-result-tied-to-its-call">2. Every result, tied to its call</h3>
+<p><b>Why:</b> "it called the tool" and "the tool came back" are two facts. You need both, and you need to know which result belongs to which call.</p>
+<p><b>In the log:</b> a <code>TOOL_RESULT</code> record that names its call by number and by fingerprint, so it cannot be moved to another call.</p>
+<h3 id="3-how-it-ended-including-we-do-not-know">3. How it ended, including "we do not know"</h3>
+<p><b>Why:</b> a log that writes <code>ok</code> when nobody checked is worse than no log.</p>
+<p><b>In the log:</b> <code>ok</code>, <code>error</code>, <code>timeout</code>, <code>cancelled</code>, or <code>unobserved</code>. Line 8 is a tool that failed. Line 16 is <code>unobserved</code>: the agent reported a result and did not say whether it succeeded, so the log does not say it either. <code>ok</code> means the tool returned. It does not mean the effect happened.</p>
+<h3 id="4-a-call-that-never-finished">4. A call that never finished</h3>
+<p><b>Why:</b> the action that was running when things stopped is usually the one you are looking for.</p>
+<p><b>In the log:</b> line 9 is a call. The server was stopped before any result came. On the way down it wrote line 11, <code>cancelled</code>, for that call. If the machine had lost power instead, line 9 would stand alone, and that would be true as well.</p>
+<h3 id="5-who-is-speaking">5. Who is speaking</h3>
+<p><b>Why:</b> "the server saw the model ask for this tool" and "a client told the server it ran this tool" are different kinds of evidence.</p>
+<p><b>In the log:</b> <code>reported-by-client</code> or <code>parsed-from-wire</code> on every call and result.</p>
+<h3 id="6-starts-and-stops">6. Starts and stops</h3>
+<p><b>Why:</b> a gap in time means something different if the writer was shut down properly than if it was killed.</p>
+<p><b>In the log:</b> <code>BOOT</code> at every start, <code>WRITER_OPEN</code> and <code>WRITER_CLOSE</code> around every run. A start with no close before it is a stop that nobody closed: a crash, a kill, a power cut. Above, both runs were closed.</p>
+<h3 id="7-reports-that-were-turned-away">7. Reports that were turned away</h3>
+<p><b>Why:</b> if an agent tried to report and was refused, its actions are missing from the log, and the log should say so.</p>
+<p><b>In the log:</b> line 10, <code>REPORTS_REFUSED</code>. A request came with a wrong key. The verification report repeats it in words:</p>
+<pre><code>reports_refused  at seq 10  1 report(s) to /v1/pala/events had not got in when this was written (0 refused with an empty credential, 1 with a wrong one, 0 read and rejected; 4 accepted): tool events a client tried to report may be missing from this chain</code></pre>
+<h3 id="8-time-and-how-far-to-trust-it">8. Time, and how far to trust it</h3>
+<p><b>Why:</b> a clock can be wrong or set back. Order is what a log can prove; a time of day is a claim.</p>
+<p><b>In the log:</b> every record carries two clocks and a mark of how much the wall clock is trusted. The order of records is proved by the chain and does not depend on either.</p>
+<h3 id="9-what-was-deleted-and-that-it-was">9. What was deleted, and that it was</h3>
+<p><b>Why:</b> logs are deleted for good reasons: a retention period ends, a person asks for erasure. A reader must be able to tell a declared deletion from a hole.</p>
+<p><b>In the log:</b> a record that says which part was removed and what came before it, or that a key was destroyed. See the two pages linked at the end.</p>
+<h2 id="what-not-to-log">What not to log</h2>
+<ul>
+  <li><b>The content.</b> Arguments, results, prompts and replies often hold personal data and secrets. A log that keeps them becomes a second copy you must protect, and a reason not to show the log to anyone. Palimpsests writes a fingerprint in their place.</li>
+  <li><b>A plain fingerprint of something guessable.</b> If the argument is an e-mail address, anyone who holds the log can try addresses until one matches. From version 0.16 the server writes keyed fingerprints, and the key stays with you. The last column above says <code>keyed</code>.</li>
+  <li><b>Success you did not see.</b> Write <code>unobserved</code>.</li>
+</ul>
+<h2 id="what-it-does-not-tell-you">What it does not tell you</h2>
+<ul>
+  <li><b>This is a list of what is useful, not of what a law requires.</b> For the EU AI Act, the page on Article 12 sets these records beside the Act's text. This is not legal advice.</li>
+  <li><b>A log holds what was reported.</b> A tool that runs without a report is not in it, and nothing in the log can show that.</li>
+  <li><b>Three items are not in the example.</b> Records dropped under load, an incident flagged for a human, and a human's answer to it each have a record of their own in the format. None occurred in this small log, so none is shown.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>palimpsests 0.16.0 from PyPI, Linux, 4 December 2026: the log above was written by the server from reports sent with <code>curl</code>, across one restart. The listing and the report line are from that run.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/ai-agent-audit-trail/">An audit trail for AI agents</a></li>
+  <li><a href="https://palimpsests.dev/eu-ai-act-article-12/">EU AI Act, Article 12: what the record supports</a></li>
+  <li><a href="https://palimpsests.dev/runbook/erase-data-from-an-ai-audit-log/">Erase what a log can prove</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/blob/v0.16.0/docs/specs/pala-1/profiles/inference.md">The inference profile: every record kind</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/how-to-log-what-an-ai-agent-did/">How to log what an AI agent did, from your own code</a> — Two HTTP calls from the place where your agent runs a tool, and every action lands in a log that cannot be changed without the change showing. No SDK, any language.</li>
+  <li><a href="/runbook/prove-what-an-ai-agent-did/">Prove what an AI agent did, one action at a time</a> — Show another person that the agent called a tool with exactly these arguments, by handing over that one action and a key for it. Nothing else in the log is opened.</li>
+  <li><a href="/runbook/rotate-a-hash-chained-log/">Keep a log for six months without filling the disk</a> — Let the server cut its log into pieces as it writes, state how long you keep them, delete old pieces whole, and still check what is left as one chain.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
