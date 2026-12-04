@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How to log what an AI agent did: two HTTP calls</title>
+<meta name="description" content="Log AI agent actions from your own code with two HTTP calls. Each tool call and result lands in a tamper-evident activity log on your machine." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="How to log what an AI agent did: two HTTP calls" />
+<meta property="og:description" content="Log AI agent actions from your own code with two HTTP calls. Each tool call and result lands in a tamper-evident activity log on your machine." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="How to log what an AI agent did: two HTTP calls" />
+<meta name="twitter:description" content="Log AI agent actions from your own code with two HTTP calls. Each tool call and result lands in a tamper-evident activity log on your machine." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/#article",
+      "headline": "How to log what an AI agent did, from your own code",
+      "description": "Two HTTP calls from the place where your agent runs a tool, and every action lands in a log that cannot be changed without the change showing. No SDK, any language.",
+      "url": "https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "How to log what an AI agent did, from your own code",
+          "item": "https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Record what an AI agent does · updated <time datetime="2026-12-04">4 December 2026</time></span>
+<h1 class="display">How to log what an AI agent did, from your own code</h1>
+<p class="lede">Two HTTP calls from the place where your agent runs a tool, and every action lands in a log that cannot be changed without the change showing. No SDK, any language.</p>
+<p>An AI agent acts by calling tools: it reads a file, sends a message, runs a command. Logging what the agent did means writing down each of those calls and what came back, in a place the agent cannot edit afterwards.</p>
+<p>This page does it for an agent you wrote yourself, in any language. You add two HTTP calls where your code runs a tool. If your agent is Claude Code, OpenCode, LiteLLM or an MCP client, use the page for that client instead; they are linked at the end.</p>
+<h2 id="you-need">You need</h2>
+<ul>
+  <li>Python 3.11 or newer on the machine that will keep the log.</li>
+  <li>An agent whose code you can change, at the place where it runs a tool.</li>
+  <li><code>curl</code>, to try it before you touch the agent.</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<h3 id="1-start-the-server-that-keeps-the-log">1. Start the server that keeps the log</h3>
+<pre><code>pip install 'palimpsests[serve]'
+export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1
+export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+palimpsests serve</code></pre>
+<pre><code>serving OpenAI-compatible endpoint on http://127.0.0.1:11435  (structured tool loops recorded to serve.pala; bearer key required)
+payload digests are keyed (key_id 1553265890); keys are kept in ~/.config/palimpsests-keys — not with the chain, and not to be handed over with it</code></pre>
+<p>The log is the file <code>~/.config/palimpsests/serve.pala</code>. The second line is about fingerprints, and step 4 explains it.</p>
+<h3 id="2-try-a-report-that-writes-nothing">2. Try a report that writes nothing</h3>
+<p>Send a call and its result with the header <code>X-Palimpsests-Dry-Run: 1</code>. The server answers what it would record, and records nothing.</p>
+<pre><code>curl -s http://127.0.0.1:11435/v1/pala/events \
+  -H "Authorization: Bearer $PALIMPSESTS_SERVE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "X-Palimpsests-Dry-Run: 1" \
+  -d '{"events":[
+        {"type":"tool_call","id":"c1","name":"read_file","arguments":{"path":"notes.txt"}},
+        {"type":"tool_result","call_id":"c1","outcome":"ok","content":"hello"}]}'</code></pre>
+<pre><code>{"dry_run":true,"would_record":[{"record":"TOOL_CALL","tool":"read_file","source":"reported-by-client","payload_digest":true,"payload_digest_form":"keyed"},{"record":"TOOL_RESULT","outcome":"ok","source":"reported-by-client","payload_digest":true,"payload_digest_form":"keyed"}],"results":[{"id":"c1"},{"id":"c1"}]}</code></pre>
+<h3 id="3-report-from-your-agent">3. Report from your agent</h3>
+<p>Make the same request without the dry-run header, in two places in your code.</p>
+<p><b>Before the tool runs</b>, report the call. <code>id</code> is any string of yours that is unique for this call.</p>
+<pre><code>{"events":[{"type":"tool_call","id":"c1","name":"read_file","arguments":{"path":"notes.txt"}}]}</code></pre>
+<pre><code>{"results":[{"id":"c1","seq":3,"record_hash":"a1550d93ebc417656a56457ef831e0bdbb12c667bf96b9380cb98a8b6ae9f248"}]}</code></pre>
+<p><b>After the tool returns</b>, report the result under the same id.</p>
+<pre><code>{"events":[{"type":"tool_result","call_id":"c1","outcome":"ok","content":"hello"}]}</code></pre>
+<p><code>outcome</code> is <code>ok</code>, <code>error</code>, <code>timeout</code> or <code>cancelled</code>. Leave it out and the log says <code>unobserved</code>: your agent did not say whether the tool succeeded, so the log does not say it either.</p>
+<p>Report the call before the tool runs, not after. If the agent stops in the middle, the log then holds a call with no result, which is what happened.</p>
+<h3 id="4-check">4. Check</h3>
+<pre><code>palimpsests pala export ~/.config/palimpsests/serve.pala | grep '"kind_name":"TOOL_'</code></pre>
+<p>Two lines, one for the call and one for the result. Trimmed to the fields that matter:</p>
+<pre><code>{"seq":3,"kind_name":"TOOL_CALL","source_name":"reported-by-client","payload_digest":{"form":"keyed"}}
+{"seq":4,"kind_name":"TOOL_RESULT","outcome_name":"ok","source_name":"reported-by-client","payload_digest":{"form":"keyed"}}</code></pre>
+<ul>
+  <li><code>reported-by-client</code> says who is speaking: your agent told the server. The server did not watch the tool run.</li>
+  <li><code>payload_digest</code> is a fingerprint of the arguments, and of the result. The arguments and the result themselves are not in the log.</li>
+  <li><code>keyed</code> means the fingerprint was made with a key that stays on your machine, in <code>~/.config/palimpsests-keys</code>. Someone who gets a copy of the log cannot test a guess against it.</li>
+</ul>
+<p>In Windows PowerShell, use <code>Select-String</code> in place of <code>grep</code>.</p>
+<h2 id="what-is-recorded-and-what-is-not">What is recorded, and what is not</h2>
+<ul>
+  <li><b>Recorded:</b> that a tool with this name was called, when, in what order, how it ended, who reported it, and a fingerprint of what went in and what came out.</li>
+  <li><b>Not recorded:</b> the arguments, the result, the prompt, the model's reply. Keep those yourself if you will need to show them; the log can then prove they are the ones that were used.</li>
+  <li><b>Not recorded:</b> anything your agent does not report. A tool your code runs without the two calls leaves no trace. The log shows what was reported, in an order nobody can change afterwards. It cannot show that the reports were complete.</li>
+  <li>A result for an id the server does not know is answered <code>{"error": "unknown call_id"}</code> and writes nothing.</li>
+  <li>A request with a wrong key is refused, and the refusal itself is written to the log.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>palimpsests 0.16.0 from PyPI, Linux, 4 December 2026: a server started from an empty configuration; the dry run, the two reports, the unknown id and the export as on this page. The replies shown are from that run.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/ai-agent-audit-trail/">An audit trail for AI agents: what it is and how to keep one</a></li>
+  <li><a href="https://palimpsests.dev/integrations/">Integrations: Claude Code, OpenCode, LiteLLM, MCP, OpenTelemetry</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/blob/v0.16.0/docs/SERVE-SURFACE.md">The server's reporting routes, field by field</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/what-to-log-for-ai-agents/">What to log for an AI agent: a checklist you can run</a> — Nine things worth having on record about an AI agent, why each matters, and one command that shows whether your log holds it.</li>
+  <li><a href="/runbook/log-claude-code-tool-calls/">Log Claude Code tool calls on your own machine</a> — Record every tool call Claude Code makes in a tamper-evident log on your own machine, with three hook entries and a local server. Fingerprints instead of content, and failures marked as failures.</li>
+  <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

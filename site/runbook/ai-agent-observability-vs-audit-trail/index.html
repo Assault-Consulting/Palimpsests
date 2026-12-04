@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI agent observability vs audit trail: five questions</title>
+<meta name="description" content="The difference between logging, observability and an audit trail for AI agents, as five questions you can ask of the system you already have." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/ai-agent-observability-vs-audit-trail/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="AI agent observability vs audit trail: five questions" />
+<meta property="og:description" content="The difference between logging, observability and an audit trail for AI agents, as five questions you can ask of the system you already have." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/ai-agent-observability-vs-audit-trail/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="AI agent observability vs audit trail: five questions" />
+<meta name="twitter:description" content="The difference between logging, observability and an audit trail for AI agents, as five questions you can ask of the system you already have." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/ai-agent-observability-vs-audit-trail/#article",
+      "headline": "AI agent observability vs an audit trail: five questions to tell them apart",
+      "description": "Traces tell you why an agent was slow or wrong. An audit trail lets someone else check what it did. Five questions show which one you have, and what the other would add.",
+      "url": "https://palimpsests.dev/runbook/ai-agent-observability-vs-audit-trail/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/ai-agent-observability-vs-audit-trail/",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "AI agent observability vs an audit trail: five questions to tell them apart",
+          "item": "https://palimpsests.dev/runbook/ai-agent-observability-vs-audit-trail/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Check and keep the record · updated <time datetime="2026-12-04">4 December 2026</time></span>
+<h1 class="display">AI agent observability vs an audit trail: five questions to tell them apart</h1>
+<p class="lede">Traces tell you why an agent was slow or wrong. An audit trail lets someone else check what it did. Five questions show which one you have, and what the other would add.</p>
+<p>Most teams that run AI agents already collect something: application logs, traces, a dashboard of calls and costs. That is observability. It answers your own questions: why was this slow, why did it fail, what did it cost.</p>
+<p>An audit trail answers someone else's question: what did the agent do, and why should I believe your record of it? The two look alike, because both list tool calls. They are built for different readers, and one does not turn into the other by being kept longer.</p>
+<p>Ask these five questions of what you have today.</p>
+<h2 id="the-five-questions">The five questions</h2>
+<h3 id="1-if-one-old-entry-were-changed-tonight-would-anyone-find-out">1. If one old entry were changed tonight, would anyone find out?</h3>
+<p>In a database or a trace store, an administrator can edit or delete a row, and the rest of the data looks the same as before. That is fine for debugging. It is the first thing an outside reader will ask about.</p>
+<p><b>An audit trail:</b> every entry carries a fingerprint of the one before it, so a change shows from that point on. Try it on a copy of a Palimpsests log: change one byte, and</p>
+<pre><code>consistency: BROKEN — body digest mismatch at seq [8]</code></pre>
+<h3 id="2-can-a-person-outside-your-company-check-it-without-an-account-on-your-system">2. Can a person outside your company check it without an account on your system?</h3>
+<p>If the only way to look at the record is your dashboard, the reader is trusting your dashboard.</p>
+<p><b>An audit trail:</b> a file, and a published description of its format, that someone can check with their own tools. No login, no key, no call to your servers.</p>
+<h3 id="3-does-checking-it-mean-reading-it">3. Does checking it mean reading it?</h3>
+<p>Traces usually hold prompts, replies and tool arguments, because that is what you need to debug. For the same reason you cannot hand them to an outside party.</p>
+<p><b>An audit trail:</b> holds what happened and a fingerprint of the content, not the content. It can be checked in full by someone who is not allowed to read what the agent handled.</p>
+<h3 id="4-does-it-say-what-it-did-not-see">4. Does it say what it did not see?</h3>
+<p>Tracing samples. It drops data under load, and a span that never arrives leaves nothing behind. For performance work that is a fair trade.</p>
+<p><b>An audit trail:</b> has to state its own gaps. In a Palimpsests log, a stop that nobody closed and reports that were refused each leave a record, and the format has a record for entries dropped under load. A tool result whose success nobody observed is written as <code>unobserved</code>, not as <code>ok</code>.</p>
+<h3 id="5-who-decides-when-it-is-deleted">5. Who decides when it is deleted?</h3>
+<p>Trace data lives for days or weeks and is removed by a setting. A record kept for a regulator or a customer has a period that someone can name, and when part of it is removed, the removal is itself on the record.</p>
+<h2 id="read-your-answers">Read your answers</h2>
+<ul>
+  <li><b>Five times "no":</b> you have observability. It is the right tool for running the system, and it is not evidence.</li>
+  <li><b>Some "yes":</b> look at which. The first two are the ones an outside reader will not let go.</li>
+  <li>You almost certainly want both, and they do not compete. They can be fed from the same place.</li>
+</ul>
+<h2 id="keep-both-from-the-same-spans">Keep both from the same spans</h2>
+<p>If your agents already emit OpenTelemetry spans for tool calls, the same exporter can send them to a second address. Your trace store keeps getting them for debugging. Palimpsests reads the tool calls out of them and writes its own log: no prompts, and fingerprints in place of the arguments and results. The page on OpenTelemetry has the steps.</p>
+<h2 id="what-this-page-does-not-say">What this page does not say</h2>
+<ul>
+  <li><b>It does not say traces are worse.</b> A trace shows time, cost and the content of each step. An audit trail shows none of those, by design.</li>
+  <li><b>An audit trail is not a compliance product.</b> It is a record that other people can check. What your rules require of that record is yours to decide.</li>
+  <li><b>Palimpsests does not replace your tracing.</b> It does one job, the record. It has no dashboard, no cost view and no search over prompts.</li>
+  <li><b>A record built from spans is as complete as the spans.</b> If the tracing drops a span, the audit trail never sees that call.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>palimpsests 0.16.0 from PyPI, Linux, 4 December 2026. This page ran one thing: the one-byte change in question 1, on a copy of a server log. What it says about refused reports, unclosed stops and <code>unobserved</code> is shown with output on the checklist page, from the same day.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/runbook/what-to-log-for-ai-agents/">What to log for an AI agent: a checklist</a></li>
+  <li><a href="https://palimpsests.dev/runbook/opentelemetry-genai-tool-calls/">Record tool calls from OpenTelemetry traces</a></li>
+  <li><a href="https://palimpsests.dev/verify-without-reading/">Verify without reading</a></li>
+  <li><a href="https://palimpsests.dev/ai-agent-audit-trail/">An audit trail for AI agents</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/opentelemetry-genai-tool-calls/">Record tool calls from OpenTelemetry traces</a> — An agent framework that already sends OpenTelemetry traces can send them to Palimpsests too. Three variables, and every tool it runs lands in a tamper-evident log.</li>
+  <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
+  <li><a href="/runbook/how-to-log-what-an-ai-agent-did/">How to log what an AI agent did, from your own code</a> — Two HTTP calls from the place where your agent runs a tool, and every action lands in a log that cannot be changed without the change showing. No SDK, any language.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

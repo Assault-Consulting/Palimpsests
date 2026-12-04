@@ -3,9 +3,9 @@ title: Check a log for tampering
 slug: detect-log-tampering
 group: check
 order: 1
-updated: 2026-11-22
+updated: 2026-12-04
 description: Keep a copy of the log's latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.
-next: audit-evidence-bundle, prove-a-log-is-append-only, rotate-a-hash-chained-log
+next: make-ai-logs-immutable, audit-evidence-bundle, prove-a-log-is-append-only
 seo_title: Detect log tampering with a hash chain and one command
 seo_description: Keep the log's latest fingerprint somewhere else, and one command tells you later whether a record was changed, removed or cut off the end.
 ---
