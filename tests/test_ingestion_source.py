@@ -198,3 +198,57 @@ def test_a_reported_result_without_an_outcome_is_unobserved_not_ok(tmp_path):
     with AuditReader.open(log) as reader:
         outcomes = [dr.outcome_name for dr in reader.records() if dr.kind_name == "TOOL_RESULT"]
     assert outcomes == ["ok", "unobserved", "unobserved"]
+
+
+# ─── what a reported result's content is digested as ─────────────────────
+
+
+def test_result_content_is_digested_in_a_form_a_checker_can_reproduce(tmp_path):
+    """Text as its UTF-8 bytes; any other JSON value in its canonical form.
+
+    Before 0.16.1 a content that was not a string was digested as Python's
+    own text of it (``{'status': 'sent'}``), which no checker outside this
+    code could reproduce.
+    """
+    import io
+    import json
+    from hashlib import sha256
+    from palimpsests.audit.export import export_jsonl
+    from palimpsests.audit.pala_writer import canonical_tool_args_digest
+
+    log, audit, client = _audited_app(tmp_path)
+    contents = ["permission denied", {"status": "sent", "n": 1.0}, ["a", 2], 7, None,
+                {"deep": float("nan")}]
+    for i, content in enumerate(contents):
+        body = json.dumps({"events": [
+            {"type": "tool_call", "id": f"c{i}", "name": f"tool_{i}", "arguments": {"i": i}},
+            {"type": "tool_result", "call_id": f"c{i}", "outcome": "ok", "content": content},
+        ]})  # json.dumps writes NaN as a bare token, which the serve's parser lets through
+        r = client.post("/v1/pala/events", content=body,
+                        headers={"content-type": "application/json"})
+        assert r.status_code == 200 and "error" not in json.dumps(r.json()), r.text
+    audit.writer.close()
+
+    out = io.StringIO()
+    export_jsonl(log.read_bytes(), out)
+    lines = [json.loads(line) for line in out.getvalue().splitlines()[:-1]]
+    calls = [line for line in lines if line["kind_name"] == "TOOL_CALL"]
+    results = [line for line in lines if line["kind_name"] == "TOOL_RESULT"]
+
+    # the export names the tool and what a result answers, without TLV hex
+    assert [c["tool_name"] for c in calls] == [f"tool_{i}" for i in range(len(contents))]
+    assert all("tool_name" not in r for r in results)
+    for call, result in zip(calls, results, strict=True):
+        assert (result["ref_seq"], result["ref_hash"]) == (call["seq"], call["record_hash"])
+        assert "ref_seq" not in call
+    assert all("tool_name" not in line and "ref_seq" not in line
+               for line in lines if line["kind_name"] not in ("TOOL_CALL", "TOOL_RESULT"))
+
+    digests = [r["payload_digest"]["digest"] for r in results]
+    assert digests[0] == sha256(b"permission denied").hexdigest()
+    for content, digest in zip(contents[1:5], digests[1:5], strict=True):
+        assert digest == canonical_tool_args_digest(content).hex(), content
+    assert digests[1] == sha256(b'{"n":1,"status":"sent"}').hexdigest()
+    assert digests[1] != sha256(str(contents[1]).encode()).hexdigest()
+    # a value with no canonical form: the result is recorded, with no digest
+    assert results[5]["payload_digest"] == {"form": "none", "digest": None, "key_id": None}

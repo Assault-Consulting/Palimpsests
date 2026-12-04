@@ -48,6 +48,12 @@ from palimpsests.audit._header_fields import span
 from palimpsests.audit.pala import KNOWN_RECORD_TYPES, MalformedRecord, body_digest_of, iter_records
 from palimpsests.audit.pala.codec import record_hash
 from palimpsests.audit.pala.incremental import IncrementalVerifier
+from palimpsests.audit.profiles.inference import (
+    EVT_REF_HASH,
+    EVT_REF_SEQ,
+    EVT_TOOL_NAME,
+    KIND_TOOL_CALL,
+)
 from palimpsests.audit.reader import (
     decode_payload_digest,
     decode_record,
@@ -73,6 +79,30 @@ _AUTHORITATIVE_NOTE = (
 
 
 _BODY_DIGEST = span("body_digest")
+
+def _first(dr, tag: int) -> bytes | None:
+    if dr.body_tlvs is None:
+        return None
+    return next((v for t, v in dr.body_tlvs if t == tag), None)
+
+
+def _tool_name(dr) -> str | None:
+    """The tool a TOOL_CALL names, or None for any other record."""
+    if dr.kind != KIND_TOOL_CALL or dr.kind_name != "TOOL_CALL":
+        return None
+    raw = _first(dr, EVT_TOOL_NAME)
+    return raw.decode("utf-8", errors="replace") if raw is not None else None
+
+
+def _reference(dr) -> tuple[int, str] | None:
+    """``(ref_seq, ref_hash)`` of an EVENT or SAFETY body that carries both."""
+    if dr.kind is None:
+        return None
+    seq, digest = _first(dr, EVT_REF_SEQ), _first(dr, EVT_REF_HASH)
+    if seq is None or digest is None or len(seq) != 8 or len(digest) != 32:
+        return None
+    return int.from_bytes(seq, "little"), digest.hex()
+
 
 def _hex_or_none(b: bytes) -> str | None:
     """Render an id field: hex, or ``None`` for the all-zero sentinel."""
@@ -125,6 +155,14 @@ def _line(dr, hb: bytes, body_len: int, body_matches: bool) -> dict[str, object]
         # whose failure the recording vantage could not see.
         line["outcome"] = dr.outcome
         line["outcome_name"] = dr.outcome_name
+    name, ref = _tool_name(dr), _reference(dr)
+    if name is not None:
+        # r3: the registered name of the tool a TOOL_CALL dispatched.
+        line["tool_name"] = name
+    if ref is not None:
+        # r2/r3: the record this one answers - a result its call, an
+        # acknowledgement its candidate - by seq and by hash.
+        line["ref_seq"], line["ref_hash"] = ref
     payload = decode_payload_digest(dr)
     if payload is not None:
         # r3/r10: which form of payload digest a tool event carries. For
