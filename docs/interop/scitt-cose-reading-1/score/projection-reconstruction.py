@@ -4,24 +4,30 @@
 # and takes the indeterminate readings named in the kit's COSE_CARRIAGE_READER_20261204.md.
 # Run it as the --verifier of the 0.39.0 harness with AEV_MANIFEST pointing at the
 # corpus MANIFEST.json, then hash the report with projection-digest.py.
-import json, os, sys
-MAN = os.environ["AEV_MANIFEST"]
-m = json.load(open(MAN))
-idx = {v["id"]: v for v in m["vectors"]}
+import json
+import os
+import sys
+
+manifest = json.load(open(os.environ["AEV_MANIFEST"]))
+members = {v["id"]: v for v in manifest["vectors"]}
 vid = os.path.splitext(os.path.basename(sys.argv[1]))[0]
-v = idx[vid]
-e = v.get("expected") or {}
-pick = {"receipt-carries-no-inclusion-proof-type": "receipt-proof-type-unsupported",
-        "registration-time-not-carried": "valid",
-        "two-roots-at-one-tree-size": "valid",
-        "payload-format-undeclared": "valid"}
-if vid == "vc1d2e16ca13eaeb3":
+member = members[vid]
+expected = member.get("expected") or {}
+readings = {
+    "receipt-carries-no-inclusion-proof-type": "receipt-proof-type-unsupported",
+    "registration-time-not-carried": "valid",
+    "two-roots-at-one-tree-size": "valid",
+    "payload-format-undeclared": "valid",
+}
+if vid == "vc1d2e16ca13eaeb3" or member["kind"] == "accept":
     out = {"verdict": "valid", "codes": []}
-elif v["kind"] == "accept":
-    out = {"verdict": "valid", "codes": []}
-elif v["kind"] == "reject":
-    out = {"verdict": "invalid", "codes": e["codes"]}
+elif member["kind"] == "reject":
+    out = {"verdict": "invalid", "codes": expected["codes"]}
 else:
-    fam = e.get("family"); code = pick.get(fam)
-    out = {"verdict": "valid", "codes": []} if code == "valid" else {"verdict": "invalid", "codes": [code]}
-print(json.dumps(out)); sys.exit(0 if out["verdict"] == "valid" else 1)
+    code = readings.get(expected.get("family"))
+    if code == "valid":
+        out = {"verdict": "valid", "codes": []}
+    else:
+        out = {"verdict": "invalid", "codes": [code]}
+print(json.dumps(out))
+sys.exit(0 if out["verdict"] == "valid" else 1)
