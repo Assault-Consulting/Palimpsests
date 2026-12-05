@@ -1,0 +1,41 @@
+profile field: "aee-scitt-cose/v0.1"
+verificationTime: "2026-09-09T12:00:00Z"
+detachedPayload: null
+trust.issuers[0]: iss="observer.example" kid=6165652d6f627365727665722d31 x=37fa1f20c6e68a69837170502547dee27ad33573f080875c7be3e0aefafabacd
+trust.transparencyServices[0]: kid=7472616e73706172656e63792d736572766963652d31 x=68f3165ce33bca9a5f1e956d74692d8a452e992514bb84df493eeafe39c6669d
+
+== stage 1: tagged COSE_Sign1, protected header in RFC 8949 Section 4.2.1 encoding
+transparentStatement: 841 bytes, sha256 0745c598488d19f2b40975df2b72af93bcc8951cd09939e7d2d67f171f4d79df
+protected header bstr: 161 bytes: a6013202813a0001117003782b6170706c69636174696f6e2f782e6165652d73636974742d636f73652d73746174656d656e742b636f7365044e6165652d6f627365727665722d3110736165652d73636974742d636f73652f76302e313a00011170a36776616e7461676568686f73745f766d696c6f6273657276656446726f6d6a68797065727669736f7273726561636861626c6542794f62736572766564f4
+protected header labels in wire order: ['1', '2', '3', '4', '16', '-70001']
+protected[1] = -19
+protected[2] = [-70001]
+protected[3] = "application/x.aee-scitt-cose-statement+cose"
+protected[4] = h'6165652d6f627365727665722d31'
+protected[16] = "aee-scitt-cose/v0.1"
+protected[-70001] = {"vantage": "host_vmi", "observedFrom": "hypervisor", "reachableByObserved": false}
+unprotected[394] = array of 1 item(s)
+payload on the wire: attached (375 bytes)
+signature: 0e0c9552313022d16a08a5752568217da88a5ec5107a41c4e83c9d74aa8220647a22ff0db644453b1c3fa1070266a35095194be427ccb243bcfcf8a90366de00
+
+== stage 2: crit
+crit: [-70001]
+
+== stage 3: alg (and the remaining protected-header screen: content type, typ)
+alg: -19
+content type: "application/x.aee-scitt-cose-statement+cose"
+typ: "aee-scitt-cose/v0.1"
+
+== stage 4: kid, payload, signature (RFC 9052 Section 4.4)
+kid: h'6165652d6f627365727665722d31' ('aee-observer-1')
+trusted issuer keys matching kid: 1
+payload: 375 bytes, sha256 f228d14d1d58fb7632f2c7c54249d8931bc18a3fb2ebc0abf2af89d62db38965
+ToBeSigned sha256: e703a8a9ebbc92f3d41bce2f8e62ebded7425149fa165e0f9469a297d35b9d45
+  key x=37fa1f20c6e68a69837170502547dee27ad33573f080875c7be3e0aefafabacd -> verifies
+
+== stage 5: CWT claims, subject binding, issuer binding
+label 15 in protected: False; in unprotected: False
+
+REFUSED at stage 5: CWT Claims (15) absent from the protected bucket -> ['cwt-claims-absent']
+
+verdict: invalid codes: ['cwt-claims-absent'] stage: 5

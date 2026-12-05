@@ -1,0 +1,79 @@
+profile field: "aee-scitt-cose/v0.1"
+verificationTime: "2026-09-09T12:00:00Z"
+detachedPayload: null
+trust.issuers[0]: iss="observer.example" kid=6165652d6f627365727665722d31 x=37fa1f20c6e68a69837170502547dee27ad33573f080875c7be3e0aefafabacd
+trust.transparencyServices[0]: kid=7472616e73706172656e63792d736572766963652d31 x=68f3165ce33bca9a5f1e956d74692d8a452e992514bb84df493eeafe39c6669d
+
+== stage 1: tagged COSE_Sign1, protected header in RFC 8949 Section 4.2.1 encoding
+transparentStatement: 942 bytes, sha256 dfae14f43cf374cede3520a5ec937702dd2236916c5f07deda2aee4ccdfe7634
+protected header bstr: 261 bytes: a7013202813a0001117003782b6170706c69636174696f6e2f782e6165652d73636974742d636f73652d73746174656d656e742b636f7365044e6165652d6f627365727665722d310fa301706f627365727665722e6578616d706c650278477368613235363a62626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262041a6aa28db010736165652d73636974742d636f73652f76302e313a00011170a36776616e7461676568686f73745f766d696c6f6273657276656446726f6d6a68797065727669736f7273726561636861626c6542794f62736572766564f4
+protected header labels in wire order: ['1', '2', '3', '4', '15', '16', '-70001']
+protected[1] = -19
+protected[2] = [-70001]
+protected[3] = "application/x.aee-scitt-cose-statement+cose"
+protected[4] = h'6165652d6f627365727665722d31'
+protected[15] = {1: "observer.example", 2: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 4: 1789038000}
+protected[16] = "aee-scitt-cose/v0.1"
+protected[-70001] = {"vantage": "host_vmi", "observedFrom": "hypervisor", "reachableByObserved": false}
+unprotected[394] = array of 1 item(s)
+payload on the wire: attached (375 bytes)
+signature: efaf45954d11fc8637f3b9c6c72f63c02054c07d6bddecd9088015672ab1a1dc2772df993b3b561d565d64a46e11cbb75ec6f2c3dfad96796e9a30971f925305
+
+== stage 2: crit
+crit: [-70001]
+
+== stage 3: alg (and the remaining protected-header screen: content type, typ)
+alg: -19
+content type: "application/x.aee-scitt-cose-statement+cose"
+typ: "aee-scitt-cose/v0.1"
+
+== stage 4: kid, payload, signature (RFC 9052 Section 4.4)
+kid: h'6165652d6f627365727665722d31' ('aee-observer-1')
+trusted issuer keys matching kid: 1
+payload: 375 bytes, sha256 f228d14d1d58fb7632f2c7c54249d8931bc18a3fb2ebc0abf2af89d62db38965
+ToBeSigned sha256: d4af3bab3cfbfd12c7ab9e8157e48a0a34ab6fb6e211eaf536e0d37967fb91e9
+  key x=37fa1f20c6e68a69837170502547dee27ad33573f080875c7be3e0aefafabacd -> verifies
+
+== stage 5: CWT claims, subject binding, issuer binding
+label 15 in protected: True; in unprotected: False
+cwt[1 iss] = "observer.example"
+cwt[2 sub] = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+cwt[4 exp] = 1789038000
+payload _type: "https://in-toto.io/Statement/v1"; predicateType: "https://in-toto.io/attestation/adversarial-execution-evidence/v0.7"
+payload subject[0].digest.sha256: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+recomputed sub: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+payload RFC 8785 form (informational, integer-only approximation): canonical
+issuer identity bound to the verifying key: "observer.example"
+
+== stage 6: exp / nbf against verificationTime
+verificationTime epoch: 1788955200.0
+exp 1789038000 (2026-09-10T11:00:00+00:00 UTC)
+nbf absent
+
+== stage 7: entry reconstruction and receipts
+entry: 711 bytes, sha256 df9c172612751696948303df005b5256d7f546ba6c9e21b872e55ab7db60f62e
+leaf hash HASH(0x00||entry): 3b6fbe6d983b0b0226ac8174cdc603f1a2b0f2e353f81f80fd57a0e77ce266de
+-- receipt 0: 225 bytes, sha256 a6c00ea8b8323d78d0613536f3e1fca6718bfb2d7f32633051fc79fcf4069c05
+   protected[1] = -19
+   protected[4] = h'7472616e73706172656e63792d736572766963652d31'
+   protected[15] = {6: 1789041600}
+   protected[395] = 1
+   unprotected[396] = {-1: [h'830803835820cee4695ff64f89f8dd399c97f1155878039dc9da5adba508b7f0ab80e7cf42b3582019fdeea5583bb0aef23b78e03de639195d74ff21618e1c8ae1291eef9e34fd8c5820c4981a92bf52726ada514c520b617b7dd86e3d64248e3a2003f11ac4844e4e76']}
+   payload: nil (detached)
+   vds: 1
+   proof types present: [-1]
+   proof 0: type -1 (inclusion), tree_size 8, leaf_index 3, path length 3
+      path cee4695ff64f89f8dd399c97f1155878039dc9da5adba508b7f0ab80e7cf42b3
+      path 19fdeea5583bb0aef23b78e03de639195d74ff21618e1c8ae1291eef9e34fd8c
+      path c4981a92bf52726ada514c520b617b7dd86e3d64248e3a2003f11ac4844e4e76
+   proof 0: recomputed root ee14f45eda17b81ca37b0512e6eed64615b6eeeaf261815b8e11b7fdad0e4e10
+   alg: -19
+   kid: h'7472616e73706172656e63792d736572766963652d31' ('transparency-service-1')
+   signature over recomputed root ee14f45eda17b81ca37b0512e6eed64615b6eeeaf261815b8e11b7fdad0e4e10: 1 key(s) verify
+   receipt 0 completed stage 7
+
+== stage 8: at least one receipt, then the observer position
+receipts completing stage 7: 1
+observer position: {"vantage": "host_vmi", "observedFrom": "hypervisor", "reachableByObserved": false}
+
+verdict: valid codes: [] stage: 8

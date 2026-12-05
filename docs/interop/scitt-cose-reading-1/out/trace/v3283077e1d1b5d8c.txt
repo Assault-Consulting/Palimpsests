@@ -1,0 +1,67 @@
+profile field: "aee-scitt-cose/v0.1"
+verificationTime: "2026-09-09T12:00:00Z"
+detachedPayload: null
+trust.issuers[0]: iss="observer.example" kid=6165652d6f627365727665722d31 x=37fa1f20c6e68a69837170502547dee27ad33573f080875c7be3e0aefafabacd
+trust.transparencyServices[0]: kid=7472616e73706172656e63792d736572766963652d31 x=68f3165ce33bca9a5f1e956d74692d8a452e992514bb84df493eeafe39c6669d
+
+== stage 1: tagged COSE_Sign1, protected header in RFC 8949 Section 4.2.1 encoding
+transparentStatement: 935 bytes, sha256 c8a73a6dc69e73284f9c75664e7bf84efeaf4f0254d6508b737e327d8fe2d5a6
+protected header bstr: 255 bytes: a7013202813a0001117003782b6170706c69636174696f6e2f782e6165652d73636974742d636f73652d73746174656d656e742b636f7365044e6165652d6f627365727665722d310fa201706f627365727665722e6578616d706c650278477368613235363a3131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313110736165652d73636974742d636f73652f76302e313a00011170a36776616e7461676568686f73745f766d696c6f6273657276656446726f6d6a68797065727669736f7273726561636861626c6542794f62736572766564f4
+protected header labels in wire order: ['1', '2', '3', '4', '15', '16', '-70001']
+protected[1] = -19
+protected[2] = [-70001]
+protected[3] = "application/x.aee-scitt-cose-statement+cose"
+protected[4] = h'6165652d6f627365727665722d31'
+protected[15] = {1: "observer.example", 2: "sha256:1111111111111111111111111111111111111111111111111111111111111111"}
+protected[16] = "aee-scitt-cose/v0.1"
+protected[-70001] = {"vantage": "host_vmi", "observedFrom": "hypervisor", "reachableByObserved": false}
+unprotected[394] = array of 1 item(s)
+payload on the wire: attached (375 bytes)
+signature: 97215fd2bbf109358abe92a753fb78cfc2efaed66be2a893ec80d084288b228e89211ac435c5d942aa61be5b0c72b32c8f113b54a8328d64ebe764e35a38de01
+
+== stage 2: crit
+crit: [-70001]
+
+== stage 3: alg (and the remaining protected-header screen: content type, typ)
+alg: -19
+content type: "application/x.aee-scitt-cose-statement+cose"
+typ: "aee-scitt-cose/v0.1"
+
+== stage 4: kid, payload, signature (RFC 9052 Section 4.4)
+kid: h'6165652d6f627365727665722d31' ('aee-observer-1')
+trusted issuer keys matching kid: 1
+payload: 375 bytes, sha256 40f27c92524a251e5aa70d379dbdbe1dc33280facc07df8035a729e8b87979e1
+ToBeSigned sha256: 91d7e7ae809c55280042c617e206e1dd3f308d8b5a21da6c1f58c996aeb3eadd
+  key x=37fa1f20c6e68a69837170502547dee27ad33573f080875c7be3e0aefafabacd -> verifies
+
+== stage 5: CWT claims, subject binding, issuer binding
+label 15 in protected: True; in unprotected: False
+cwt[1 iss] = "observer.example"
+cwt[2 sub] = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+payload _type: "https://in-toto.io/Statement/v1"; predicateType: "https://in-toto.io/attestation/adversarial-execution-evidence/v0.7"
+payload subject[0].digest.sha256: 1111111111111111111111111111111111111111111111111111111111111111
+recomputed sub: sha256:1111111111111111111111111111111111111111111111111111111111111111
+payload RFC 8785 form (informational, integer-only approximation): canonical
+issuer identity bound to the verifying key: "observer.example"
+
+== stage 6: exp / nbf against verificationTime
+verificationTime epoch: 1788955200.0
+exp absent
+nbf absent
+
+== stage 7: entry reconstruction and receipts
+entry: 704 bytes, sha256 5c228ea23df42a75e6d7ea2255f116c0d98daa2aa90f38b36f1ae7511be2827b
+leaf hash HASH(0x00||entry): e31f16ad6d0ff45ef45ff66b409740f53c6bdb742d269115955bc1b765a8f00d
+-- receipt 0: 225 bytes, sha256 7dd1d07859c4bb43fd187928fbdff9f3d0a2e676fb0710cffdc5316a30fa9a6d
+   protected[1] = -19
+   protected[4] = h'7472616e73706172656e63792d736572766963652d31'
+   protected[15] = {6: 1789041600}
+   protected[395] = 1
+   unprotected[396] = {-2: [h'830810835820cee4695ff64f89f8dd399c97f1155878039dc9da5adba508b7f0ab80e7cf42b3582019fdeea5583bb0aef23b78e03de639195d74ff21618e1c8ae1291eef9e34fd8c5820c4981a92bf52726ada514c520b617b7dd86e3d64248e3a2003f11ac4844e4e76']}
+   payload: nil (detached)
+   vds: 1
+   proof types present: [-2]
+
+REFUSED at stage 7: receipt check failed -> ['receipt-not-of-inclusion']
+
+verdict: invalid codes: ['receipt-not-of-inclusion'] stage: 7

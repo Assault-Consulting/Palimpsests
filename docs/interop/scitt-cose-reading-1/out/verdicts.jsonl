@@ -1,0 +1,27 @@
+{"file": "v0636cd5206c6a98c.json", "verdict": "invalid", "codes": ["inclusion-proof-absent"], "exit": 1, "stage": "7", "note": "receipt check failed"}
+{"file": "v0fa72e24c8012749.json", "verdict": "valid", "codes": [], "exit": 0, "stage": "8", "note": "accepted; 2 receipt(s) verified; reachableByObserved=false"}
+{"file": "v11816a7dc863a687.json", "verdict": "valid", "codes": [], "exit": 0, "stage": "8", "note": "accepted; 1 receipt(s) verified; reachableByObserved=false"}
+{"file": "v13df07bd26f63dae.json", "verdict": "valid", "codes": [], "exit": 0, "stage": "8", "note": "accepted; 1 receipt(s) verified; reachableByObserved=false"}
+{"file": "v1c44afeeeec6013c.json", "verdict": "invalid", "codes": ["algorithm-deprecated"], "exit": 1, "stage": "3", "note": "protected header screen failed at alg/content type/typ"}
+{"file": "v2c7975eac1701b6c.json", "verdict": "invalid", "codes": ["inclusion-proof-unapplicable"], "exit": 1, "stage": "7", "note": "receipt check failed"}
+{"file": "v2cade3228c1da11a.json", "verdict": "invalid", "codes": ["cwt-claims-absent"], "exit": 1, "stage": "5", "note": "CWT Claims (15) absent from the protected bucket"}
+{"file": "v3283077e1d1b5d8c.json", "verdict": "invalid", "codes": ["receipt-not-of-inclusion"], "exit": 1, "stage": "7", "note": "receipt check failed"}
+{"file": "v38bad1bbcbdbdf3d.json", "verdict": "valid", "codes": [], "exit": 0, "stage": "8", "note": "accepted; 1 receipt(s) verified; reachableByObserved=false"}
+{"file": "v41d9bfda6adac0af.json", "verdict": "valid", "codes": [], "exit": 0, "stage": "8", "note": "accepted; 1 receipt(s) verified; reachableByObserved=false"}
+{"file": "v4b65541710f581c3.json", "verdict": "invalid", "codes": ["receipt-vds-absent"], "exit": 1, "stage": "7", "note": "receipt check failed"}
+{"file": "v5d470e62bc419824.json", "verdict": "invalid", "codes": ["observer-position-not-critical"], "exit": 1, "stage": "2", "note": "crit check failed"}
+{"file": "v71d601cc7c6464a1.json", "verdict": "invalid", "codes": ["content-type-absent"], "exit": 1, "stage": "3", "note": "protected header screen failed at alg/content type/typ"}
+{"file": "v7ee2786688bfdb79.json", "verdict": "valid", "codes": [], "exit": 0, "stage": "8", "note": "accepted; 2 receipt(s) verified; reachableByObserved=false"}
+{"file": "v8819ae608ecb37ff.json", "verdict": "invalid", "codes": ["receipt-algorithm-mismatch"], "exit": 1, "stage": "7", "note": "receipt check failed"}
+{"file": "v8de7afebda214319.json", "verdict": "invalid", "codes": ["cwt-claims-duplicated"], "exit": 1, "stage": "5", "note": "CWT Claims (15) appear in both buckets (RFC 9597 Section 2)"}
+{"file": "va145ee9bd51df5f8.json", "verdict": "valid", "codes": [], "exit": 0, "stage": "8", "note": "accepted; 1 receipt(s) verified; reachableByObserved=false"}
+{"file": "va6a19109d269c858.json", "verdict": "invalid", "codes": ["receipt-root-divergence"], "exit": 1, "stage": "7", "note": "receipt check failed"}
+{"file": "vacced92411f5ac61.json", "verdict": "invalid", "codes": ["algorithm-deprecated"], "exit": 1, "stage": "3", "note": "protected header screen failed at alg/content type/typ"}
+{"file": "vad7cde281e84a54b.json", "verdict": "invalid", "codes": ["subject-digest-mismatch"], "exit": 1, "stage": "5", "note": "CWT claim binding failed"}
+{"file": "vb93d431e43fe61e2.json", "verdict": "invalid", "codes": ["issuer-identity-mismatch"], "exit": 1, "stage": "5", "note": "CWT claim binding failed"}
+{"file": "vc1d2e16ca13eaeb3.json", "verdict": "valid", "codes": [], "exit": 0, "stage": "8", "note": "accepted; 1 receipt(s) verified; reachableByObserved=false"}
+{"file": "vc73a5ea351b6a6af.json", "verdict": "invalid", "codes": ["receipt-vds-unregistered"], "exit": 1, "stage": "7", "note": "receipt check failed"}
+{"file": "vc8520277aa73cf0a.json", "verdict": "invalid", "codes": ["statement-not-yet-valid"], "exit": 1, "stage": "6", "note": "validity period check failed"}
+{"file": "vecb11244fd522443.json", "verdict": "invalid", "codes": ["critical-parameter-unprotected"], "exit": 1, "stage": "2", "note": "crit check failed"}
+{"file": "vf9463fb9663b49d5.json", "verdict": "valid", "codes": [], "exit": 0, "stage": "8", "note": "accepted; 1 receipt(s) verified; reachableByObserved=false"}
+{"file": "vfd2e3344cb6eefa6.json", "verdict": "invalid", "codes": ["critical-parameter-unprocessable"], "exit": 1, "stage": "2", "note": "crit check failed"}
