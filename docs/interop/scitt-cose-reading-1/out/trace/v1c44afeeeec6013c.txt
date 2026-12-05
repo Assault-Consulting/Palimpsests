@@ -1,0 +1,32 @@
+profile field: "aee-scitt-cose/v0.1"
+verificationTime: "2026-09-09T12:00:00Z"
+detachedPayload: null
+trust.issuers[0]: iss="observer.example" kid=6165652d6f627365727665722d31 x=37fa1f20c6e68a69837170502547dee27ad33573f080875c7be3e0aefafabacd
+trust.transparencyServices[0]: kid=7472616e73706172656e63792d736572766963652d31 x=68f3165ce33bca9a5f1e956d74692d8a452e992514bb84df493eeafe39c6669d
+
+== stage 1: tagged COSE_Sign1, protected header in RFC 8949 Section 4.2.1 encoding
+transparentStatement: 935 bytes, sha256 58d447d59d07d4aee833126741f9a4ccc8079acc70d8adaaeedf93a497cfd0e0
+protected header bstr: 255 bytes: a7012702813a0001117003782b6170706c69636174696f6e2f782e6165652d73636974742d636f73652d73746174656d656e742b636f7365044e6165652d6f627365727665722d310fa201706f627365727665722e6578616d706c650278477368613235363a6262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626210736165652d73636974742d636f73652f76302e313a00011170a36776616e7461676568686f73745f766d696c6f6273657276656446726f6d6a68797065727669736f7273726561636861626c6542794f62736572766564f4
+protected header labels in wire order: ['1', '2', '3', '4', '15', '16', '-70001']
+protected[1] = -8
+protected[2] = [-70001]
+protected[3] = "application/x.aee-scitt-cose-statement+cose"
+protected[4] = h'6165652d6f627365727665722d31'
+protected[15] = {1: "observer.example", 2: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+protected[16] = "aee-scitt-cose/v0.1"
+protected[-70001] = {"vantage": "host_vmi", "observedFrom": "hypervisor", "reachableByObserved": false}
+unprotected[394] = array of 1 item(s)
+payload on the wire: attached (375 bytes)
+signature: c95043c8ffadfa5e95c006e854aae4ef6710e3095998a63de903ab9cd383de8b201e29fe6aa92a06183c5babd68564338521bda698f7c65d6771f15a90bd5308
+
+== stage 2: crit
+crit: [-70001]
+
+== stage 3: alg (and the remaining protected-header screen: content type, typ)
+alg: -8
+content type: "application/x.aee-scitt-cose-statement+cose"
+typ: "aee-scitt-cose/v0.1"
+
+REFUSED at stage 3: protected header screen failed at alg/content type/typ -> ['algorithm-deprecated']
+
+verdict: invalid codes: ['algorithm-deprecated'] stage: 3
