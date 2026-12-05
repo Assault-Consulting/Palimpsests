@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EU AI Act log retention: six months, and who keeps them</title>
+<meta name="description" content="EU AI Act logging requirements for high-risk AI systems: Articles 12, 19 and 26(6), the six-month minimum, who keeps the logs, and the 2027 dates." />
+<link rel="canonical" href="https://palimpsests.dev/notes/eu-ai-act-log-retention/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="EU AI Act log retention: six months, and who keeps them" />
+<meta property="og:description" content="EU AI Act logging requirements for high-risk AI systems: Articles 12, 19 and 26(6), the six-month minimum, who keeps the logs, and the 2027 dates." />
+<meta property="og:url" content="https://palimpsests.dev/notes/eu-ai-act-log-retention/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta property="article:published_time" content="2026-12-04" />
+<meta property="article:author" content="Andrii Sparysh" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="EU AI Act log retention: six months, and who keeps them" />
+<meta name="twitter:description" content="EU AI Act logging requirements for high-risk AI systems: Articles 12, 19 and 26(6), the six-month minimum, who keeps the logs, and the 2027 dates." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://palimpsests.dev/notes/eu-ai-act-log-retention/#post",
+      "headline": "EU AI Act log retention: who keeps the logs, and for how long",
+      "description": "The EU AI Act's record-keeping rules for high-risk AI systems, read article by article: six months is a floor, it falls on whoever controls the logs, and it starts in December 2027.",
+      "url": "https://palimpsests.dev/notes/eu-ai-act-log-retention/",
+      "mainEntityOfPage": "https://palimpsests.dev/notes/eu-ai-act-log-retention/",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
+      "inLanguage": "en",
+      "keywords": [
+        "eu-ai-act",
+        "log-retention",
+        "record-keeping"
+      ],
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/notes/#blog"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Notes",
+          "item": "https://palimpsests.dev/notes/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "EU AI Act log retention: who keeps the logs, and for how long",
+          "item": "https://palimpsests.dev/notes/eu-ai-act-log-retention/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/notes/">Notes</a></p>
+<article>
+<span class="eyebrow">Note · <time datetime="2026-12-04">4 December 2026</time> · Andrii Sparysh</span>
+<h1 class="display">EU AI Act log retention: who keeps the logs, and for how long</h1>
+<p>The EU AI Act says high-risk AI systems must keep logs. Ask how long, and most answers say "six months". That is true and leaves out most of what matters: six months is the least, not the most; it falls on two different parties; and it covers only the logs each of them actually holds.</p>
+<p>This note reads the record-keeping rules for high-risk AI systems article by article. It was checked against the consolidated text of the Act on 4 December 2026. It is not legal advice.</p>
+<h2 id="the-short-answer">The short answer</h2>
+<ul>
+  <li><b>How long:</b> for a period that fits what the system is for, and <b>at least six months</b>.</li>
+  <li><b>Who:</b> the provider of the system, and the organisation that deploys it. Each keeps the logs that are under its own control.</li>
+  <li><b>Unless:</b> another EU or national law says otherwise. The Act names data protection law in particular.</li>
+  <li><b>From when:</b> 2 December 2027 for high-risk systems listed in Annex III, 2 August 2028 for AI built into products covered by Annex I.</li>
+  <li><b>Only for high-risk systems.</b> These articles do not apply to other AI systems.</li>
+</ul>
+<h2 id="three-articles-three-different-duties">Three articles, three different duties</h2>
+<p>People quote "Article 12" for all of this. The retention period is not in Article 12.</p>
+<p><b>Article 12 is about the system.</b> A high-risk AI system must technically allow events to be recorded automatically, over the whole lifetime of the system. The logs must make the system's working traceable enough for three purposes: to spot situations where the system may present a risk or has been substantially modified, to support the provider's monitoring after the system is on the market, and to let the deployer monitor how it operates. Article 12 says what the system must be able to do. It does not say who keeps the result, or for how long.</p>
+<p><b>Article 19 is about the provider.</b> The provider keeps the automatically generated logs, as far as those logs are under its control, for a period appropriate to the intended purpose of the system and for at least six months, unless other applicable EU or national law provides otherwise.</p>
+<p><b>Article 26(6) is about the deployer.</b> The deployer, meaning the organisation that uses the system, keeps the logs under the same terms: as far as they are under its control, for a period appropriate to the intended purpose, at least six months, unless other law provides otherwise.</p>
+<p>So there are two keepers, and the same sentence written twice.</p>
+<h2 id="six-months-is-a-floor">Six months is a floor</h2>
+<p>The wording is "a period appropriate to the intended purpose of the high-risk AI system, of at least six months". The first half is the rule. The second half is the minimum.</p>
+<p>A system whose decisions can be challenged a year later, or whose effects show slowly, has an appropriate period longer than six months. The Act does not give a number for those cases. The provider and the deployer have to choose one and be able to explain it.</p>
+<p>Two things can move the period:</p>
+<ul>
+  <li><b>Other law can set a different one.</b> Rules for a particular sector may require records for years. Where they do, they decide.</li>
+  <li><b>Data protection law pulls the other way.</b> If the logs hold personal data, keeping them "just in case" for longer than needed is its own problem. The Act says so in the same sentence, by pointing at data protection law.</li>
+</ul>
+<p>Financial institutions get a line of their own in both articles: they keep the logs as part of the records they already keep under financial services law.</p>
+<h2 id="under-their-control-decides-who-holds-what">"Under their control" decides who holds what</h2>
+<p>Both duties cover logs only "to the extent such logs are under their control". Where the system runs decides what that means.</p>
+<ul>
+  <li><b>The deployer runs the system on its own machines.</b> The logs are written there and stay there. The deployer holds them and has the retention duty. The provider may hold nothing.</li>
+  <li><b>The provider runs the system as a service.</b> The logs are written on the provider's side. The provider holds them. The deployer has to make sure it can get what it needs, because its own duties (monitoring, reporting incidents) depend on those logs.</li>
+  <li><b>Both hold a part.</b> Then both keep their part.</li>
+</ul>
+<p>This is worth settling in the contract before the first log line is written. "Who holds the logs, for how long, and how does the other side get a copy" is a question with a different answer for every deployment.</p>
+<h2 id="logs-are-not-among-the-ten-year-documents">Logs are not among the ten-year documents</h2>
+<p>Article 18 makes providers keep certain documents for ten years after the system is placed on the market: the technical documentation, the quality management documentation, the declaration of conformity, and the decisions of notified bodies. Logs are not in that list. Their period is the one in Article 19.</p>
+<p>So a provider keeps a description of how the system logs for ten years, and the logs themselves for the appropriate period.</p>
+<h2 id="who-can-ask-to-see-them">Who can ask to see them</h2>
+<p>Under Article 21, a competent authority can make a reasoned request, and the provider must then give it access to the automatically generated logs, again as far as they are under the provider's control. What the authority learns is covered by the Act's confidentiality rules.</p>
+<p>A log that has to be shown to an authority should be in a state you are willing to show. That is a practical reason to keep content out of it, which the last sections come back to.</p>
+<h2 id="when-the-duties-start">When the duties start</h2>
+<p>The dates were moved in 2026. Regulation (EU) 2026/1744, known as the Digital Omnibus on AI, was published on 24 July 2026 and entered into force on 27 July 2026. As amended, Article 113 says the rules for high-risk systems apply from:</p>
+<ul>
+  <li><b>2 December 2027</b> for systems that are high-risk under Article 6(2) and Annex III;</li>
+  <li><b>2 August 2028</b> for systems that are high-risk under Article 6(1) and Annex I.</li>
+</ul>
+<p>Articles 12, 19 and 26 sit in the part of the Act that these dates govern. The consolidated text published by the Commission marks which provisions the Omnibus changed. It marks no change in Article 12, Article 19 or Article 26(6): the dates moved, the record-keeping duties read as they did.</p>
+<p>Two more things from Article 111:</p>
+<ul>
+  <li>A high-risk system already on the market before its date falls under the Act only if its design is significantly changed after that date.</li>
+  <li>Systems intended for use by public authorities must comply by 2 August 2030 in any case.</li>
+</ul>
+<p>The duty to keep logs starts on those dates. Nothing asks for six months of history on the first day. The calendar is still shorter than it looks, because a retention setup can only be tested by running it: the first deletion under a six-month period happens six months after the first record. A team that wants to have seen one full cycle, from writing through deleting to checking what is left, before 2 December 2027 has to be logging by the start of June 2027.</p>
+<h2 id="what-the-act-does-not-say">What the Act does not say</h2>
+<ul>
+  <li><b>It gives no format.</b> Nothing in these articles says how a log is structured or stored. That is left to standards, which were still drafts when we <a href="https://palimpsests.dev/notes/ai-logging-standards-24970-18229/">last looked at them</a> in October 2026.</li>
+  <li><b>It lists events for one kind of system only.</b> Article 12(3) names what must be logged for remote biometric identification: the period of each use, the reference database, the input data that led to a match, and who verified the result. For every other high-risk system the Act gives the purposes and leaves the list to the provider.</li>
+  <li><b>It does not say what happens at the end of the period.</b> Deleting is allowed; how to do it so that the rest of the record can still be trusted is not addressed.</li>
+</ul>
+<h2 id="keeping-less-makes-the-period-easier">Keeping less makes the period easier</h2>
+<p>The two pressures above look like a conflict: keep logs for at least six months, and do not keep personal data longer than needed. Most of the conflict comes from logs that hold content, such as prompts, replies and the data a tool was given.</p>
+<p>A log that records what happened without the content is easier on both sides. It can be kept for the whole appropriate period, shown to an authority, and handed to an auditor, because there is little in it to protect. What it loses is the ability to show the content by itself. That is recovered by keeping a fingerprint of the content in the log: whoever still has the content can prove it is the one that was used.</p>
+<p>Three properties matter when the period ends:</p>
+<ul>
+  <li><b>Deletion is declared.</b> When old records are removed, the log says that a part was removed and what came before it. A reader can tell a planned deletion from a hole.</li>
+  <li><b>The rest still verifies.</b> Removing the oldest part does not break the check of what remains.</li>
+  <li><b>The period is written down.</b> The log itself states how long it is meant to be kept, so the answer does not depend on someone's memory.</li>
+</ul>
+<h2 id="how-palimpsests-does-this">How Palimpsests does this</h2>
+<p><a href="https://palimpsests.dev/">Palimpsests</a> is an open-source audit log for AI agents and local models. On retention it does four things:</p>
+<ul>
+  <li>it cuts its log into parts by size or age, and each new part opens with a record of what came before, so old parts can be deleted and the rest still verifies;</li>
+  <li>it lets the operator state a retention period, which is written into the log;</li>
+  <li>it records fingerprints of tool arguments and results, not the content, and from version 0.16 makes them with a key that stays with the operator;</li>
+  <li>it lets the operator destroy that key for an old part, and writes into the log that the key was destroyed.</li>
+</ul>
+<p>The steps are in two runbook pages: <a href="https://palimpsests.dev/runbook/rotate-a-hash-chained-log/">keep a log for six months without filling the disk</a> and <a href="https://palimpsests.dev/runbook/erase-data-from-an-ai-audit-log/">erase what an AI log can prove</a>.</p>
+<p>It is a logging tool, not a compliance product. Choosing the appropriate period, settling who holds the logs, and every other obligation for high-risk systems remain with the provider and the deployer.</p>
+<h2 id="the-text-to-read-yourself">The text, to read yourself</h2>
+<p>The Commission's AI Act Service Desk publishes the consolidated text with the 2026 amendments marked:</p>
+<ul>
+  <li><a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-12">Article 12: Record-keeping</a></li>
+  <li><a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-18">Article 18: Documentation keeping</a></li>
+  <li><a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-19">Article 19: Automatically generated logs</a></li>
+  <li><a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-21">Article 21: Cooperation with competent authorities</a></li>
+  <li><a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-26">Article 26: Obligations of deployers</a></li>
+  <li><a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-111">Article 111: Systems already on the market</a></li>
+  <li><a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-113">Article 113: Entry into force and application</a></li>
+</ul>
+<p>What the Act asks of a log, set beside what a Palimpsests log records, is on one page: <a href="https://palimpsests.dev/eu-ai-act-article-12/">EU AI Act Article 12</a>.</p>
+</article>
+<div class="readmore">
+<h2 id="read-next">Read next</h2>
+<ul>
+  <li><a href="/eu-ai-act-article-12/">EU AI Act Article 12 logging</a> — the page this note belongs to</li>
+  <li><a href="/notes/eu-ai-act-article-12-self-hosted-ai/">EU AI Act Article 12: what it asks of AI you run yourself</a></li>
+  <li><a href="/notes/ai-logging-standards-24970-18229/">AI logging standards in draft: ISO/IEC 24970, prEN 18229-1 and how we map them</a></li>
+</ul>
+</div>
+<div class="related">
+  <a class="btn" href="/notes/">All notes →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
