@@ -79,7 +79,7 @@ Request:
 | | `args_digest` | optional, hex — a digest the client computed; used as given, instead of `arguments` |
 | `tool_result` | `call_id` | required — the `id` of a call reported earlier |
 | | `outcome` | optional — `ok`, `error`, `timeout`, `cancelled`, `unobserved`. **Absent means `unobserved`**: a client that does not state success has not stated it |
-| | `content` | optional — digested, never stored |
+| | `content` | optional — digested, never stored. A **string** is digested as its UTF-8 bytes (check it with `pala payload-check --raw`); **any other JSON value** in its RFC 8785 canonical form, as `arguments` are. Before 0.16.1 a value that was not a string was digested as this implementation's own text of it, which a checker could not reproduce |
 | | `result_digest` | optional, hex — used as given, instead of `content` |
 
 Reply, `200`:

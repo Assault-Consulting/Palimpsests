@@ -818,6 +818,7 @@ def create_app(
             OUTCOME_TIMEOUT,
             OUTCOME_UNOBSERVED,
             SOURCE_REPORTED_BY_CLIENT,
+            _tool_payload_digest,
         )
 
         outcomes = {
@@ -878,7 +879,17 @@ def create_app(
                     if "result_digest" in ev:
                         digest = bytes.fromhex(ev["result_digest"])
                     elif "content" in ev:
-                        digest = sha256(str(ev["content"]).encode("utf-8")).digest()
+                        content = ev["content"]
+                        if isinstance(content, str):
+                            # Text is digested as its UTF-8 bytes: what every
+                            # shipped integration sends, and what a checker
+                            # reproduces from the text alone.
+                            digest = sha256(content.encode("utf-8")).digest()
+                        else:
+                            # Any other JSON value has one canonical form
+                            # (profile section 11), as arguments do; one
+                            # with none is recorded without a digest.
+                            digest = _tool_payload_digest(content)
                     else:
                         digest = None
                     rh = audit_.tool_result(
