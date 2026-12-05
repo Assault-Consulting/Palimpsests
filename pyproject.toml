@@ -58,13 +58,13 @@ keyring = [
 serve = [
     "fastapi>=0.163.1",
     "uvicorn>=0.54.0",
-    # FastAPI 0.165.1 calls opentelemetry's get_logger() with positional
+    # FastAPI 0.165.1 called opentelemetry's get_logger() with positional
     # arguments, and opentelemetry-api 1.46.0 (2026-12-04) made them
-    # keyword-only: with the two together every request is answered 500.
-    # FastAPI requires opentelemetry-api itself; this only keeps it below
-    # the release that breaks. Remove the cap when a FastAPI release calls
-    # it by keyword.
-    "opentelemetry-api<1.46",
+    # keyword-only: with those two together every request was answered
+    # 500. Both projects fixed it within a day (opentelemetry-api 1.46.1,
+    # FastAPI 0.165.2). FastAPI requires opentelemetry-api itself; this
+    # line only keeps the one release that broke from being chosen.
+    "opentelemetry-api!=1.46.0",
     # OTLP/protobuf decoding for POST /v1/traces (family B). OTLP/JSON needs
     # nothing; without this, a protobuf export is refused with a sentence
     # naming the extra, never misread. Pulls only `protobuf`.
@@ -149,8 +149,8 @@ dev = [
     # fastapi so the OpenAI-endpoint tests run (and count for coverage) in
     # CI; uvicorn is runtime-only and stays out of dev.
     "fastapi>=0.163.1",
-    # the same cap as in [serve], and for the same reason
-    "opentelemetry-api<1.46",
+    # the same exclusion as in [serve], and for the same reason
+    "opentelemetry-api!=1.46.0",
     # opentelemetry-proto so the OTLP/protobuf path of /v1/traces is tested.
     "opentelemetry-proto>=1.45.2",
     # jsonschema so the report validates against its shipped schema in CI —
