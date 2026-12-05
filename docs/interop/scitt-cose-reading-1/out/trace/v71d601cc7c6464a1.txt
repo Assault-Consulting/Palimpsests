@@ -1,0 +1,31 @@
+profile field: "aee-scitt-cose/v0.1"
+verificationTime: "2026-09-09T12:00:00Z"
+detachedPayload: null
+trust.issuers[0]: iss="observer.example" kid=6165652d6f627365727665722d31 x=37fa1f20c6e68a69837170502547dee27ad33573f080875c7be3e0aefafabacd
+trust.transparencyServices[0]: kid=7472616e73706172656e63792d736572766963652d31 x=68f3165ce33bca9a5f1e956d74692d8a452e992514bb84df493eeafe39c6669d
+
+== stage 1: tagged COSE_Sign1, protected header in RFC 8949 Section 4.2.1 encoding
+transparentStatement: 889 bytes, sha256 8ebd5a4a9beeee21547eb48f0510a42acac82236f37f9ca91276077a64eabce4
+protected header bstr: 209 bytes: a6013202813a00011170044e6165652d6f627365727665722d310fa201706f627365727665722e6578616d706c650278477368613235363a3232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323210736165652d73636974742d636f73652f76302e313a00011170a36776616e7461676568686f73745f766d696c6f6273657276656446726f6d6a68797065727669736f7273726561636861626c6542794f62736572766564f4
+protected header labels in wire order: ['1', '2', '4', '15', '16', '-70001']
+protected[1] = -19
+protected[2] = [-70001]
+protected[4] = h'6165652d6f627365727665722d31'
+protected[15] = {1: "observer.example", 2: "sha256:2222222222222222222222222222222222222222222222222222222222222222"}
+protected[16] = "aee-scitt-cose/v0.1"
+protected[-70001] = {"vantage": "host_vmi", "observedFrom": "hypervisor", "reachableByObserved": false}
+unprotected[394] = array of 1 item(s)
+payload on the wire: attached (375 bytes)
+signature: 98e5f335fcca2044c0ce8b9e5b2ea281e1dd02ee8753660a78c86959ea9bfda489416dd20e30cb0faf6a90db10ee01718cac4178fe1ca875d6c09b3c583f4009
+
+== stage 2: crit
+crit: [-70001]
+
+== stage 3: alg (and the remaining protected-header screen: content type, typ)
+alg: -19
+content type: null
+typ: "aee-scitt-cose/v0.1"
+
+REFUSED at stage 3: protected header screen failed at alg/content type/typ -> ['content-type-absent']
+
+verdict: invalid codes: ['content-type-absent'] stage: 3

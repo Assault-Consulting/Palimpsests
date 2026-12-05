@@ -1,0 +1,3 @@
+UTC freeze time: 2026-12-05T15:13:26Z
+sha256 verifier/verifier.py: 87d2391bd3e9d3ec008a2440da99db4fb2a65828cb94b42fb1efedc4a74e607c
+sha256 out/verdicts.jsonl: 681a216988693158ead9a2b933de88572293c644ca88668f2a43398fd95c7aef
