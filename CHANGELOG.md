@@ -8,6 +8,106 @@ API changes.
 
 ## [Unreleased]
 
+## [0.16.1] — 2026-12-06
+
+**A patch release: no format changes, nothing removed.** The PALA-1 core,
+the inference profile (r10), the report format and every vector are those
+of 0.16.0.
+
+**It fixes the digest of a result that is not text.** A result reported to
+`POST /v1/pala/events` with a `content` that is a JSON object, a list or a
+number was digested as the Python text of the value, which nothing outside
+this implementation could reproduce: `pala payload-check` answered MISMATCH
+for a true value. It is now digested in its canonical form, as arguments
+have always been. A string `content` — what every integration shipped here
+sends — is unchanged. **If your own code reported non-string results to a
+0.16.0 serve, the digests of those records stay as they were written and
+cannot be checked with `pala payload-check`; records written after the
+upgrade can.** The chain itself verifies as before.
+
+**If a serve installed on 4 or 5 December 2026 answers every request with
+500**, the cause is two releases of its dependencies that did not work
+together, not this package: `pip install -U fastapi opentelemetry-api`
+repairs it. The `serve` extra now excludes the one release that broke.
+
+It also ships what was ready and purely additive: `pala export` names the
+tool of a call and the record an answer refers to; the verification kit has
+a track for the inference profile at r10.
+
+Surface checks for this release: `results/surfaces-2026-12-05.md` (Linux:
+LiteLLM, the MCP proxy, Claude Code and OTLP, on FastAPI 0.165.2 and
+`opentelemetry-api` 1.46.1) and `results/surfaces-2026-12-06.md` (Windows:
+LiteLLM, the MCP proxy, OpenCode 1.19.6 and OTLP, on the same pair).
+**Claude Code was not checked on Windows; nothing was checked on macOS.**
+No probe exists for Codex.
+
+### Added
+
+- **`pala export` names the tool and the reference.** The line of a
+  `TOOL_CALL` carries `tool_name`; the line of a record that answers
+  another — a `TOOL_RESULT`, an acknowledgement — carries `ref_seq` and
+  `ref_hash`. Both were readable only as hex in `body_tlvs`.
+
+### Fixed
+
+- **A serve installed between 4 December 2026, 17:20 UTC, and the next
+  day could answer every request with 500.** `opentelemetry-api` 1.46.0
+  made the arguments of `get_logger()` keyword-only; FastAPI 0.165.1,
+  which the `serve` extra installs and which requires
+  `opentelemetry-api`, called it with positional ones. Nothing in this
+  package changed: a fresh `pip install 'palimpsests[serve]'` of 0.16.0
+  resolved to the two together. Both projects fixed it within a day
+  (`opentelemetry-api` 1.46.1, FastAPI 0.165.2), and a fresh install
+  works again. The `serve` extra now excludes `opentelemetry-api` 1.46.0
+  so that the one broken release cannot be chosen. An environment that
+  was installed in that window is repaired with
+  `pip install -U fastapi opentelemetry-api`.
+
+- **A result reported to `POST /v1/pala/events` with a `content` that is
+  not a string is digested in its canonical form.** It was digested as
+  the Python text of the value (`{'status': 'sent'}`), which nothing
+  outside this implementation could reproduce, so `pala payload-check`
+  answered MISMATCH for such a result. It is now the RFC 8785 canonical
+  JSON of the value, as `arguments` have always been; a value with no
+  canonical form is recorded without a digest. **A string `content` is
+  unchanged** — its UTF-8 bytes — and that is what every integration
+  shipped here sends. Digests of non-string content written by 0.16.0
+  and earlier stay as they were written.
+
+### Documentation
+
+- **The verification kit has a track for the inference profile at r10.**
+  `verification-kit/PROFILE-R10.md` registers the task before any run:
+  seven input files at the tag `v0.16.0` with their SHA-256, a pass bar
+  of eleven items — the eight of r9 on a chain of 37 records, and three
+  for the keyed payload digest of profile §12 (the keyed digest vectors,
+  the two keyed records of the chain recomputed from their own headers,
+  the disclosures) — and seven constructed cases as a SHOULD.
+  `fetch-inputs.sh profile-r10` builds the sealed package;
+  `RUN-RECORD-PROFILE-R10-TEMPLATE.md` is its record. A new run reads
+  r10; the r9 track stays as registered. A test now holds every file of
+  r10 to its digest at the tag: from 0.16 r10 is not edited in place.
+
+- **A note on log retention under the EU AI Act**
+  (`/notes/eu-ai-act-log-retention/`): Articles 12, 19 and 26(6) read
+  separately — what the system must be able to record, what the provider
+  keeps, what the deployer keeps; six months as a floor; "under their
+  control"; logs and the ten-year documents of Article 18; access under
+  Article 21; the application dates as amended by Regulation (EU)
+  2026/1744 and Article 111. Checked against the Commission's
+  consolidated text on 4 December 2026. Not legal advice.
+
+- **Six runbook pages**, each checked against palimpsests 0.16.0 from
+  PyPI with the output shown: how to log what an AI agent did from your
+  own code (`POST /v1/pala/events`, dry run first); what to log for an AI
+  agent, as a checklist with one listing of a real log; proving one
+  action to another person with `pala payload-key` and
+  `pala payload-check`; making a log append-only with the operating
+  system's own mark and keeping its head elsewhere; erasing what a log
+  can prove with `pala payload-shred`; and five questions that tell
+  agent observability from an audit trail. The audit-trail page and two
+  existing recipes link them.
+
 ## [0.16.0] — 2026-11-30
 
 **The PALA-1 core is unchanged (frozen at v1.0). The inference profile moves
@@ -2795,7 +2895,8 @@ Initial release.
   from the OS keychain, falling back to an ephemeral key headless.
 - **CLI** — `chat`, `models`, `engine list` / `engine use`.
 
-[Unreleased]: https://github.com/Assault-Consulting/Palimpsests/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/Assault-Consulting/Palimpsests/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.16.1
 [0.16.0]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.16.0
 [0.15.0]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.15.0
 [0.14.1]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.14.1
