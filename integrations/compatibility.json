@@ -1,6 +1,13 @@
 {
   "_comment": "Facts that dated sources state but a surface report cannot carry. Every entry names its source; scripts/build_compatibility.py renders integrations/COMPATIBILITY.md from this file and results/surfaces-*.md. Do not write a row here that no report or run record states.",
   "reports": {
+    "surfaces-2026-12-06.md": {
+      "notes": {
+        "litellm": "GREEN again on this machine after two SKIPs: the Application Control policy that refused litellm's native extension on 2026-11-22 and 2026-11-30 no longer does, and the one thing that changed is the operating system — 10.0.26300 here against 10.0.26200 then. Same litellm 1.110.2, now importing. LiteLLM is therefore checked on Windows at this state. Source: results/surfaces-2026-12-06-notes.md",
+        "opencode": "the reason this run was made: no platform had checked OpenCode after the events route changed and under the repaired FastAPI / opentelemetry-api pair. GREEN on 1.19.6. Source: results/surfaces-2026-12-06-notes.md",
+        "claude-code": "the known Windows limitation, unchanged: the client cannot be pointed at a temporary home without failing to start a turn, so the probe cannot isolate it. Its verdict at this state is the GREEN on Linux in surfaces-2026-12-05.md. Source: results/surfaces-2026-12-06-notes.md"
+      }
+    },
     "surfaces-2026-11-30.md": {
       "notes": {
         "litellm": "the detail in the report is wrong, the SKIP is right: litellm 1.110.2 is installed but will not import, because its native extension is blocked by this machine's Application Control policy (Smart App Control on, code-integrity enforcement active) — the same condition as on 2026-11-22. probe_litellm collapses absent and unimportable into one message and leaves the version empty. A condition of the machine, not of the surface; LiteLLM is unchecked on Windows at this state. Source: results/surfaces-2026-11-30-notes.md",
