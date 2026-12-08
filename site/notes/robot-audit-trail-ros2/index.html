@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>An audit trail for a ROS 2 robot, in plain words</title>
+<meta name="description" content="What a tamper-evident log adds to a ROS 2 robot beside its bag: which goal was sent, by which code, how it ended. One run on turtlesim, with its limits." />
+<link rel="canonical" href="https://palimpsests.dev/notes/robot-audit-trail-ros2/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="An audit trail for a ROS 2 robot, in plain words" />
+<meta property="og:description" content="What a tamper-evident log adds to a ROS 2 robot beside its bag: which goal was sent, by which code, how it ended. One run on turtlesim, with its limits." />
+<meta property="og:url" content="https://palimpsests.dev/notes/robot-audit-trail-ros2/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta property="article:published_time" content="2026-12-08" />
+<meta property="article:author" content="Andrii Sparysh" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="An audit trail for a ROS 2 robot, in plain words" />
+<meta name="twitter:description" content="What a tamper-evident log adds to a ROS 2 robot beside its bag: which goal was sent, by which code, how it ended. One run on turtlesim, with its limits." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://palimpsests.dev/notes/robot-audit-trail-ros2/#post",
+      "headline": "An audit trail for a robot: what a ROS 2 robot was told to do",
+      "description": "A robot's bag records what flowed through it. It does not show, to someone outside the team, which goal was sent and how it ended. We tried a small log for exactly that, on ROS 2.",
+      "url": "https://palimpsests.dev/notes/robot-audit-trail-ros2/",
+      "mainEntityOfPage": "https://palimpsests.dev/notes/robot-audit-trail-ros2/",
+      "datePublished": "2026-12-08",
+      "dateModified": "2026-12-08",
+      "inLanguage": "en",
+      "keywords": [
+        "robotics",
+        "ros2",
+        "audit-trail"
+      ],
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/notes/#blog"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Notes",
+          "item": "https://palimpsests.dev/notes/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "An audit trail for a robot: what a ROS 2 robot was told to do",
+          "item": "https://palimpsests.dev/notes/robot-audit-trail-ros2/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/notes/">Notes</a></p>
+<article>
+<span class="eyebrow">Note · <time datetime="2026-12-08">8 December 2026</time> · Andrii Sparysh</span>
+<h1 class="display">An audit trail for a robot: what a ROS 2 robot was told to do</h1>
+<p>A robot that runs on ROS 2 already records a great deal. A bag holds the camera frames, the laser scans, the velocity commands, every message on every topic you chose to keep. When something goes wrong, the team replays the bag and finds out what happened.</p>
+<p>That works inside the team. It works less well when the question comes from outside: a customer, an insurer, an inspector after an incident. They ask something narrower than "what flowed through the robot". They ask <b>what the robot was told to do, by what, and how that ended</b> — and whether the record could have been edited since.</p>
+<p>A bag does not answer the last part. It is a file. Whoever holds it can cut it, re-record it or replace it, and nothing in the file shows that this happened.</p>
+<h2 id="the-same-question-as-for-a-software-agent">The same question as for a software agent</h2>
+<p>We build PALA-1, a format for logs in which every record carries a fingerprint of the one before it. Change, remove or reorder a record and the chain no longer checks. Until now we used it for AI agents in software: an agent calls a tool, the log notes the call and what came back.</p>
+<p>A robot is told what to do in much the same shape. In ROS 2 the long-running commands are <b>actions</b>: a node sends a goal ("rotate to this heading", "drive to this pose", "pick this object"), the robot works on it, and a result comes back with a status: succeeded, aborted or cancelled.</p>
+<p>A goal and its result are a call and its answer. So we tried the simplest thing: record each action goal the way we record a tool call.</p>
+<h2 id="what-we-ran">What we ran</h2>
+<p>One Python file sits beside the node that commands the robot. It wraps the ordinary action client. Before a goal is sent, it reports the goal to a small server that keeps the log; when the result arrives, it reports that too. Nothing changes in the robot, in ROS 2 or in the log format.</p>
+<p>We ran it with ROS 2 Lyrical Luth and turtlesim, the simulated turtle every ROS tutorial starts with. Two goals: turn to one heading, then turn to another and cancel halfway. The log afterwards held four records:</p>
+<ul>
+  <li>goal sent to <code>/turtle1/rotate_absolute</code>; result: ok;</li>
+  <li>goal sent to <code>/turtle1/rotate_absolute</code>; result: cancelled.</li>
+</ul>
+<p>Each record says when, in what order, and who reported it. The chain verified.</p>
+<h2 id="the-log-does-not-hold-the-goal">The log does not hold the goal</h2>
+<p>This part surprises people. The log does not contain "rotate to 1.5 radians". It contains a fingerprint of that goal, made with a key that is kept apart from the log.</p>
+<p>That is deliberate. A goal can hold a place, a person's name, a customer's order. A log you may have to show to an outsider should not carry all of that. What it carries is enough to <b>prove a goal later</b>: you produce the goal you say was sent, and anyone can check that record 3 commits to exactly that value. We did: the true goal matched, and a goal with 1.6 in place of 1.5 did not.</p>
+<p>So the bag and the log do different jobs. The bag holds the content and can be as large as it needs to be. The log is small, two records per goal, and says the content has not changed since.</p>
+<h2 id="what-went-wrong-and-why-we-are-keeping-it-in">What went wrong, and why we are keeping it in</h2>
+<p>We killed the commanding program one second after it sent a goal. The log then held a goal with no result, which was true. But when the server was stopped, it closed that goal as "cancelled". The turtle had finished the turn.</p>
+<p>For a chat program, closing an unanswered call that way is reasonable. For a machine that moves, it is a false statement: nobody cancelled anything, and the motion completed. The honest entry is "nobody reported how this ended". We intend to change that, and the page that describes the run says so.</p>
+<p>It is a small example of why robots are a harder audience than software. A wrong word in a log about a file read is an annoyance. A wrong word about whether an arm stopped is not.</p>
+<h2 id="what-this-is-not">What this is not</h2>
+<ul>
+  <li><b>Not a replacement for the bag.</b> No topics, no sensor data, no feedback messages.</li>
+  <li><b>Not part of the control loop, and not a safety function.</b> The report is an ordinary network request made before the goal is sent. It is far too slow, and too unproven, to sit where real-time decisions are made.</li>
+  <li><b>Not the robot's own testimony.</b> The log holds what the commanding code reported. A goal sent by some other node leaves no record.</li>
+  <li><b>Not tested on a robot.</b> One simulator, one kind of action, one afternoon. No navigation stack, no arm, no microcontroller.</li>
+</ul>
+<h2 id="why-look-at-this-now">Why look at this now</h2>
+<p>Robots are getting planners that decide for themselves which goal to send next, often with a language model in the loop. "Why did it do that?" is becoming a question people outside the engineering team will ask, and rules for machinery in the EU change on 20 January 2027, when Regulation (EU) 2023/1230 starts to apply. We have not yet read its recording requirements closely enough to summarise them, and will write that up separately.</p>
+<p>What we can say today is narrower: a ROS 2 action fits a tamper-evident log without changing either, and it took one file.</p>
+<ul>
+  <li><a href="https://palimpsests.dev/runbook/ros2-action-audit-trail/">The run, step by step, with its output</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/integrations/ros2">The file, and what it does not do</a></li>
+  <li><a href="https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/">How the same log is kept for a software agent</a></li>
+</ul>
+</article>
+<div class="readmore">
+<h2 id="read-next">Read next</h2>
+<ul>
+  <li><a href="/integrations/">Integrations: recording agent tool calls</a> — the page this note belongs to</li>
+  <li><a href="/notes/recording-agent-tool-calls/">Recording the tool calls your agent already makes</a></li>
+  <li><a href="/notes/what-makes-an-audit-log-tamper-evident/">Tamper-evident audit logs: how they work and how to build one</a></li>
+  <li><a href="/notes/ai-on-small-devices-and-the-log-they-keep/">AI on small devices, and the log they keep</a></li>
+</ul>
+</div>
+<div class="related">
+  <a class="btn" href="/notes/">All notes →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

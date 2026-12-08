@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ROS 2 audit trail: log every action goal</title>
+<meta name="description" content="Log every ROS 2 action goal and its result in a tamper-evident log. One Python file beside the commanding node; checked with Lyrical and turtlesim." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/ros2-action-audit-trail/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="ROS 2 audit trail: log every action goal" />
+<meta property="og:description" content="Log every ROS 2 action goal and its result in a tamper-evident log. One Python file beside the commanding node; checked with Lyrical and turtlesim." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/ros2-action-audit-trail/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="ROS 2 audit trail: log every action goal" />
+<meta name="twitter:description" content="Log every ROS 2 action goal and its result in a tamper-evident log. One Python file beside the commanding node; checked with Lyrical and turtlesim." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/ros2-action-audit-trail/#article",
+      "headline": "Keep an audit trail of the goals sent to a ROS 2 robot",
+      "description": "One file beside the node that commands the robot, and every action goal and how it ended lands in a log that cannot be changed without the change showing.",
+      "url": "https://palimpsests.dev/runbook/ros2-action-audit-trail/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/ros2-action-audit-trail/",
+      "datePublished": "2026-12-08",
+      "dateModified": "2026-12-08",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Keep an audit trail of the goals sent to a ROS 2 robot",
+          "item": "https://palimpsests.dev/runbook/ros2-action-audit-trail/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Record what an AI agent does · updated <time datetime="2026-12-08">8 December 2026</time></span>
+<h1 class="display">Keep an audit trail of the goals sent to a ROS 2 robot</h1>
+<p class="lede">One file beside the node that commands the robot, and every action goal and how it ended lands in a log that cannot be changed without the change showing.</p>
+<p>A ROS 2 robot is told what to do through actions: a node sends a goal, the robot works on it, a result comes back with a status. A bag records what flowed on the topics. It does not answer "which goal was sent, by this code, and how did it end" in a form that somebody outside your team can check.</p>
+<p>This page records each goal and its result in a log that shows any later change. It uses turtlesim, so you can try it with no robot.</p>
+<h2 id="you-need">You need</h2>
+<ul>
+  <li>ROS 2 with rclpy. This page was run on Lyrical Luth.</li>
+  <li>Python 3.11 or newer for the server that keeps the log. It can be another machine.</li>
+  <li>The file <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/integrations/ros2/pala_action_reporter.py"><code>pala_action_reporter.py</code></a>, placed beside your node.</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<h3 id="1-start-the-server-that-keeps-the-log">1. Start the server that keeps the log</h3>
+<pre><code>pip install 'palimpsests[serve]'
+export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1
+export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+palimpsests serve</code></pre>
+<p>The log is the file <code>~/.config/palimpsests/serve.pala</code>.</p>
+<h3 id="2-send-goals-through-the-reporting-client">2. Send goals through the reporting client</h3>
+<p>In the shell where ROS 2 is set up, start turtlesim and set the same key:</p>
+<pre><code>export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+ros2 run turtlesim turtlesim_node</code></pre>
+<p>In your node, use <code>ReportingActionClient</code> in place of the action client. <code>send</code> reports the goal, sends it, waits for the result and reports that.</p>
+<pre><code>import rclpy
+from turtlesim_msgs.action import RotateAbsolute
+from pala_action_reporter import ReportingActionClient
+
+rclpy.init()
+node = rclpy.create_node("commander")
+client = ReportingActionClient(node, RotateAbsolute, "/turtle1/rotate_absolute")
+
+client.send(RotateAbsolute.Goal(theta=1.5))
+client.send(RotateAbsolute.Goal(theta=-1.5), cancel_after=0.5)</code></pre>
+<p>The first goal completes. The second is cancelled after half a second.</p>
+<pre><code>reported goal   {"theta": 1.5} -&gt; {'id': 'd6118690…', 'seq': 3, 'record_hash': 'ce425b74…'}
+reported result {"delta": -1.4880000352859497} status 4 -&gt; {'id': 'd6118690…', 'record_hash': 'f3bac6ce…'}
+reported goal   {"theta": -1.5} -&gt; {'id': '98974121…', 'seq': 5, 'record_hash': 'af37bdf5…'}
+reported result {"delta": 0.4959999918937683} status 5 -&gt; {'id': '98974121…', 'record_hash': '4531fbb5…'}</code></pre>
+<h3 id="3-read-the-log">3. Read the log</h3>
+<p>Stop the server with Ctrl+C, then:</p>
+<pre><code>palimpsests pala verify ~/.config/palimpsests/serve.pala
+palimpsests pala export ~/.config/palimpsests/serve.pala | grep '"kind_name":"TOOL_'</code></pre>
+<pre><code>consistency: 8 records, chain intact</code></pre>
+<p>Four lines, trimmed to the fields that matter:</p>
+<pre><code>seq 3  TOOL_CALL    tool_name /turtle1/rotate_absolute              source reported-by-client
+seq 4  TOOL_RESULT  ref_seq 3   outcome ok                          source reported-by-client
+seq 5  TOOL_CALL    tool_name /turtle1/rotate_absolute              source reported-by-client
+seq 6  TOOL_RESULT  ref_seq 5   outcome cancelled                   source reported-by-client</code></pre>
+<p>The status of the goal became the outcome: succeeded is <code>ok</code>, aborted is <code>error</code>, cancelled is <code>cancelled</code>.</p>
+<h3 id="4-check-a-goal-against-the-log">4. Check a goal against the log</h3>
+<p>The log does not hold the goal. It holds a fingerprint of it. To show that record 3 was the goal <code>theta = 1.5</code>, write the goal to a file exactly as it was reported and ask:</p>
+<pre><code>echo '{"theta": 1.5}' &gt; goal.json
+palimpsests pala payload-check ~/.config/palimpsests/serve.pala --seq 3 --value goal.json</code></pre>
+<pre><code>MATCH: the record at seq 3 commits to this value (keyed digest)</code></pre>
+<p>With <code>{"theta": 1.6}</code> in the file:</p>
+<pre><code>MISMATCH: the record at seq 3 does not commit to this value under this key</code></pre>
+<p>To let another person make this check without your keys, see the page on proving one action, linked below.</p>
+<h2 id="what-it-does-not-do">What it does not do</h2>
+<ul>
+  <li><b>It does not record topics.</b> Sensor data, velocity commands and feedback stay in your bag. This is a log of decisions, and it is small: two records for each goal.</li>
+  <li><b>It is not part of the control loop and not a safety function.</b> Each report is a blocking HTTP request made before the goal is sent. If the report fails, the goal is not sent and your code gets the exception.</li>
+  <li><b>It records what the commanding code said, not what the robot did.</b> A goal sent by another node or from the command line leaves no record. The action server signs nothing.</li>
+  <li><b>A commander that dies in the middle leaves a misleading end.</b> In the run for this page the commander was killed one second after sending a goal. The log held the call with no result, which is true. When the server was stopped, it closed that call as <code>cancelled</code>. turtlesim had finished the rotation. Read <code>cancelled</code> on a call with no reported result as "nobody reported how this ended".</li>
+  <li><b>Numbers must be written as they were reported.</b> A <code>float32</code> field arrives as a longer number: the result above is <code>-1.4880000352859497</code>, and <code>-1.488</code> in the file gives MISMATCH.</li>
+  <li><b>It was not run on a robot.</b> turtlesim only: no Nav2, no MoveIt 2, no real-time constraints, one middleware.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>palimpsests 0.16.1 from PyPI and ROS 2 Lyrical Luth from the RoboStack conda channel (Python 3.14, rmw_fastrtps_cpp), Ubuntu 24.04, 8 December 2026: turtlesim run headless, two goals as on this page, then a third with the commander killed. The outputs shown are from that run.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/integrations/ros2">The reporting client and its notes</a></li>
+  <li><a href="https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/">How to log what an AI agent did, from your own code</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/blob/v0.16.1/docs/SERVE-SURFACE.md">The server's reporting routes, field by field</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/prove-what-an-ai-agent-did/">Prove what an AI agent did, one action at a time</a> — Show another person that the agent called a tool with exactly these arguments, by handing over that one action and a key for it. Nothing else in the log is opened.</li>
+  <li><a href="/runbook/what-to-log-for-ai-agents/">What to log for an AI agent: a checklist you can run</a> — Nine things worth having on record about an AI agent, why each matters, and one command that shows whether your log holds it.</li>
+  <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
