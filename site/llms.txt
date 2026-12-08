@@ -18,7 +18,7 @@ Palimpsests is honest about scope: it supplies the runtime primitives that speci
 - [OpenSSF Best Practices: Gold](https://www.bestpractices.dev/projects/13534) — the highest tier of the programme; each criterion is answered by the project in a public registry entry with its justification, so it can be checked against the repository.
 - Signed releases (PEP 740 / Sigstore), a machine-readable SBOM per build, a published threat model, OSPS Baseline Level 2 self-attestation, and Atheris fuzzing in CI.
 - [EU AI Act Article 12 mapping](https://palimpsests.dev/eu-ai-act-article-12/#mapping) — a requirement-by-requirement table of what ships today (25 of 27 rows as of v0.15) and what is planned; the [source document](https://github.com/Assault-Consulting/Palimpsests/blob/main/docs/compliance/EU-AI-ACT-MAPPING.md) adds how each row was verified.
-- [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/Assault-Consulting/Palimpsests) — computed weekly by the OpenSSF from the repository; 8.4 of 10 on 26 November 2026.
+- [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/Assault-Consulting/Palimpsests) — computed weekly by the OpenSSF from the repository; 9.0 of 10 on 8 December 2026.
 - [EU regulatory fit](https://palimpsests.dev/#eu-law): the specific runtime primitive each act leans on, linked to source text.
 - [Internet-Draft draft-sparysh-pala-audit](https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/) — PALA-1 described in an individual submission with Informational status; not an IETF standard and not a working-group document. The specification in the repository remains normative.
 
