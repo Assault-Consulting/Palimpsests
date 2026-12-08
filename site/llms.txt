@@ -63,6 +63,7 @@ The [runbook](https://palimpsests.dev/runbook/): one task per page, in steps, ea
 
 All [notes](https://palimpsests.dev/notes/), newest first; the same list as an [RSS feed](https://palimpsests.dev/notes/feed.xml).
 
+- [An audit trail for a robot: what a ROS 2 robot was told to do](https://palimpsests.dev/notes/robot-audit-trail-ros2/): A robot's bag records what flowed through it. It does not show, to someone outside the team, which goal was sent and how it ended. We tried a small log for exactly that, on ROS 2.
 - [EU AI Act log retention: who keeps the logs, and for how long](https://palimpsests.dev/notes/eu-ai-act-log-retention/): The EU AI Act's record-keeping rules for high-risk AI systems, read article by article: six months is a floor, it falls on whoever controls the logs, and it starts in December 2027.
 - [AI on small devices, and the log they keep](https://palimpsests.dev/notes/ai-on-small-devices-and-the-log-they-keep/): A device that decides things alone needs a record someone else can check later. What makes that hard on a device, what PALA-1 does about each part, and what it does not do yet.
 - [Protecting an audit log from being rewritten from scratch](https://palimpsests.dev/notes/protecting-an-audit-log-from-being-rewritten/): A hash chain catches an edited record but not a log rebuilt from the first record. What closes that gap, from which record on, and what stays open.

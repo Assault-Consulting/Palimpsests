@@ -15,3 +15,8 @@
   palimpsests 0.16.1 — a goal that completed, one that was cancelled, a
   commander killed in the middle, and a goal checked against the log
   with `pala payload-check`.
+- **A note in plain words**, `/notes/robot-audit-trail-ros2/`: what a
+  tamper-evident log adds to a ROS 2 robot beside its bag, what the
+  turtlesim run showed, and what it does not cover.
+- The home page states the OpenSSF Scorecard as read on 8 December 2026
+  (9.0 of 10; it said 8.4 on 26 November).
