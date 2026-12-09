@@ -3,7 +3,7 @@ title: Keep an audit trail of the goals sent to a ROS 2 robot
 slug: ros2-action-audit-trail
 group: record
 order: 8
-updated: 2026-12-08
+updated: 2026-12-09
 description: One file beside the node that commands the robot, and every action goal and how it ended lands in a log that cannot be changed without the change showing.
 next: prove-what-an-ai-agent-did, what-to-log-for-ai-agents, detect-log-tampering
 seo_title: ROS 2 audit trail: log every action goal
@@ -111,18 +111,62 @@ MISMATCH: the record at seq 3 does not commit to this value under this key
 
 To let another person make this check without your keys, see the page on proving one action, linked below.
 
+### 5. Or record goals without changing the commander
+
+The steps above record what your own code sends. A second file, [`pala_action_observer.py`](https://github.com/Assault-Consulting/Palimpsests/blob/main/integrations/ros2/pala_action_observer.py), records goals from beside the action server, whoever sent them. Every action server publishes the status of its goals on a hidden topic, and the observer listens to it:
+
+```bash
+export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+python pala_action_observer.py /turtle1/rotate_absolute
+```
+
+Three goals were then sent by an ordinary action client that knows nothing of any log: one completed, one was cancelled, one completed. The observer printed, and the log held:
+
+```text
+/turtle1/rotate_absolute goal 2e645643 status 2: [3]
+/turtle1/rotate_absolute goal 2e645643 status 4: ['-']
+/turtle1/rotate_absolute goal 948839ad status 2: [5]
+/turtle1/rotate_absolute goal 948839ad status 5: ['-']
+/turtle1/rotate_absolute goal f2a3ddad status 2: [7]
+/turtle1/rotate_absolute goal f2a3ddad status 4: ['-']
+```
+
+```text
+seq 3  TOOL_CALL    tool_name /turtle1/rotate_absolute   source reported-by-client
+seq 4  TOOL_RESULT  ref_seq 3   outcome ok
+seq 5  TOOL_CALL    tool_name /turtle1/rotate_absolute   source reported-by-client
+seq 6  TOOL_RESULT  ref_seq 5   outcome cancelled
+seq 7  TOOL_CALL    tool_name /turtle1/rotate_absolute   source reported-by-client
+seq 8  TOOL_RESULT  ref_seq 7   outcome ok
+```
+
+The observer sees a goal's id and its status, not what the goal asked for. So each record commits to the id, and that is what can be checked later:
+
+```bash
+echo '{"goal_id":"2e64564378574b7c899fbafe74638fae"}' > goal-id.json
+palimpsests pala payload-check ~/.config/palimpsests/serve.pala --seq 3 --value goal-id.json
+```
+
+```text
+MATCH: the record at seq 3 commits to this value (keyed digest)
+```
+
+Use the reporting client when you need the log to commit to the goal itself. Use the observer when you cannot change the code that sends goals, or want a record that does not depend on it.
+
 ## What it does not do
 
 - **It does not record topics.** Sensor data, velocity commands and feedback stay in your bag. This is a log of decisions, and it is small: two records for each goal.
 - **It is not part of the control loop and not a safety function.** Each report is a blocking HTTP request made before the goal is sent. If the report fails, the goal is not sent and your code gets the exception.
-- **It records what the commanding code said, not what the robot did.** A goal sent by another node or from the command line leaves no record. The action server signs nothing.
+- **The reporting client records what the commanding code said, not what the robot did.** A goal sent by another node or from the command line leaves no record with it. The observer records those too, but it sees only a goal's id and status, and it stamps a record when it sees the status, not when the goal was accepted. The action server signs nothing.
 - **A commander that dies in the middle leaves a misleading end.** In the run for this page the commander was killed one second after sending a goal. The log held the call with no result, which is true. When the server was stopped, it closed that call as `cancelled`. turtlesim had finished the rotation. Read `cancelled` on a call with no reported result as "nobody reported how this ended".
 - **Numbers must be written as they were reported.** A `float32` field arrives as a longer number: the result above is `-1.4880000352859497`, and `-1.488` in the file gives MISMATCH.
 - **It was not run on a robot.** turtlesim only: no Nav2, no MoveIt 2, no real-time constraints, one middleware.
 
 ## Last checked
 
-- palimpsests 0.16.1 from PyPI and ROS 2 Lyrical Luth from the RoboStack conda channel (Python 3.14, rmw_fastrtps_cpp), Ubuntu 24.04, 8 December 2026: turtlesim run headless, two goals as on this page, then a third with the commander killed. The outputs shown are from that run.
+- palimpsests 0.16.1 from PyPI and ROS 2 Lyrical Luth from the RoboStack conda channel (Python 3.14, rmw_fastrtps_cpp), Ubuntu 24.04, turtlesim run headless. The outputs shown are from these runs.
+- 8 December 2026: the reporting client, two goals as in steps 2 to 4, then a third with the commander killed.
+- 9 December 2026: the observer, three goals from an ordinary action client as in step 5; then started after three goals had ended, which it recorded when it started, with a fourth sent afterwards.
 
 ## Reference
 
