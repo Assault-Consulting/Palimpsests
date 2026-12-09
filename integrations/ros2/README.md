@@ -57,8 +57,11 @@ and one that is cancelled.
 - **Floating-point fields are recorded as rclpy gives them.** A `float32`
   result of `-1.488` is the JSON number `-1.4880000352859497`; a value
   shown for checking must be written the same way.
-- **A goal still open when the serve stops is closed as `cancelled`**,
-  whatever the robot went on to do. Stop the commander before the serve.
+- **A goal with no reported result has none in the log.** With
+  palimpsests 0.16 the serve closed such a goal as `cancelled` when it
+  stopped, whatever the robot went on to do; stop the commander before
+  the serve. From 0.17 the serve writes nothing for it: the goal stays
+  open, and `pala verify` notes it (`tool_call_unanswered`).
 
 ## Checked
 

@@ -276,5 +276,11 @@ client of that API needs for chat with tools and streaming. What this
 project promises about them is its own part: with an audit chain
 configured, a tool call the model emits and a tool result the next
 request carries are recorded as parsed from the wire, and a call with no
-result at shutdown is closed as `cancelled`. Which fields of the OpenAI
+result at shutdown is closed as `cancelled`: the conversation this serve
+carried is over. That holds for these calls only. A call a client
+reported through `/v1/pala/events`, a hook route or OTLP runs in another
+process, and the serve stopping says nothing about it: no result is
+written, the call stays in the chain without one, and a reader notes it
+(`tool_call_unanswered`). Until 0.17 such a call was closed as
+`cancelled` too. Which fields of the OpenAI
 API are honoured is not a contract.

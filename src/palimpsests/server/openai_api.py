@@ -358,23 +358,42 @@ def create_app(
 
     if audit is not None:
         def _cancel_pending() -> None:
-            """Close every dispatched call that never came back.
+            """Close the dispatched calls this process can speak for.
 
-            The outcome is this process's own observation — no result
-            arrived before shutdown — but the *record* belongs to the
-            pair its call opened, so it carries the call's source. A
-            reported call closed by an unmarked cancellation would leave
-            one pair with two provenances, which no reader can resolve.
+            A call parsed from the wire belongs to a conversation this
+            serve carried: when the serve stops, that conversation is
+            over and the call is abandoned, which is what ``cancelled``
+            means (profile section 3.1).
+
+            A call a client reported, or one derived from its telemetry,
+            runs in another process. This serve stopping says nothing
+            about it: the tool may be running still, and may finish. No
+            result is written for it. The call stays in the chain as a
+            call with no result, which is all this process knows.
             """
-            from palimpsests.audit.pala_writer import OUTCOME_CANCELLED
+            import logging
+            from palimpsests.audit.pala_writer import (
+                OUTCOME_CANCELLED,
+                SOURCE_PARSED_FROM_WIRE,
+            )
 
             if not pending:
                 return
+            left_open = 0
             for seq, call_hash, source in pending.values():
+                if source != SOURCE_PARSED_FROM_WIRE:
+                    left_open += 1
+                    continue
                 audit.tool_result(
                     seq, call_hash, OUTCOME_CANCELLED, None, None, source=source
                 )
             pending.clear()
+            if left_open:
+                logging.getLogger("palimpsests.serve").warning(
+                    "%d call(s) a client reported had no result when the serve "
+                    "stopped; no result is recorded for them",
+                    left_open,
+                )
 
         refusals_summed = False
 
