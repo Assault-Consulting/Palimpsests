@@ -39,6 +39,10 @@ STRICT = ["-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-Wconversion"
 
 
 def _compiler() -> str | None:
+    # The driver and the file port use POSIX calls (fsync, ftruncate): a
+    # compiler found on Windows would not build them.
+    if sys.platform == "win32":
+        return None
     for name in (os.environ.get("CC"), "cc", "gcc", "clang"):
         if name and shutil.which(name):
             return name
@@ -55,6 +59,7 @@ def tool(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("embedded") / "pala_tool"
     core = out.with_name("pala_core.o")
     include = f"-I{C / 'include'}"
+    ports = f"-I{C / 'ports'}"
     # PALA_SANITIZE builds everything under the address and undefined-
     # behaviour sanitizers, so every test here, the damaged chains
     # included, also checks that the C code stays inside its buffers.
@@ -75,9 +80,16 @@ def tool(tmp_path_factory: pytest.TempPathFactory) -> Path:
          "-o", str(profile)],
         check=True,
     )
+    stdio = out.with_name("pala_stdio.o")
+    subprocess.run(
+        [cc, *STRICT, "-D_POSIX_C_SOURCE=200809L", "-Os", *sanitize, include, ports, "-c",
+         str(C / "ports" / "pala_stdio.c"), "-o", str(stdio)],
+        check=True,
+    )
     subprocess.run(
         [cc, "-std=c99", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror", *sanitize,
-         include, str(C / "tools" / "pala_tool.c"), str(core), str(profile), "-o", str(out)],
+         include, ports, str(C / "tools" / "pala_tool.c"), str(core), str(profile), str(stdio),
+         "-o", str(out)],
         check=True,
     )
     return out
@@ -386,7 +398,7 @@ def test_the_fuzz_harness_builds_and_a_short_run_finds_nothing(tmp_path: Path) -
     subprocess.run(
         [sys.executable, str(ROOT / "fuzz" / "make_pala_c_corpus.py"), str(corpus)], check=True
     )
-    assert len(list(corpus.iterdir())) == 3 + len(VECTORS["records"])
+    assert len(list(corpus.iterdir())) == 4 + len(VECTORS["records"])
     subprocess.run(
         [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-DPALA_FUZZ_STANDALONE",
          f"-I{C / 'include'}", str(ROOT / "fuzz" / "fuzz_pala_c.c"),
@@ -561,3 +573,141 @@ def test_a_chain_from_a_controller_is_read_and_disclosed_by_the_python_reader(
     assert tlvs[0x0011] == merkle_root([bytes([1, 2, 3, 4]), bytes([5, 6, 7, 8]),
                                         bytes([9, 10, 11, 12])])
     assert int.from_bytes(tlvs[0x0012], "little") == 3
+
+
+# ─── storage: a log in a file, and what a loss of power leaves ───────────
+
+def _log(tool: Path, path: Path, boot: int, events: int) -> list[str]:
+    return _run(tool, "log", str(path), hex(boot), "100", str(events))
+
+
+def _chain(path: Path) -> tuple[list[Header], list[bytes], object]:
+    records = list(iter_records(path.read_bytes()))
+    headers = [h for h, _ in records]
+    return [Header.decode(h) for h in headers], [b for _, b in records], verify_headers(headers)
+
+
+def test_a_log_is_begun_then_continued_across_restarts(tool: Path, tmp_path: Path) -> None:
+    path = tmp_path / "a.pala"
+    assert _log(tool, path, 0xA1, 3) == [
+        "new found 0 cut_tail 0 body_ok 1 bad_body_seq 0", "next_seq 4"]
+    assert _log(tool, path, 0xB2, 2) == [
+        "resumed found 4 cut_tail 0 body_ok 1 bad_body_seq 0", "next_seq 7"]
+    assert _log(tool, path, 0xC3, 0) == [
+        "resumed found 7 cut_tail 0 body_ok 1 bad_body_seq 0", "next_seq 8"]
+    decoded, bodies, result = _chain(path)
+    assert result.chain_ok and result.count == 8
+    assert [d.record_type for d in decoded] == [0x01, 0x12, 0x12, 0x12, 0x02, 0x12, 0x12, 0x02]
+    assert len({d.boot_id for d in decoded}) == 3
+    assert bodies[1] == b"event 0 of boot 0xa1" and bodies[5] == b"event 0 of boot 0xb2"
+
+
+def test_power_lost_at_any_byte_of_the_last_record_costs_that_record_only(
+    tool: Path, tmp_path: Path
+) -> None:
+    """The file is cut at every length from the end of the record before
+    the last to one byte short of the whole. Each time the log reopens,
+    the cut record is gone, nothing before it has changed, and the chain
+    that continues verifies."""
+    whole_path = tmp_path / "whole.pala"
+    _log(tool, whole_path, 0xA1, 3)
+    whole = whole_path.read_bytes()
+    records = list(iter_records(whole))
+    kept = len(whole) - len(records[-1][0]) - len(records[-1][1])
+    assert 0 < kept < len(whole)
+
+    for length in range(kept, len(whole)):
+        path = tmp_path / "cut.pala"
+        path.write_bytes(whole[:length])
+        torn = int(length != kept)
+        assert _log(tool, path, 0xB2, 1) == [
+            f"resumed found 3 cut_tail {torn} body_ok 1 bad_body_seq 0", "next_seq 5"], length
+        after = path.read_bytes()
+        assert after[:kept] == whole[:kept]
+        decoded, _, result = _chain(path)
+        assert result.chain_ok and not result.violations, length
+        assert [d.seq for d in decoded] == [0, 1, 2, 3, 4]
+        assert [d.record_type for d in decoded] == [0x01, 0x12, 0x12, 0x02, 0x12]
+
+
+def test_power_lost_inside_the_first_record_leaves_a_log_that_begins_again(
+    tool: Path, tmp_path: Path
+) -> None:
+    whole_path = tmp_path / "whole.pala"
+    _log(tool, whole_path, 0xA1, 0)
+    whole = whole_path.read_bytes()
+    assert len(whole) == 156
+    for length in (1, 3, 4, 5, 100, 155):
+        path = tmp_path / "cut.pala"
+        path.write_bytes(whole[:length])
+        assert _log(tool, path, 0xB2, 1)[0] == "new found 0 cut_tail 1 body_ok 1 bad_body_seq 0"
+        decoded, _, result = _chain(path)
+        assert result.chain_ok and [d.record_type for d in decoded] == [0x01, 0x12]
+
+
+def test_a_complete_record_with_a_damaged_body_is_kept_and_reported(
+    tool: Path, tmp_path: Path
+) -> None:
+    """Right length, wrong bytes: it may be a cut write, it may be a later
+    change. It is not cut away. The header still links, the chain goes on,
+    and the port says which record it is."""
+    path = tmp_path / "b.pala"
+    _log(tool, path, 0xA1, 3)
+    data = bytearray(path.read_bytes())
+    records = list(iter_records(bytes(data)))
+    body_at = sum(len(h) + len(b) for h, b in records[:2]) + len(records[2][0])
+    data[body_at] ^= 0x01
+    path.write_bytes(bytes(data))
+    for last in (False, True):  # in the middle, then as the last record
+        assert _log(tool, path, 0xB2, 0) == [
+            f"resumed found {4 + last} cut_tail 0 body_ok 0 bad_body_seq 2",
+            f"next_seq {5 + last}",
+        ]
+        assert path.read_bytes()[: len(data)] == bytes(data)
+        assert _chain(path)[2].chain_ok
+    # As the very last record: the same answer, and still nothing cut.
+    tail = tmp_path / "t.pala"
+    _log(tool, tail, 0xA1, 2)
+    damaged = bytearray(tail.read_bytes())
+    damaged[-1] ^= 0x01
+    tail.write_bytes(bytes(damaged))
+    assert _log(tool, tail, 0xB2, 0)[0] == "resumed found 3 cut_tail 0 body_ok 0 bad_body_seq 2"
+    assert tail.read_bytes()[: len(damaged)] == bytes(damaged)
+
+
+def test_a_broken_chain_is_refused_and_left_exactly_as_found(tool: Path, tmp_path: Path) -> None:
+    path = tmp_path / "c.pala"
+    _log(tool, path, 0xA1, 3)
+    data = bytearray(path.read_bytes())
+    first = len(list(iter_records(bytes(data)))[0][0])
+    data[first + 36] ^= 0x01  # the second record's prev_hash
+    path.write_bytes(bytes(data))
+    assert _log(tool, path, 0xB2, 1) == ["refused -2"]
+    assert path.read_bytes() == bytes(data)
+
+
+@pytest.mark.parametrize("content", [
+    b"this is not a log at all, and it is longer than one fixed header: " + b"x" * 200,
+    b"short",
+    b"PAL",  # begins as a record does: a torn first write, and the one case that is cut
+])
+def test_a_file_that_is_not_a_log_is_not_erased(tool: Path, tmp_path: Path, content: bytes) -> None:
+    path = tmp_path / "d.pala"
+    path.write_bytes(content)
+    out = _log(tool, path, 0xA1, 0)
+    if content == b"PAL":
+        assert out[0] == "new found 0 cut_tail 1 body_ok 1 bad_body_seq 0"
+    else:
+        assert out == ["refused -2"] and path.read_bytes() == content
+
+
+def test_bytes_that_are_not_a_record_after_good_records_stop_the_port(
+    tool: Path, tmp_path: Path
+) -> None:
+    path = tmp_path / "e.pala"
+    _log(tool, path, 0xA1, 2)
+    good = path.read_bytes()
+    for junk in (b"\x00" * 300, b"JUNK", b"\xff" * 7):
+        path.write_bytes(good + junk)
+        assert _log(tool, path, 0xB2, 1) == ["refused -2"], junk
+        assert path.read_bytes() == good + junk

@@ -18,6 +18,7 @@ machine decided, with one verifier for all of it.
 | `include/pala_core.h` | the whole interface |
 | `src/pala_core.c` | SHA-256, header encoding, the writer, the verifier |
 | `include/pala_profile.h`, `src/pala_profile.c` | what a profile adds: record bodies, tool events, keyed payload digests, the Merkle tree hash |
+| `ports/pala_stdio.h`, `ports/pala_stdio.c` | a storage port: a log in one file, durable writes, recovery after a restart |
 | `examples/posix_file.c` | a new chain in a file, three records |
 | `tools/pala_tool.c` | host-side driver the tests use; not for a device |
 
@@ -44,6 +45,21 @@ machine decided, with one verifier for all of it.
 - Verifies a later segment from the hash its first record must link to.
 - Finds the next record in a container from the frozen fields alone, so
   a device walks a log without reading a body.
+
+- Recovers after a restart (`pala_recover`): walks what storage holds,
+  finds where the last complete record ends, and gives the two values a
+  chain is continued from. A record the power cut short is cut away. A
+  complete record whose body no longer matches its digest is kept and
+  reported, and bytes that are not a record are never cut: a damaged
+  header must not be an excuse to erase a log.
+
+The storage port in `ports/`, for a file system reached through the C file
+interface with `fsync` and `ftruncate`:
+
+- Opens a log, begins it with `GENESIS` or continues it with `BOOT`, and
+  returns from a write only when the record is on stable storage.
+- Refuses a log whose records do not pass verification, or that holds
+  something that is not a record, and leaves it exactly as found.
 
 The profile layer, which a device links only if it uses it:
 
@@ -83,8 +99,14 @@ means is the business of a profile (`docs/specs/pala-1/profiles/`).
   proofs are not.
 - **No encryption.** A body is stored as given: encrypt it first and set
   `key_id`, with the nonce and associated data of section 4.4.
-- **No storage port.** The integrator writes the function that makes
-  bytes durable, and removes a partly written record after a failure.
+- **One storage port, for a file.** No port for raw flash without a file
+  system, and none that rotates or bounds a log: a log grows until the
+  integrator starts another. The file port needs `fsync` and `ftruncate`;
+  whether a given microcontroller SDK provides both behind its file
+  interface is to be checked on that SDK.
+- **Recovery reads the whole log.** Its cost at power-up grows with the
+  log. A device with a long log and a short start-up budget keeps the
+  last `seq` and head itself and calls `pala_writer_resume` directly.
 - **No anchor.** Keeping the head somewhere the log's storage cannot
   reach is the integrator's, as section 7.2 describes.
 - **Not run on a device.** Compiled for Cortex-M and RISC-V, run on a
@@ -140,5 +162,12 @@ with gcc and with clang:
 - a chain written as a controller would write it, with keyed digests and
   a `MERKLE` record, is read by the Python reader, which finds the keyed
   form and confirms a disclosure of each record with the record's key;
+- a log written through the file port is cut at every byte of its last
+  record, as a loss of power would cut it: each time it reopens, the cut
+  record is gone, nothing before it has changed, and the chain that
+  continues satisfies the Python verifier;
+- a damaged body is kept and reported; a broken chain, a file that is
+  not a log and bytes that are not a record after good records are each
+  refused and left byte for byte as found;
 - with gcc the whole file runs a second time with everything built under
   the address and undefined-behaviour sanitizers.

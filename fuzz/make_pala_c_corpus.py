@@ -31,6 +31,13 @@ def main(out: Path) -> None:
         b"\x06" + bytes.fromhex(vectors["records"][4]["record_hash"])
         + b"".join(len(h).to_bytes(2, "little") + h for h in headers[5:])
     )
+    # Recovery's view: two bytes that size its buffer, then a container. The
+    # vector headers declare bodies the vectors do not carry, so the seed is
+    # a container of headers with their body lengths set to zero. Changing
+    # a header changes its hash, so this chain does not link: it is a seed
+    # for the walk over record boundaries, not a sound log.
+    bare = b"".join(h[:120] + bytes(4) + bytes(32) + h[156:] for h in headers)
+    (out / "container").write_bytes(b"\xff\x03" + bare)
     # The encoder's view: 140 bytes of fields, then type/length/value items.
     for record, header in zip(vectors["records"], headers, strict=True):
         fields = (

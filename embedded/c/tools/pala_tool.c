@@ -5,6 +5,7 @@
  * to the C encoder and writer and read back bytes. Not for a device. */
 #include "pala_core.h"
 #include "pala_profile.h"
+#include "pala_stdio.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -539,6 +540,41 @@ static int cmd_machine(const char *path, const char *khex, const char *ahex, con
     return 0;
 }
 
+/* log PATH BOOT_BYTE MONO N: open a log through the file port, write N
+ * events, close. Prints what the port found on storage. */
+static int cmd_log(const char *path, const char *boot, const char *mono, const char *count)
+{
+    static pala_file pf;
+    uint8_t boot_id[16];
+    pala_record r;
+    uint64_t t = strtoull(mono, NULL, 0);
+    long n = strtol(count, NULL, 0), i;
+    int rc;
+
+    memset(boot_id, (int)strtoul(boot, NULL, 0), 16);
+    rc = pala_file_open(&pf, path, boot_id, PALA_TIER_A, PALA_TIME_UNKNOWN, t, 0);
+    if (rc != PALA_OK) {
+        printf("refused %d\n", rc);
+        return 0;
+    }
+    printf("%s found %llu cut_tail %d body_ok %d bad_body_seq %llu\n",
+           pf.resumed ? "resumed" : "new", (unsigned long long)pf.found.count, pf.cut_tail,
+           pf.found.body_ok, (unsigned long long)pf.found.bad_body_seq);
+    memset(&r, 0, sizeof r);
+    r.record_type = PALA_RT_EVENT;
+    for (i = 0; i < n; i++) {
+        char body[32];
+        int len = snprintf(body, sizeof body, "event %ld of boot %s", i, boot);
+        r.monotonic_ns = ++t;
+        r.body = (const uint8_t *)body;
+        r.body_len = (uint32_t)len;
+        if (pala_file_write(&pf, &r, NULL) != PALA_OK)
+            return 1;
+    }
+    printf("next_seq %llu\n", (unsigned long long)pf.writer.seq);
+    return pala_file_close(&pf) == PALA_OK ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "sha256")) {
@@ -561,6 +597,8 @@ int main(int argc, char **argv)
         return cmd_verify(argv[2], argv[3], argv[4]);
     if (argc == 3 && !strcmp(argv[1], "scan"))
         return cmd_scan(argv[2]);
+    if (argc == 6 && !strcmp(argv[1], "log"))
+        return cmd_log(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 6 && !strcmp(argv[1], "machine"))
         return cmd_machine(argv[2], argv[3], argv[4], argv[5]);
     if (argc >= 2) {

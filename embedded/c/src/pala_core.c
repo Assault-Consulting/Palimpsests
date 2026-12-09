@@ -482,3 +482,91 @@ int pala_record_extent(const uint8_t *fixed, size_t *header_len, uint32_t *body_
         *body_len = rd32(fixed + 120);
     return PALA_OK;
 }
+
+/* ---- recovery ------------------------------------------------------- */
+
+int pala_recover(pala_read_at read, void *ctx, uint64_t size, uint8_t *scratch,
+                 size_t cap, pala_verifier *v, pala_recovery *out)
+{
+    pala_verifier own;
+    uint64_t off = 0;
+
+    if (!read || !scratch || !out || cap < PALA_FIXED_HEADER_LEN)
+        return PALA_E_ARG;
+    memset(out, 0, sizeof *out);
+    out->body_ok = 1;
+    if (!v) {
+        pala_verifier_init(&own, NULL, NULL, NULL, NULL);
+        v = &own;
+    }
+    while (off < size) {
+        size_t hlen = 0;
+        uint32_t blen = 0;
+        uint64_t left = size - off, done;
+        uint8_t digest[32], rh[32];
+        pala_sha256 s;
+
+        if (left < PALA_FIXED_HEADER_LEN) {
+            /* Too short for a header. It is the start of a record that
+             * was being written only if it begins as one does. */
+            size_t have = left < 4 ? (size_t)left : 4;
+            if (read(ctx, off, scratch, have) != 0)
+                return PALA_E_SINK;
+            if (memcmp(scratch, "PALA", have) == 0)
+                out->torn = 1;
+            else
+                out->unparseable = 1;
+            break;
+        }
+        if (read(ctx, off, scratch, PALA_FIXED_HEADER_LEN) != 0)
+            return PALA_E_SINK;
+        if (pala_record_extent(scratch, &hlen, &blen) != PALA_OK) {
+            /* A whole header's worth of bytes that is not a header: this
+             * is not a record cut short, and nothing after it can be
+             * walked. */
+            out->unparseable = 1;
+            break;
+        }
+        if (hlen > cap)
+            return PALA_E_SPACE;
+        if (left < (uint64_t)hlen + blen) {
+            out->torn = 1;
+            break;
+        }
+        if (hlen > PALA_FIXED_HEADER_LEN &&
+            read(ctx, off + PALA_FIXED_HEADER_LEN, scratch + PALA_FIXED_HEADER_LEN,
+                 hlen - PALA_FIXED_HEADER_LEN) != 0)
+            return PALA_E_SINK;
+        pala_record_hash(scratch, hlen, rh);
+        memcpy(digest, scratch + 124, 32);
+
+        /* The body is hashed through a small window of its own, so the
+         * header stays in scratch for the verifier. */
+        if (blen) {
+            uint8_t window[64], got[32];
+            pala_sha256_init(&s);
+            for (done = 0; done < blen;) {
+                size_t n = blen - done > sizeof window ? sizeof window : (size_t)(blen - done);
+                if (read(ctx, off + hlen + done, window, n) != 0)
+                    return PALA_E_SINK;
+                pala_sha256_update(&s, window, n);
+                done += n;
+            }
+            pala_sha256_final(&s, got);
+            if (memcmp(got, digest, 32) != 0 && out->body_ok) {
+                out->body_ok = 0;
+                out->bad_body_seq = rd64(scratch + 12);
+            }
+        }
+        pala_verifier_step(v, scratch, hlen);
+        out->last_seq = rd64(scratch + 12);
+        memcpy(out->head, rh, 32);
+        out->count++;
+        off += (uint64_t)hlen + blen;
+        out->valid_bytes = off;
+        if (v->halted)
+            break;
+    }
+    out->chain_ok = (uint8_t)pala_verifier_chain_ok(v);
+    return PALA_OK;
+}

@@ -3,8 +3,8 @@
  *
  * libFuzzer harness for the C core in embedded/c.
  *
- * Three things are driven with the same input; the third, the profile
- * layer, is described where it is.
+ * Four things are driven with the same input; the profile layer and
+ * recovery are described where they are.
  *
  * The verifier takes headers from anywhere, so it is fed arbitrary bytes
  * cut into headers of arbitrary lengths, with and without an anchor and a
@@ -236,11 +236,62 @@ static void drive_profile(const uint8_t *data, size_t size)
     }
 }
 
+/* Recovery walks whatever storage holds. Here storage is the input, and
+ * a read outside it is refused, as a device's would be. Whatever is
+ * found, the length to keep is inside the log and on a record boundary
+ * the walk itself reached. */
+typedef struct {
+    const uint8_t *data;
+    size_t size;
+} mem_log;
+
+static int mem_read(void *ctx, uint64_t off, uint8_t *buf, size_t n)
+{
+    const mem_log *m = (const mem_log *)ctx;
+    if (off > m->size || n > m->size - (size_t)off)
+        abort(); /* recovery asked for bytes past the end of the log */
+    memcpy(buf, m->data + off, n);
+    return 0;
+}
+
+static void drive_recover(const uint8_t *data, size_t size)
+{
+    mem_log m;
+    pala_recovery r;
+    uint8_t *scratch;
+    size_t cap;
+    int rc;
+
+    if (size < 2)
+        return;
+    cap = PALA_FIXED_HEADER_LEN + ((size_t)data[0] | (size_t)(data[1] & 3) << 8);
+    m.data = data + 2;
+    m.size = size - 2;
+    scratch = (uint8_t *)malloc(cap);
+    if (!scratch)
+        return;
+    rc = pala_recover(mem_read, &m, m.size, scratch, cap, NULL, &r);
+    if (rc == PALA_OK) {
+        if (r.valid_bytes > m.size)
+            abort();
+        if (r.torn && r.unparseable)
+            abort();
+        if (!r.torn && !r.unparseable && r.chain_ok && r.valid_bytes != m.size)
+            abort(); /* a sound walk that stopped early gave no reason */
+        if (r.count == 0 && r.valid_bytes != 0)
+            abort();
+    } else if (rc != PALA_E_SPACE) {
+        abort();
+    }
+    free(scratch);
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     drive_verifier(data, size);
     drive_encoder(data, size);
     drive_profile(data, size);
+    drive_recover(data, size);
     return 0;
 }
 
