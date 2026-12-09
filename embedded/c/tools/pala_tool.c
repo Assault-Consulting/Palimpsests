@@ -226,6 +226,113 @@ static int cmd_rules(void)
     return 0;
 }
 
+static const char *finding_name(pala_finding f)
+{
+    switch (f) {
+    case PALA_FIND_BREAK: return "break";
+    case PALA_FIND_GAP: return "gap";
+    case PALA_FIND_UNINTERPRETABLE: return "uninterpretable";
+    case PALA_FIND_PREFIX_ABSENT: return "prefix_absent";
+    case PALA_FIND_GENESIS_NOT_FIRST: return "genesis_not_first";
+    case PALA_FIND_GENESIS_PREV_HASH_NONZERO: return "genesis_prev_hash_nonzero";
+    case PALA_FIND_HEADER_LEN_MISMATCH: return "header_len_mismatch";
+    case PALA_FIND_MALFORMED_TLV: return "malformed_tlv";
+    case PALA_FIND_TIME_TRUST_UNDEFINED: return "time_trust_undefined";
+    case PALA_FIND_TIME_UNKNOWN_WITH_WALL_CLOCK: return "time_unknown_with_wall_clock";
+    case PALA_FIND_EMPTY_BODY_DIGEST_NONZERO: return "empty_body_digest_nonzero";
+    case PALA_FIND_NONEMPTY_BODY_DIGEST_ZERO: return "nonempty_body_digest_zero";
+    case PALA_FIND_ENCRYPTED_BODY_TOO_SHORT: return "encrypted_body_too_short";
+    }
+    return "?";
+}
+
+static void print_finding(void *ctx, uint64_t at, pala_finding what)
+{
+    (void)ctx;
+    printf("%s %llu\n", finding_name(what), (unsigned long long)at);
+}
+
+static void print_verdict(const pala_verifier *v)
+{
+    uint64_t lag = 0;
+    pala_anchor_state a = pala_verifier_anchor(v, &lag);
+
+    printf("count %llu\n", (unsigned long long)v->count);
+    printf("chain_ok %d\n", pala_verifier_chain_ok(v));
+    printf("halted %d\n", v->halted);
+    if (a == PALA_ANCHOR_NOT_CHECKED) printf("anchor not_checked\n");
+    else if (a == PALA_ANCHOR_COMPLETE) printf("anchor complete\n");
+    else if (a == PALA_ANCHOR_ABSENT) printf("anchor absent\n");
+    else printf("anchor tail %llu\n", (unsigned long long)lag);
+    printf("head ");
+    puthex(v->prev, 32);
+}
+
+/* verify FILE ANCHOR|- START_PREV|- : FILE holds headers, each after a
+ * four-byte little-endian length, so a script can feed any bytes as one
+ * header, including ones no container could hold. */
+static int cmd_verify(const char *path, const char *anchor, const char *start)
+{
+    static uint8_t hb[70000];
+    uint8_t a[32], sp[32], lenb[4];
+    size_t k;
+    pala_verifier v;
+    FILE *f = fopen(path, "rb");
+
+    if (!f)
+        return 1;
+    if (strcmp(anchor, "-") && (unhex(anchor, a, 32, &k) || k != 32))
+        return 2;
+    if (strcmp(start, "-") && (unhex(start, sp, 32, &k) || k != 32))
+        return 2;
+    pala_verifier_init(&v, strcmp(start, "-") ? sp : NULL, strcmp(anchor, "-") ? a : NULL,
+                       print_finding, NULL);
+    while (fread(lenb, 1, 4, f) == 4) {
+        size_t n = (size_t)lenb[0] | (size_t)lenb[1] << 8 | (size_t)lenb[2] << 16 |
+                   (size_t)lenb[3] << 24;
+        if (n > sizeof hb || fread(hb, 1, n, f) != n)
+            return 1;
+        pala_verifier_step(&v, hb, n);
+    }
+    fclose(f);
+    print_verdict(&v);
+    return 0;
+}
+
+/* scan FILE: walk a container as a device would, a fixed header at a
+ * time, and verify it. Bodies are skipped, never read. */
+static int cmd_scan(const char *path)
+{
+    static uint8_t hb[65535];
+    pala_verifier v;
+    FILE *f = fopen(path, "rb");
+
+    if (!f)
+        return 1;
+    pala_verifier_init(&v, NULL, NULL, print_finding, NULL);
+    for (;;) {
+        size_t hlen = 0, got = fread(hb, 1, PALA_FIXED_HEADER_LEN, f);
+        uint32_t blen = 0;
+        if (got == 0)
+            break;
+        if (got != PALA_FIXED_HEADER_LEN || pala_record_extent(hb, &hlen, &blen) != PALA_OK) {
+            printf("truncated_or_unparseable\n");
+            break;
+        }
+        if (fread(hb + PALA_FIXED_HEADER_LEN, 1, hlen - PALA_FIXED_HEADER_LEN, f) !=
+            hlen - PALA_FIXED_HEADER_LEN) {
+            printf("truncated_or_unparseable\n");
+            break;
+        }
+        pala_verifier_step(&v, hb, hlen);
+        if (fseek(f, (long)blen, SEEK_CUR) != 0)
+            break;
+    }
+    fclose(f);
+    print_verdict(&v);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "sha256")) {
@@ -244,6 +351,10 @@ int main(int argc, char **argv)
         return cmd_chain(argv[2]);
     if (argc == 2 && !strcmp(argv[1], "rules"))
         return cmd_rules();
-    fprintf(stderr, "usage: pala_tool sha256 HEX | encode k=v ... | chain PATH | rules\n");
+    if (argc == 5 && !strcmp(argv[1], "verify"))
+        return cmd_verify(argv[2], argv[3], argv[4]);
+    if (argc == 3 && !strcmp(argv[1], "scan"))
+        return cmd_scan(argv[2]);
+    fprintf(stderr, "usage: pala_tool sha256 HEX | encode k=v ... | chain PATH | rules |\n       verify FILE ANCHOR|- START|- | scan FILE\n");
     return 2;
 }

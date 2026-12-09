@@ -8,6 +8,11 @@ It is held to the same bytes: every header in ``test-vectors.json`` must
 come out of the C encoder identical, and a chain the C writer produced
 must satisfy the Python verifier.
 
+The C verifier is held to the reference the same way: on the frozen
+chain, on each demonstration the vectors describe, and on six hundred
+chains damaged at random, the two must report the same breaks, gaps,
+violations, uninterpretable records, head and anchor answer.
+
 Needs a C compiler. Without one the tests are skipped, unless
 ``PALA_REQUIRE_CC`` is set, as it is in the CI job that exists to run them.
 """
@@ -49,15 +54,23 @@ def tool(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("embedded") / "pala_tool"
     core = out.with_name("pala_core.o")
     include = f"-I{C / 'include'}"
+    # PALA_SANITIZE builds everything under the address and undefined-
+    # behaviour sanitizers, so every test here, the damaged chains
+    # included, also checks that the C code stays inside its buffers.
+    sanitize = (
+        ["-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+        if os.environ.get("PALA_SANITIZE") else []
+    )
     # The core is compiled with the flags a firmware project would use; the
     # host-side driver needs POSIX for strtoull and is held to less.
     subprocess.run(
-        [cc, *STRICT, "-Os", include, "-c", str(C / "src" / "pala_core.c"), "-o", str(core)],
+        [cc, *STRICT, "-Os", *sanitize, include, "-c", str(C / "src" / "pala_core.c"),
+         "-o", str(core)],
         check=True,
     )
     subprocess.run(
-        [cc, "-std=c99", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror", include,
-         str(C / "tools" / "pala_tool.c"), str(core), "-o", str(out)],
+        [cc, "-std=c99", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror", *sanitize,
+         include, str(C / "tools" / "pala_tool.c"), str(core), "-o", str(out)],
         check=True,
     )
     return out
@@ -138,13 +151,15 @@ def test_the_writer_refuses_what_the_format_forbids(tool: Path) -> None:
     ]
 
 
-def test_the_core_asks_nothing_of_the_platform_but_memcpy_and_memset() -> None:
+def test_the_core_asks_nothing_of_the_platform_but_three_memory_functions() -> None:
     source = (C / "src" / "pala_core.c").read_text(encoding="utf-8")
     header = (C / "include" / "pala_core.h").read_text(encoding="utf-8")
     assert set(re.findall(r"#include <([^>]+)>", source + header)) == {
         "stddef.h", "stdint.h", "string.h",
     }
     assert not re.search(r"\b(malloc|calloc|realloc|free|printf|fopen|time)\s*\(", source)
+    called = set(re.findall(r"\b(mem\w+|str\w+)\s*\(", source))
+    assert called == {"memcpy", "memset", "memcmp"}
 
 
 def test_the_example_compiles_with_the_strict_flags_and_its_chain_verifies(
@@ -161,3 +176,186 @@ def test_the_example_compiles_with_the_strict_flags_and_its_chain_verifies(
     subprocess.run([str(exe), str(chain)], check=True)
     result = verify_headers([h for h, _ in iter_records(chain.read_bytes())])
     assert result.chain_ok and result.count == 3 and not result.violations
+
+
+# ─── the verifier ────────────────────────────────────────────────────────
+
+_VECTOR_HEADERS = [bytes.fromhex(r["header_hex"]) for r in VECTORS["records"]]
+_VIOLATIONS = {
+    "prefix_absent", "genesis_not_first", "genesis_prev_hash_nonzero",
+    "header_len_mismatch", "malformed_tlv", "time_trust_undefined",
+    "time_unknown_with_wall_clock", "empty_body_digest_nonzero",
+    "nonempty_body_digest_zero", "encrypted_body_too_short",
+}
+
+
+def _c_verify(tool: Path, tmp: Path, headers: list[bytes], anchor: bytes | None = None,
+              start: bytes | None = None) -> dict:
+    feed = tmp / "headers.bin"
+    feed.write_bytes(b"".join(len(h).to_bytes(4, "little") + h for h in headers))
+    out: dict = {"breaks": [], "gaps": [], "violation_codes": [], "uninterpretable": []}
+    for line in _run(tool, "verify", str(feed), anchor.hex() if anchor else "-",
+                     start.hex() if start else "-"):
+        key, _, rest = line.partition(" ")
+        if key == "break":
+            out["breaks"].append(int(rest))
+        elif key == "gap":
+            out["gaps"].append(int(rest))
+        elif key == "uninterpretable":
+            out["uninterpretable"].append(int(rest))
+        elif key in _VIOLATIONS:
+            out["violation_codes"].append((int(rest), key))
+        elif key in ("count", "chain_ok", "halted"):
+            out[key] = int(rest)
+        elif key in ("anchor", "head"):
+            out[key] = rest
+        else:
+            raise AssertionError(f"unexpected line from the C verifier: {line!r}")
+    return out
+
+
+def _reference(headers: list[bytes], anchor: bytes | None = None,
+               start: bytes | None = None) -> dict:
+    result = verify_headers(headers, expected_head=anchor, start_prev=start)
+    if result.complete_to_anchor is None:
+        state = "not_checked"
+    elif result.complete_to_anchor:
+        state = "complete"
+    elif result.anchor_lag is not None:
+        state = f"tail {result.anchor_lag}"
+    else:
+        state = "absent"
+    return {
+        "breaks": result.breaks, "gaps": result.gaps,
+        "violation_codes": result.violation_codes, "uninterpretable": result.uninterpretable,
+        "count": result.count, "chain_ok": int(result.chain_ok), "anchor": state,
+        "head": result.head.hex(),
+    }
+
+
+def _same(tool: Path, tmp: Path, headers: list[bytes], anchor: bytes | None = None,
+          start: bytes | None = None) -> dict:
+    c = _c_verify(tool, tmp, headers, anchor, start)
+    c.pop("halted")
+    assert c == _reference(headers, anchor, start)
+    return c
+
+
+def _next_header(headers: list[bytes], **changes) -> bytes:
+    last = Header.decode(headers[-1])
+    fields = {"record_type": 0x0012, "seq": last.seq + 1, "boot_id": last.boot_id,
+              "prev_hash": record_hash(headers[-1]), "monotonic_ns": last.monotonic_ns + 1}
+    fields.update(changes)
+    return Header(**fields).encode()
+
+
+def test_the_c_verifier_passes_the_frozen_chain_complete_to_its_anchor(
+    tool: Path, tmp_path: Path
+) -> None:
+    got = _same(tool, tmp_path, _VECTOR_HEADERS, bytes.fromhex(VECTORS["anchor_head"]))
+    assert got["chain_ok"] == 1 and got["count"] == 12 and got["anchor"] == "complete"
+    assert got["head"] == VECTORS["chain_head"]
+
+
+def test_the_c_verifier_reaches_the_verdict_of_each_demonstration(
+    tool: Path, tmp_path: Path
+) -> None:
+    demos, h = VECTORS["demos"], _VECTOR_HEADERS
+    anchor = bytes.fromhex(VECTORS["anchor_head"])
+
+    unknown = _same(tool, tmp_path, [*h, _next_header(h, record_type=0x7FFF)])
+    assert unknown["chain_ok"] == 1 and unknown["count"] == demos["unknown_record_type"]["count"]
+    assert unknown["uninterpretable"] == demos["unknown_record_type"]["uninterpretable_seqs"]
+
+    truncated = _same(tool, tmp_path, h[:-1], anchor)
+    assert truncated["chain_ok"] == 1 and truncated["anchor"] == "absent"
+
+    named = demos["stale_anchor"]["anchor_names_seq"]
+    stale = _same(tool, tmp_path, h, record_hash(h[named]))
+    assert stale["chain_ok"] == 1
+    assert stale["anchor"] == f"tail {demos['stale_anchor']['anchor_lag']}"
+
+    gap = _same(tool, tmp_path, [*h, _next_header(h, seq=99)])
+    assert gap["chain_ok"] == 0 and gap["gaps"] == demos["seq_gap"]["gaps"]
+
+    headless = _same(tool, tmp_path, h[1:])
+    assert headless["chain_ok"] == 0 and headless["breaks"] == []
+    assert headless["violation_codes"] == [(0, "prefix_absent")]
+
+    clock = _same(tool, tmp_path, [*h, _next_header(h, wall_clock_ns=1)])
+    assert clock["violation_codes"] == [(12, "time_unknown_with_wall_clock")]
+
+
+def test_the_c_verifier_starts_mid_chain_from_a_given_hash(tool: Path, tmp_path: Path) -> None:
+    h = _VECTOR_HEADERS
+    ok = _same(tool, tmp_path, h[5:], start=record_hash(h[4]))
+    assert ok["chain_ok"] == 1 and ok["count"] == 7
+    wrong = _same(tool, tmp_path, h[5:], start=record_hash(h[3]))
+    assert wrong["breaks"] == [5]
+    assert _same(tool, tmp_path, [], anchor=bytes(32))["anchor"] == "complete"
+    assert _same(tool, tmp_path, [], anchor=b"\x01" * 32)["anchor"] == "absent"
+
+
+def test_a_header_whose_boundary_cannot_be_found_halts_the_c_verifier(
+    tool: Path, tmp_path: Path
+) -> None:
+    h = _VECTOR_HEADERS
+    headers = [*h[:3], b"JUNK" + h[3][4:], *h[4:]]
+    c = _c_verify(tool, tmp_path, headers)
+    assert c["halted"] == 1 and c["count"] == 3 and c["breaks"] == [3]
+    _same(tool, tmp_path, headers)
+
+
+def test_the_c_verifier_agrees_with_the_reference_on_damaged_chains(
+    tool: Path, tmp_path: Path
+) -> None:
+    import random
+
+    rng = random.Random(20261209)
+    checked_not_ok = 0
+    for _ in range(600):
+        headers = [bytearray(x) for x in _VECTOR_HEADERS]
+        for _ in range(rng.randint(1, 3)):
+            i = rng.randrange(len(headers))
+            kind = rng.randrange(9)
+            if kind == 0:  # one byte, anywhere
+                headers[i][rng.randrange(len(headers[i]))] ^= 1 << rng.randrange(8)
+            elif kind == 1:  # a field the verifier reads
+                off = rng.choice([4, 6, 8, 10, 11, 12, 36, 108, 116, 120, 124])
+                headers[i][off] = rng.randrange(256)
+            elif kind == 2:
+                del headers[i][rng.randrange(len(headers[i])):]
+            elif kind == 3:
+                headers[i] += bytes(rng.randrange(256) for _ in range(rng.randint(1, 9)))
+            elif kind == 4:
+                headers.insert(i, bytearray(headers[i]))
+            elif kind == 5 and len(headers) > 1:
+                del headers[i]
+            elif kind == 6:
+                j = rng.randrange(len(headers))
+                headers[i], headers[j] = headers[j], headers[i]
+            elif kind == 7:  # the declared length, on its own
+                headers[i][6:8] = rng.randrange(0, 400).to_bytes(2, "little")
+            else:  # a body that is there, or not, against its digest
+                headers[i][120:124] = rng.choice([0, 1, 27, 28]).to_bytes(4, "little")
+        fed = [bytes(x) for x in headers]
+        choice = rng.randrange(4)
+        anchor = (None, record_hash(rng.choice(fed)), bytes.fromhex(VECTORS["anchor_head"]),
+                  bytes(rng.randrange(256) for _ in range(32)))[choice]
+        start = record_hash(_VECTOR_HEADERS[rng.randrange(12)]) if rng.randrange(5) == 0 else None
+        checked_not_ok += not _same(tool, tmp_path, fed, anchor, start)["chain_ok"]
+    assert checked_not_ok > 300  # the damage was real, not 600 intact chains
+
+
+def test_a_container_is_walked_by_frozen_fields_and_bodies_are_never_read(
+    tool: Path, tmp_path: Path
+) -> None:
+    path = tmp_path / "c.pala"
+    _, head = _run(tool, "chain", str(path))
+    lines = _run(tool, "scan", str(path))
+    assert lines == ["count 11", "chain_ok 1", "halted 0", "anchor not_checked", f"head {head}"]
+    # Cut inside the last record's header: the walk stops there and says so.
+    whole = path.read_bytes()
+    path.write_bytes(whole[:-40])
+    cut = _run(tool, "scan", str(path))
+    assert cut[0] == "truncated_or_unparseable" and cut[1] == "count 10"

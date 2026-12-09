@@ -282,3 +282,203 @@ int pala_write(pala_writer *w, const pala_record *r, uint8_t record_hash_out[32]
         memcpy(record_hash_out, rh, 32);
     return PALA_OK;
 }
+
+/* ---- verifier ------------------------------------------------------- */
+
+static uint16_t rd16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | (uint16_t)(p[1] << 8));
+}
+
+static uint32_t rd32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static uint64_t rd64(const uint8_t *p)
+{
+    return (uint64_t)rd32(p) | (uint64_t)rd32(p + 4) << 32;
+}
+
+static int all_zero(const uint8_t *p, size_t n)
+{
+    uint8_t acc = 0;
+    size_t i;
+    for (i = 0; i < n; i++)
+        acc |= p[i];
+    return acc == 0;
+}
+
+static int known_type(uint16_t t)
+{
+    switch (t) {
+    case PALA_RT_GENESIS: case PALA_RT_BOOT: case PALA_RT_SPAN_START:
+    case PALA_RT_SPAN_END: case PALA_RT_EVENT: case PALA_RT_MERKLE:
+    case PALA_RT_AGGREGATE: case PALA_RT_SHED: case PALA_RT_SAFETY:
+    case PALA_RT_ANCHOR: case PALA_RT_WITNESS: case PALA_RT_KEY_SHRED:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* Section 2.2: every item is complete and the last ends with the region. */
+static int tlvs_well_formed(const uint8_t *p, size_t n)
+{
+    size_t off = 0;
+    while (off < n) {
+        size_t len;
+        if (off + 4 > n)
+            return 0;
+        len = rd16(p + off + 2);
+        off += 4;
+        if (off + len > n)
+            return 0;
+        off += len;
+    }
+    return 1;
+}
+
+static void found(pala_verifier *v, uint64_t at, pala_finding what)
+{
+    if (what == PALA_FIND_BREAK)
+        v->breaks++;
+    else if (what == PALA_FIND_GAP)
+        v->gaps++;
+    else if (what == PALA_FIND_UNINTERPRETABLE)
+        v->uninterpretable++;
+    else
+        v->violations++;
+    if (v->on_finding)
+        v->on_finding(v->ctx, at, what);
+}
+
+void pala_verifier_init(pala_verifier *v, const uint8_t *start_prev,
+                        const uint8_t *expected_head, pala_on_finding on_finding,
+                        void *ctx)
+{
+    memset(v, 0, sizeof *v);
+    v->on_finding = on_finding;
+    v->ctx = ctx;
+    if (start_prev) {
+        memcpy(v->prev, start_prev, 32);
+        v->mid_chain = 1;
+    }
+    if (expected_head) {
+        memcpy(v->expected_head, expected_head, 32);
+        v->has_anchor = 1;
+    }
+}
+
+void pala_verifier_step(pala_verifier *v, const uint8_t *hb, size_t len)
+{
+    uint16_t ver, hlen, rtype;
+    uint64_t seq, index = v->count;
+    size_t tlv_end;
+
+    if (v->halted)
+        return;
+    /* A boundary that cannot be found: nothing after it has a seq. */
+    if (len < PALA_FIXED_HEADER_LEN || memcmp(hb, "PALA", 4) != 0) {
+        found(v, v->count, PALA_FIND_BREAK);
+        v->halted = 1;
+        return;
+    }
+    ver = rd16(hb + 4);
+    hlen = rd16(hb + 6);
+    rtype = rd16(hb + 8);
+    if (hlen != len)
+        found(v, v->count, PALA_FIND_HEADER_LEN_MISMATCH);
+    seq = rd64(hb + 12);
+
+    if (index == 0 && v->mid_chain) {
+        if (memcmp(hb + 36, v->prev, 32) != 0)
+            found(v, seq, PALA_FIND_BREAK);
+    } else if (index == 0) {
+        if (rtype != PALA_RT_GENESIS)
+            found(v, 0, PALA_FIND_PREFIX_ABSENT);
+        else if (!all_zero(hb + 36, 32))
+            found(v, seq, PALA_FIND_GENESIS_PREV_HASH_NONZERO);
+    } else if (memcmp(hb + 36, v->prev, 32) != 0) {
+        found(v, seq, PALA_FIND_BREAK);
+    }
+
+    /* A gap is a break whether or not the hashes link (section 4.1). */
+    if (v->have_seq && seq != v->expected_seq)
+        found(v, seq, PALA_FIND_GAP);
+    v->expected_seq = seq + 1;
+    v->have_seq = 1;
+
+    if (ver != PALA_FORMAT_VERSION || !known_type(rtype)) {
+        /* Section 7.6: chained and reported, never judged. */
+        found(v, seq, PALA_FIND_UNINTERPRETABLE);
+    } else {
+        uint8_t time_trust = hb[11];
+        uint64_t wall = rd64(hb + 108);
+        uint32_t key_id = rd32(hb + 116);
+        uint32_t body_len = rd32(hb + 120);
+        int digest_zero = all_zero(hb + 124, 32);
+
+        if (time_trust == PALA_TIME_UNKNOWN && wall != 0)
+            found(v, seq, PALA_FIND_TIME_UNKNOWN_WITH_WALL_CLOCK);
+        if (time_trust > PALA_TIME_NTP_SYNCED)
+            found(v, seq, PALA_FIND_TIME_TRUST_UNDEFINED);
+        if (body_len == 0 && !digest_zero)
+            found(v, seq, PALA_FIND_EMPTY_BODY_DIGEST_NONZERO);
+        if (body_len != 0 && digest_zero)
+            found(v, seq, PALA_FIND_NONEMPTY_BODY_DIGEST_ZERO);
+        /* An encrypted body holds at least a 12-byte nonce and a 16-byte tag. */
+        if (key_id != 0 && body_len > 0 && body_len < 28)
+            found(v, seq, PALA_FIND_ENCRYPTED_BODY_TOO_SHORT);
+        if (rtype == PALA_RT_GENESIS && index != 0)
+            found(v, seq, PALA_FIND_GENESIS_NOT_FIRST);
+        /* The TLV region is what header_len says, within what was given. */
+        tlv_end = hlen < len ? hlen : len;
+        if (tlv_end > PALA_FIXED_HEADER_LEN &&
+            !tlvs_well_formed(hb + PALA_FIXED_HEADER_LEN, tlv_end - PALA_FIXED_HEADER_LEN))
+            found(v, seq, PALA_FIND_MALFORMED_TLV);
+    }
+
+    pala_record_hash(hb, len, v->prev);
+    if (v->has_anchor && !v->anchor_seen && memcmp(v->prev, v->expected_head, 32) == 0) {
+        v->anchor_seen = 1;
+        v->anchor_at = v->count;
+    }
+    v->count++;
+}
+
+int pala_verifier_chain_ok(const pala_verifier *v)
+{
+    return v->breaks == 0 && v->gaps == 0 && v->violations == 0;
+}
+
+pala_anchor_state pala_verifier_anchor(const pala_verifier *v, uint64_t *lag)
+{
+    if (!v->has_anchor)
+        return PALA_ANCHOR_NOT_CHECKED;
+    /* Complete means the head is the anchored head; for a log with no
+     * records the head is what verification started from. */
+    if (memcmp(v->prev, v->expected_head, 32) == 0)
+        return PALA_ANCHOR_COMPLETE;
+    if (!v->anchor_seen)
+        return PALA_ANCHOR_ABSENT;
+    if (lag)
+        *lag = v->count - v->anchor_at - 1;
+    return PALA_ANCHOR_TAIL;
+}
+
+int pala_record_extent(const uint8_t *fixed, size_t *header_len, uint32_t *body_len)
+{
+    uint16_t hlen;
+
+    if (!fixed || memcmp(fixed, "PALA", 4) != 0)
+        return PALA_E_ARG;
+    hlen = rd16(fixed + 6);
+    if (hlen < PALA_FIXED_HEADER_LEN)
+        return PALA_E_ARG;
+    if (header_len)
+        *header_len = hlen;
+    if (body_len)
+        *body_len = rd32(fixed + 120);
+    return PALA_OK;
+}
