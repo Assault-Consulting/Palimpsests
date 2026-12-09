@@ -8,6 +8,10 @@
 # an injection through an untrusted input in a workflow is a supply-chain
 # defect of this repository.
 #
+# The C core in embedded/c is analysed as well ("c-cpp"). It parses bytes
+# from storage that someone else may have written, in a language where a
+# wrong length is a memory error and not an exception.
+#
 # On every pull request and every push to main, so that each merged commit
 # has been analysed, and weekly, so that a new query finds an old defect.
 name: codeql
@@ -34,7 +38,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [python, actions]
+        include:
+          - language: python
+            build-mode: none
+          - language: actions
+            build-mode: none
+          # The C core in embedded/c. CodeQL analyses C from a build it
+          # watches, so this entry compiles the core and its driver.
+          - language: c-cpp
+            build-mode: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -44,7 +56,16 @@ jobs:
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
         with:
           languages: ${{ matrix.language }}
-          build-mode: none
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Build the C core
+        if: matrix.language == 'c-cpp'
+        run: |
+          gcc -std=c99 -Iembedded/c/include -c embedded/c/src/pala_core.c -o /tmp/pala_core.o
+          gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Iembedded/c/include \
+              embedded/c/tools/pala_tool.c /tmp/pala_core.o -o /tmp/pala_tool
+          gcc -std=c99 -Iembedded/c/include \
+              embedded/c/examples/posix_file.c /tmp/pala_core.o -o /tmp/posix_file
 
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5

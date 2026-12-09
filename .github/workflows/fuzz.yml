@@ -86,3 +86,52 @@ jobs:
           if [ "$found" -eq 0 ]; then
             echo "no reproducer written — the failure was not a fuzzer finding"
           fi
+
+  pala-c:
+    name: C core (embedded/c)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    # No Python package is installed: the harness is C, built with the
+    # runner's clang, whose libFuzzer and sanitizer runtimes it links. The
+    # seeds are derived from the frozen vectors by a standard-library
+    # script, so nothing is committed that could drift from them.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Build the harness
+        run: |
+          clang -std=c99 -g -O1 -Wall -Wextra -Werror \
+              -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all \
+              -Iembedded/c/include fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
+              -o /tmp/fuzz_pala_c
+
+      - name: Fuzz the C verifier and encoder
+        env:
+          BUDGET: >-
+            ${{ github.event_name == 'schedule'
+                && '-max_total_time=900'
+                || '-runs=200000' }}
+        run: |
+          mkdir -p fuzz/artifacts
+          python3 fuzz/make_pala_c_corpus.py /tmp/pala-c-corpus
+          /tmp/fuzz_pala_c /tmp/pala-c-corpus \
+            "$BUDGET" \
+            -max_len=4096 \
+            -artifact_prefix=fuzz/artifacts/
+
+      - name: Show the crashing input
+        if: failure()
+        run: |
+          shopt -s nullglob
+          found=0
+          for f in fuzz/artifacts/*; do
+            found=1
+            echo "=== reproducer: $f"
+            echo "$(wc -c < "$f") bytes"
+            od -An -tx1 -v "$f" | tr -d ' \n'
+            echo
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "no reproducer written — the failure was not a fuzzer finding"
+          fi

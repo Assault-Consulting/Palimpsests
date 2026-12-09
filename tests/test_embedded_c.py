@@ -25,6 +25,7 @@ import pytest
 import re
 import shutil
 import subprocess
+import sys
 from palimpsests.audit.pala.codec import Header, iter_records, record_hash
 from palimpsests.audit.pala.verify import verify_headers
 from pathlib import Path
@@ -359,3 +360,29 @@ def test_a_container_is_walked_by_frozen_fields_and_bodies_are_never_read(
     path.write_bytes(whole[:-40])
     cut = _run(tool, "scan", str(path))
     assert cut[0] == "truncated_or_unparseable" and cut[1] == "count 10"
+
+
+def test_the_fuzz_harness_builds_and_a_short_run_finds_nothing(tmp_path: Path) -> None:
+    """The harness itself must not rot between the nightly runs: built
+    here without a fuzzer runtime, over the seeds the workflow uses."""
+    cc = _compiler()
+    if cc is None:
+        if os.environ.get("PALA_REQUIRE_CC"):
+            pytest.fail("PALA_REQUIRE_CC is set and no C compiler was found")
+        pytest.skip("no C compiler")
+    corpus, exe = tmp_path / "corpus", tmp_path / "fuzz_pala_c"
+    subprocess.run(
+        [sys.executable, str(ROOT / "fuzz" / "make_pala_c_corpus.py"), str(corpus)], check=True
+    )
+    assert len(list(corpus.iterdir())) == 3 + len(VECTORS["records"])
+    subprocess.run(
+        [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-DPALA_FUZZ_STANDALONE",
+         f"-I{C / 'include'}", str(ROOT / "fuzz" / "fuzz_pala_c.c"),
+         str(C / "src" / "pala_core.c"), "-o", str(exe)],
+        check=True,
+    )
+    done = subprocess.run(
+        [str(exe), "20000", *sorted(str(p) for p in corpus.iterdir())],
+        check=True, capture_output=True, text=True,
+    )
+    assert done.stdout == "20000 inputs, no finding\n"
