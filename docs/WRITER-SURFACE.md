@@ -299,7 +299,8 @@ how long that window is:
 - **The record of something that was never written.** A process killed
   between an action and its record leaves no record. On the serve's own
   path the call is recorded before the client can act on it, and a call
-  with no result is reported (`tool_call_unanswered`).
+  with no result is reported by a reader as an advisory note
+  (`tool_call_unanswered`, since 0.17).
 - **Truthful time.** `time_trust` defaults to *unsynced*: a wall-clock
   time is recorded and no claim is made for it. Pass a stronger value
   only where the deployment knows its clock is synchronized; an

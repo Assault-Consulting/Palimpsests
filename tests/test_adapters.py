@@ -13,7 +13,7 @@ bound by seq + hash, with the outcomes the adapter actually observed.
   ``mock_tool_calls`` when LiteLLM is installed (no provider needed).
 * MCP: the stdio proxy between a fake client and a fake server, covering
   a normal call, an ``isError`` result, a JSON-RPC error, and a call the
-  server never answers (``cancelled`` on exit).
+  server never answers (reported as ``cancelled`` by the proxy on exit).
 """
 
 from __future__ import annotations
@@ -179,9 +179,10 @@ def test_litellm_reporter_pairs_calls_with_the_next_requests_tool_messages(tmp_p
         assert rep.observe([], _response_with_calls([("c1", "fs.read", "{}")])) == []
     pairs, n_calls = serve.pairs()
     assert n_calls == 2
-    # c2 was never answered: cancelled by the serve at shutdown
+    # c2 was never answered. The serve stopping says nothing about a tool
+    # another process runs, so no result is written for it: one pair, two calls.
     # the callback sees a role:tool string, never the tool: r6's "unobserved"
-    assert sorted(pairs) == [("fs.read", OUTCOME_UNOBSERVED), ("web.search", OUTCOME_CANCELLED)]
+    assert sorted(pairs) == [("fs.read", OUTCOME_UNOBSERVED)]
 
 
 def test_litellm_reporter_tolerates_a_result_hook_arriving_before_its_call(tmp_path):

@@ -172,7 +172,7 @@ def test_a_deep_hook_payload_leaves_the_pair_on_the_chain(tmp_path, route, depth
 
 def test_a_call_leaves_pending_only_when_its_result_is_written(tmp_path):
     """Whatever fails between reading the call and writing its result, the
-    call is still there to be closed as cancelled at the stop."""
+    call is still pending, so the client's retry finds it."""
     log = tmp_path / "h.pala"
     audit = NativeAudit(PalaWriter(log))
     pending: dict = {}
@@ -337,12 +337,20 @@ def test_at_any_depth_a_report_is_recorded_or_rejected_never_a_500(tmp_path, rou
     app.state.cancel_pending()
     audit.writer.close()
     with AuditReader.open(log) as reader:
-        assert reader.verify().chain.chain_ok
+        report = reader.verify()
+        assert report.chain.chain_ok
         recs = [d for d in reader.records() if d.kind_name in ("TOOL_CALL", "TOOL_RESULT")]
+    unanswered = [a.at_seq for a in report.advisory.items if a.code == "tool_call_unanswered"]
     if r.status_code == 200:
         assert rejected == 0 and recs and recs[0].kind_name == "TOOL_CALL"
         assert not _has_digest(recs[-1] if "tool_response" in body else recs[0])
-        # an open call was closed at the stop, never left without an end
-        assert len(recs) % 2 == 0
+        # A reported call with no result is not given one at the stop: it
+        # stays open, and the reader says which call it is.
+        if "tool_response" in body:  # a result that arrived with its call
+            assert [d.kind_name for d in recs] == ["TOOL_CALL", "TOOL_RESULT"]
+            assert unanswered == []
+        else:
+            assert [d.kind_name for d in recs] == ["TOOL_CALL"]
+            assert unanswered == [recs[0].seq]
     else:
         assert 400 <= r.status_code < 500 and rejected == 1 and not recs

@@ -737,6 +737,7 @@ ADVISORY_CODES = frozenset({
     "reference_hash_mismatch",
     "ack_target_not_a_candidate",
     "tool_target_not_a_call",
+    "tool_call_unanswered",
     "shred_target_unresolved",
     "shred_target_key_mismatch",
 })
@@ -1145,6 +1146,8 @@ class AuditReader:
         # phase 2 — which records carry a reference: kind probe + record type
         items: list[AdvisoryItem] = []
         continuations: list[DecodedRecord] = []
+        # seq -> position of each TOOL_CALL no TOOL_RESULT has named yet
+        open_calls: dict[int, int] = {}
         rtype_at = headers.record_type_at
         for i in pos_by_seq.values():
             rtype = rtype_at(i)
@@ -1176,8 +1179,15 @@ class AuditReader:
                         "tool events a client tried to report may be missing from this chain",
                     ))
                 continue
+            if probed == KIND_TOOL_CALL:
+                open_calls[seq_at(i)] = i
+                continue
             if probed not in _REFERENCING_KINDS:
                 continue
+            if probed == KIND_TOOL_RESULT:
+                answered = self._ref_seq_in_place(i)
+                if answered is not None:
+                    open_calls.pop(answered, None)
             if self._decoded is None:
                 # phase 3, cold reader — read in place, decode nothing (U28).
                 # On an agent's log every TOOL_RESULT references its call,
@@ -1187,9 +1197,33 @@ class AuditReader:
             else:
                 # phase 3, warm reader — the decoded records are at hand
                 items.extend(self._check_reference(by_seq.at(i), by_seq))
+        data = self._data
+        for seq, i in open_calls.items():
+            start = headers._off[i]
+            # The chain holds the call and nothing about how it ended. It
+            # says no more than that: the tool may have run to the end, and
+            # a chain still being written may yet receive the result.
+            items.append(AdvisoryItem(
+                "tool_call_unanswered", seq, bytes(data[start + 20 : start + 36]),
+                f"TOOL_CALL at seq {seq} has no TOOL_RESULT in this chain: "
+                "how the call ended was not recorded",
+            ))
         items.extend(self._check_continuations(continuations))
         items.extend(self._lifecycle_advisories(pos_by_seq))
         return items
+
+    def _ref_seq_in_place(self, index: int) -> int | None:
+        """The seq a record's last ``EVT_REF_SEQ`` names, read in place."""
+        _fields, spans = self._fields_in_place(index)
+        if spans is None:
+            return None
+        raw = None
+        for t, off, ln in spans:
+            if t == EVT_REF_SEQ:
+                raw = bytes(self._data[off : off + ln])
+        if raw is None or len(raw) != 8:
+            return None
+        return struct.unpack("<Q", raw)[0]
 
     def _lifecycle_advisories(self, pos_by_seq: dict[int, int]) -> list[AdvisoryItem]:
         """A boot whose writer said it would close, and did not (profile r8).
