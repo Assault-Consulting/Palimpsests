@@ -322,6 +322,47 @@ jobs:
             --output-format JSON \
             --output-file sbom/palimpsests.cdx.json
 
+  embedded-c:
+    name: embedded C core (${{ matrix.cc }})
+    runs-on: ubuntu-latest
+    # The C core in embedded/c is a second implementation of the header
+    # codec and the writer. This job is where it is compiled and held to
+    # the frozen vectors: on the other jobs the tests skip when there is no
+    # compiler, here PALA_REQUIRE_CC makes a missing compiler a failure.
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the package and pytest
+        run: python -m pip install -e ".[dev]"
+
+      - name: The C core against the vectors and the Python verifier
+        env:
+          CC: ${{ matrix.cc }}
+          PALA_REQUIRE_CC: "1"
+        run: python -m pytest -q tests/test_embedded_c.py
+
+      # The same driver under the address and undefined-behaviour
+      # sanitizers: an out-of-bounds write in an encoder shows here and
+      # nowhere in the byte comparison above.
+      - name: The driver under sanitizers
+        if: matrix.cc == 'gcc'
+        run: |
+          gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -g \
+              -fsanitize=address,undefined -fno-sanitize-recover=all \
+              -Iembedded/c/include -o /tmp/pala_tool_san \
+              embedded/c/tools/pala_tool.c embedded/c/src/pala_core.c
+          /tmp/pala_tool_san rules
+          /tmp/pala_tool_san chain /tmp/san.pala
+          /tmp/pala_tool_san sha256 "$(python -c "print('ab' * 1000)")"
+
   ci-complete:
     name: ci-complete
     # The single fan-in context for branch protection. Requiring individual
@@ -333,7 +374,7 @@ jobs:
     # fails unless all of them succeeded — one stable name, reported on
     # every PR, immune to renames above it.
     if: always()
-    needs: [lint, test, coverage, encrypted-audit, reproducible-build, pala-vectors, clean-room, release-rehearsal]
+    needs: [lint, test, coverage, encrypted-audit, reproducible-build, pala-vectors, clean-room, release-rehearsal, embedded-c]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all CI jobs succeeded
@@ -346,6 +387,7 @@ jobs:
           echo "pala-vectors:       ${{ needs['pala-vectors'].result }}"
           echo "clean-room:         ${{ needs['clean-room'].result }}"
           echo "release-rehearsal:  ${{ needs['release-rehearsal'].result }}"
+          echo "embedded-c:         ${{ needs['embedded-c'].result }}"
           if [ "${{ needs.lint.result }}" != "success" ] \
              || [ "${{ needs.test.result }}" != "success" ] \
              || [ "${{ needs.coverage.result }}" != "success" ] \
@@ -353,7 +395,8 @@ jobs:
              || [ "${{ needs['reproducible-build'].result }}" != "success" ] \
              || [ "${{ needs['pala-vectors'].result }}" != "success" ] \
              || [ "${{ needs['clean-room'].result }}" != "success" ] \
-             || [ "${{ needs['release-rehearsal'].result }}" != "success" ]; then
+             || [ "${{ needs['release-rehearsal'].result }}" != "success" ] \
+             || [ "${{ needs['embedded-c'].result }}" != "success" ]; then
             echo "one or more required CI jobs did not succeed"
             exit 1
           fi
