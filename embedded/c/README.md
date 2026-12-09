@@ -19,6 +19,8 @@ machine decided, with one verifier for all of it.
 | `src/pala_core.c` | SHA-256, header encoding, the writer, the verifier |
 | `include/pala_profile.h`, `src/pala_profile.c` | what a profile adds: record bodies, tool events, keyed payload digests, the Merkle tree hash |
 | `ports/pala_stdio.h`, `ports/pala_stdio.c` | a storage port: a log in one file, durable writes, recovery after a restart |
+| `ports/pala_flash.h`, `ports/pala_flash.c` | a storage port for NOR flash with no file system |
+| `tools/nor_sim.h` | a flash region for the tests: it enforces the rules of flash and cuts the power |
 | `examples/posix_file.c` | a new chain in a file, three records |
 | `tools/pala_tool.c` | host-side driver the tests use; not for a device |
 
@@ -61,6 +63,21 @@ interface with `fsync` and `ftruncate`:
 - Refuses a log whose records do not pass verification, or that holds
   something that is not a record, and leaves it exactly as found.
 
+The storage port in `ports/pala_flash.c`, for a region of NOR flash with
+no file system — a microcontroller's own flash, or a serial flash chip:
+
+- Asks two functions of the integrator, read and program, and the size
+  of the region and of its program unit.
+- Keeps the rules of the strictest flash, so it serves the milder kinds
+  too: it programs whole units at aligned addresses, programs each unit
+  once and never returns to it, and never erases.
+- Puts each record in a frame with a seal written last. A frame a loss
+  of power left unfinished cannot be cut away on flash, so it is stepped
+  over; a unit that reads as an error, as flash with error correction
+  reports after an interrupted program, is treated the same way.
+- Gives the log out as an ordinary PALA-1 container, records only
+  (`pala_flash_export`).
+
 The profile layer, which a device links only if it uses it:
 
 - Builds a record body of TLVs in the caller's buffer.
@@ -99,11 +116,17 @@ means is the business of a profile (`docs/specs/pala-1/profiles/`).
   proofs are not.
 - **No encryption.** A body is stored as given: encrypt it first and set
   `key_id`, with the nonce and associated data of section 4.4.
-- **One storage port, for a file.** No port for raw flash without a file
-  system, and none that rotates or bounds a log: a log grows until the
-  integrator starts another. The file port needs `fsync` and `ftruncate`;
-  whether a given microcontroller SDK provides both behind its file
-  interface is to be checked on that SDK.
+- **No driver for any flash.** The flash port is given a read and a
+  program function; writing them for a part — its unlock sequence, its
+  program unit, its busy flag — is the integrator's. It was run on a
+  simulator, not on a chip.
+- **A log does not rotate.** The flash port never erases: when the
+  region is full it refuses further records and keeps what it has. The
+  integrator exports the log, erases the region, and a new chain begins.
+  The same holds for the file port, which grows until told otherwise.
+- **The file port needs `fsync` and `ftruncate`**; whether a given
+  microcontroller SDK provides both behind its file interface is to be
+  checked on that SDK.
 - **Recovery reads the whole log.** Its cost at power-up grows with the
   log. A device with a long log and a short start-up budget keeps the
   last `seq` and head itself and calls `pala_writer_resume` directly.
@@ -112,19 +135,52 @@ means is the business of a profile (`docs/specs/pala-1/profiles/`).
 - **Not run on a device.** Compiled for Cortex-M and RISC-V, run on a
   Linux host.
 
+## The flash port and the program unit
+
+The one number the port needs from a part is its program unit: the
+smallest piece that is programmed in one operation and cannot be
+programmed again before an erase. As the manufacturers' manuals give it
+— **check the reference manual of the part in hand; none of these was
+run**:
+
+| Flash | Unit |
+|---|---|
+| serial NOR (W25Q, MX25 and the like) | 1 byte |
+| STM32F1 | 2 bytes |
+| STM32F4, F7 | 1, 2, 4 or 8 bytes, by the supply voltage and the configured width |
+| STM32L4, G0, G4, WB | 8 bytes; each programmed once, with error correction |
+| STM32H7 | 32 bytes |
+
+A frame costs the record, rounded up to the unit, plus 16 bytes at units
+up to 8, 32 at a unit of 16, and 64 at a unit of 32
+(`pala_flash_frame_size`). An event of 180 bytes is 200 bytes of flash
+at a unit of 8 and 256 at a unit of 32.
+
+Three things about a power-up, on any part:
+
+- It walks the whole region, as recovery does, so its cost grows with
+  the log.
+- A record changed in the flash no longer matches its seal and reads as
+  an unfinished frame; the record after it then links to nothing, and
+  the port refuses the chain rather than continue it.
+- A region that was not erased first is seen as full of unreadable
+  frames: nothing is programmed into it.
+
 ## Size
 
 `src/pala_core.c` at `-Os`, text section, 9 December 2026:
 
-| Target | Compiler | Core | Profile layer |
-|---|---|---|---|
-| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 3481 | 1628 |
-| Cortex-M4 | clang 22.1.8 | 3149 | 1698 |
-| RISC-V 32 | clang 22.1.8 | 4801 | 2658 |
+| Target | Compiler | Core | Profile layer | Flash port |
+|---|---|---|---|---|
+| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 4189 | 1628 | 2078 |
+| Cortex-M4 | clang 22.1.8 | 3849 | 1698 | 1996 |
+| Cortex-M7 | clang 22.1.8 | 3993 | — | 2014 |
 
-The core is the writer and the verifier together; a linker that drops
-unused functions leaves less in a device that only writes. A Merkle tree
-in progress takes 512 bytes for up to 65535 leaves (`PALA_MERKLE_LEVELS`).
+The core is the writer, the verifier and recovery together; a linker
+that drops unused functions leaves less in a device that only writes. A
+Merkle tree in progress takes 512 bytes for up to 65535 leaves
+(`PALA_MERKLE_LEVELS`). The flash port's state is about 840 bytes, 512
+of them the buffer for one record header (`PALA_FLASH_SCRATCH`).
 
 The writer's state is under 100 bytes. One write is estimated, not measured, at about 600 bytes of
 stack, most of it SHA-256's message schedule, plus the caller's buffer
@@ -169,5 +225,14 @@ with gcc and with clang:
 - a damaged body is kept and reported; a broken chain, a file that is
   not a log and bytes that are not a record after good records are each
   refused and left byte for byte as found;
+- the flash port runs on a simulator that aborts when a unit is
+  programmed twice, when less than whole units are programmed, or when
+  the region is overrun; with units of 1, 4, 8 and 32 bytes the power is
+  cut during every program unit of a power-up, once leaving the unit
+  half programmed and once leaving it unreadable, and each time the next
+  power-up finds every complete record and continues a chain the Python
+  verifier accepts;
+- a full region, a region that was never erased and a record changed in
+  the flash are each refused with not one unit programmed;
 - with gcc the whole file runs a second time with everything built under
   the address and undefined-behaviour sanitizers.

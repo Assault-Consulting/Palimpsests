@@ -86,10 +86,16 @@ def tool(tmp_path_factory: pytest.TempPathFactory) -> Path:
          str(C / "ports" / "pala_stdio.c"), "-o", str(stdio)],
         check=True,
     )
+    flash = out.with_name("pala_flash.o")
+    subprocess.run(
+        [cc, *STRICT, "-Os", *sanitize, include, ports, "-c",
+         str(C / "ports" / "pala_flash.c"), "-o", str(flash)],
+        check=True,
+    )
     subprocess.run(
         [cc, "-std=c99", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror", *sanitize,
-         include, ports, str(C / "tools" / "pala_tool.c"), str(core), str(profile), str(stdio),
-         "-o", str(out)],
+         include, ports, f"-I{C / 'tools'}", str(C / "tools" / "pala_tool.c"), str(core),
+         str(profile), str(stdio), str(flash), "-o", str(out)],
         check=True,
     )
     return out
@@ -711,3 +717,117 @@ def test_bytes_that_are_not_a_record_after_good_records_stop_the_port(
         path.write_bytes(good + junk)
         assert _log(tool, path, 0xB2, 1) == ["refused -2"], junk
         assert path.read_bytes() == good + junk
+
+
+# ─── storage: raw NOR flash, on a simulator that enforces its rules ──────
+#
+# The simulator aborts if the port programs a unit twice, programs less
+# than whole units, or reaches outside its region, so every test below is
+# also a test that the port keeps the rules of the strictest flash.
+
+_FLASH_SIZE = 8192
+
+
+def _flash(tool: Path, image: Path, unit: int, boot: int, events: int,
+           cut_at: int = 0, cut_mode: int = 0) -> list[str]:
+    return _run(tool, "flash", str(image), str(_FLASH_SIZE), str(unit), hex(boot), str(events),
+                str(cut_at), str(cut_mode))
+
+
+def _flash_export(tool: Path, image: Path, unit: int, out: Path):
+    assert _run(tool, "flashexport", str(image), str(_FLASH_SIZE), str(unit), str(out)) == [
+        "export 0"]
+    return _chain(out)
+
+
+def _copy_image(src: Path, dst: Path) -> None:
+    for suffix in ("", ".programmed", ".unreadable"):
+        shutil.copyfile(f"{src}{suffix}", f"{dst}{suffix}")
+
+
+@pytest.mark.parametrize("unit", [1, 2, 4, 8, 16, 32])
+def test_a_log_in_raw_flash_is_begun_continued_and_exported(
+    tool: Path, tmp_path: Path, unit: int
+) -> None:
+    image, out = tmp_path / "flash.img", tmp_path / "out.pala"
+    assert _flash(tool, image, unit, 0xA1, 3)[0] == "new found 0 torn 0 bad_slots 0"
+    assert _flash(tool, image, unit, 0xB2, 2)[0] == "resumed found 4 torn 0 bad_slots 0"
+    decoded, bodies, result = _flash_export(tool, image, unit, out)
+    assert result.chain_ok and not result.violations and result.count == 7
+    assert [d.record_type for d in decoded] == [0x01, 0x12, 0x12, 0x12, 0x02, 0x12, 0x12]
+    assert bodies[1] == b"event 0 of boot 0xa1" and bodies[6] == b"event 1 of boot 0xb2"
+
+
+@pytest.mark.parametrize("cut_mode", [0, 1], ids=["bits-half-set", "unit-unreadable"])
+@pytest.mark.parametrize("unit", [1, 4, 8, 32])
+def test_power_lost_during_any_program_step_costs_at_most_the_record_in_progress(
+    tool: Path, tmp_path: Path, unit: int, cut_mode: int
+) -> None:
+    """A power-up writes BOOT and one event. The power is cut during every
+    program unit of that in turn, leaving the unit half programmed or, as
+    flash with error correction does, unreadable. Each time the next
+    power-up finds every record that was complete, loses nothing earlier,
+    and continues a chain the Python verifier accepts."""
+    base, out = tmp_path / "base.img", tmp_path / "out.pala"
+    _flash(tool, base, unit, 0xA1, 2)
+    before, _, _ = _flash_export(tool, base, unit, out)
+    assert len(before) == 3
+    prefix = out.read_bytes()
+
+    probe = tmp_path / "probe.img"
+    _copy_image(base, probe)
+    units = int(_flash(tool, probe, unit, 0xB2, 1)[1].split()[5])
+    assert units > 4
+
+    outcomes = set()
+    for cut_at in range(1, units + 1):
+        image = tmp_path / "cut.img"
+        _copy_image(base, image)
+        cut = _flash(tool, image, unit, 0xB2, 1, cut_at, cut_mode)
+        assert cut[-1].startswith("rc -3 ") or cut[-1].startswith("rc -1 "), (cut_at, cut)
+        again = _flash(tool, image, unit, 0xC3, 1)
+        assert again[0].startswith("resumed found ") and again[1].startswith("rc 0 written 1 ")
+        decoded, _, result = _flash_export(tool, image, unit, out)
+        assert result.chain_ok and not result.violations, cut_at
+        assert out.read_bytes()[: len(prefix)] == prefix, cut_at
+        types = tuple(d.record_type for d in decoded[3:])
+        outcomes.add(types)
+        # what the cut power-up finished, then the next power-up's BOOT and event
+        assert types in {(0x02, 0x12), (0x02, 0x02, 0x12), (0x02, 0x12, 0x02, 0x12)}, cut_at
+        assert [d.seq for d in decoded] == list(range(len(decoded)))
+    # the cuts fell before BOOT was sealed, and after it
+    assert {(0x02, 0x12), (0x02, 0x02, 0x12)} <= outcomes
+
+
+def test_a_full_region_refuses_the_record_and_keeps_the_log(tool: Path, tmp_path: Path) -> None:
+    image, out = tmp_path / "full.img", tmp_path / "out.pala"
+    first = _flash(tool, image, 8, 0xA1, 200)
+    rc, written = first[1].split()[1], int(first[1].split()[3])
+    assert rc == "-1" and 20 < written < 200
+    decoded, _, result = _flash_export(tool, image, 8, out)
+    assert result.chain_ok and len(decoded) == written + 1
+    snapshot = image.read_bytes()
+    # A later power-up has no room for its BOOT: refused, and not one unit programmed.
+    assert _flash(tool, image, 8, 0xB2, 1) == ["rc -1 written 0 units 0 free 0"]
+    assert image.read_bytes() == snapshot
+
+
+def test_a_region_that_was_never_erased_is_not_written_to(tool: Path, tmp_path: Path) -> None:
+    image = tmp_path / "junk.img"
+    junk = bytes((i * 131 + 7) % 251 for i in range(_FLASH_SIZE))
+    image.write_bytes(junk)
+    assert _flash(tool, image, 8, 0xA1, 1) == ["rc -1 written 0 units 0 free 0"]
+    assert image.read_bytes() == junk
+
+
+def test_a_record_changed_in_the_flash_is_refused(tool: Path, tmp_path: Path) -> None:
+    """Its seal no longer matches, so the frame reads as unfinished; the
+    record after it then links to nothing, and the chain is refused."""
+    image = tmp_path / "t.img"
+    _flash(tool, image, 8, 0xA1, 3)
+    data = bytearray(image.read_bytes())
+    at = data.index(b"event 1 of boot")
+    data[at] ^= 0x01
+    image.write_bytes(bytes(data))
+    assert _flash(tool, image, 8, 0xB2, 1) == ["rc -2 written 0 units 0 free 0"]
+    assert image.read_bytes() == bytes(data)
