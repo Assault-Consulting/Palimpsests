@@ -5,7 +5,7 @@ group: record
 order: 8
 updated: 2026-12-09
 description: One file beside the node that commands the robot, and every action goal and how it ended lands in a log that cannot be changed without the change showing.
-next: prove-what-an-ai-agent-did, what-to-log-for-ai-agents, detect-log-tampering
+next: nav2-navigation-audit-trail, prove-what-an-ai-agent-did, detect-log-tampering
 seo_title: ROS 2 audit trail: log every action goal
 seo_description: Log every ROS 2 action goal and its result in a tamper-evident log. One Python file beside the commanding node; checked with Lyrical and turtlesim.
 ---

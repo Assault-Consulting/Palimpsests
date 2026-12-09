@@ -33,9 +33,9 @@ package itself is not installed on the robot's side.
 They answer different questions. The reporter is the commander's own
 account: what it sent and what came back. The observer is an account
 from beside the server: which goals it took and how they ended, also
-from clients that report nothing. Running both for the same goals has
-not been tried here; a chain would then hold two pairs for one goal, one
-from each party.
+from clients that report nothing. Run together, a chain holds two pairs
+for one goal, one from each party, and nothing but their order says they
+are about the same goal.
 
 ## Setup
 
@@ -56,7 +56,8 @@ from each party.
    ```
 
 `example_turtlesim.py` sends two goals to turtlesim, one that completes
-and one that is cancelled.
+and one that is cancelled. `example_nav2.py` sends three navigation goals
+to Nav2.
 
 ## What this is not
 
@@ -124,4 +125,13 @@ headless.
   observer started after three goals had ended, which it then recorded,
   and a fourth sent afterwards.
 
-Not run on a robot, with Nav2 or MoveIt 2, or on another middleware.
+- Both together on Nav2, 9 December 2026: Nav2 1.5.2 with the TurtleBot 3
+  loopback simulation; `example_nav2.py` sent three navigation goals
+  through the reporter — reached, cancelled, outside the map — while the
+  observer watched `/navigate_to_pose`, `/compute_path_to_pose`,
+  `/follow_path` and three recovery actions. One chain of 26 records
+  holds the commander's account, the observer's, and the planning and
+  path-following steps the navigator ran for each goal.
+
+Not run on a robot, with MoveIt 2, with sensors or obstacles, or on
+another middleware.
