@@ -1,8 +1,9 @@
 /* SPDX-FileCopyrightText: Assault Consulting
  * SPDX-License-Identifier: Apache-2.0
  *
- * PALA-1 core for small machines: the header codec, the record hash and
- * a writer. C99, no heap, no dependency beyond memcpy and memset.
+ * PALA-1 core for small machines: the header codec, the record hash, a
+ * writer and a chain verifier. C99, no heap, no dependency beyond memcpy, memset
+ * and memcmp.
  *
  * The normative source is docs/specs/pala-1/PALA-1.md. Where this code
  * and that text disagree, the text wins and this code is wrong.
@@ -153,5 +154,83 @@ int pala_writer_resume(pala_writer *w, pala_sink sink, void *ctx,
  * PALA_E_SINK the storage may hold part of a record, which the port must
  * remove before the next write. record_hash_out may be NULL. */
 int pala_write(pala_writer *w, const pala_record *r, uint8_t record_hash_out[32]);
+
+/* ---- verifier ------------------------------------------------------- */
+
+/* Chain verification of section 7.1, one header at a time: no key, no
+ * body, no memory that grows with the chain. With an anchor it also
+ * answers section 7.2, completeness. It does not produce the advisory
+ * notes of the Python reader. */
+
+/* What can be found at one record. The names are those of the reference
+ * implementation's violation codes. */
+typedef enum {
+    PALA_FIND_BREAK = 1,           /* prev_hash does not name the record before */
+    PALA_FIND_GAP,                 /* seq did not follow */
+    PALA_FIND_UNINTERPRETABLE,     /* unknown version or type: chained, not judged */
+    PALA_FIND_PREFIX_ABSENT,
+    PALA_FIND_GENESIS_NOT_FIRST,
+    PALA_FIND_GENESIS_PREV_HASH_NONZERO,
+    PALA_FIND_HEADER_LEN_MISMATCH,
+    PALA_FIND_MALFORMED_TLV,
+    PALA_FIND_TIME_TRUST_UNDEFINED,
+    PALA_FIND_TIME_UNKNOWN_WITH_WALL_CLOCK,
+    PALA_FIND_EMPTY_BODY_DIGEST_NONZERO,
+    PALA_FIND_NONEMPTY_BODY_DIGEST_ZERO,
+    PALA_FIND_ENCRYPTED_BODY_TOO_SHORT
+} pala_finding;
+
+/* Called once per finding, in the order found. `at` is the record's seq,
+ * except for a header that cannot be parsed or whose length is wrong,
+ * where it is the record's position in what was fed. */
+typedef void (*pala_on_finding)(void *ctx, uint64_t at, pala_finding what);
+
+typedef enum {
+    PALA_ANCHOR_NOT_CHECKED = 0, /* no anchor was given: completeness unknown */
+    PALA_ANCHOR_COMPLETE,        /* the head is the anchored head */
+    PALA_ANCHOR_TAIL,            /* records follow the anchored head */
+    PALA_ANCHOR_ABSENT           /* replaced, rolled back or truncated */
+} pala_anchor_state;
+
+typedef struct {
+    pala_on_finding on_finding;
+    void *ctx;
+    uint8_t prev[32];
+    uint8_t expected_head[32];
+    uint8_t has_anchor;
+    uint8_t mid_chain;       /* started from a given hash, not from GENESIS */
+    uint8_t have_seq;
+    uint8_t halted;          /* a record boundary could not be found */
+    uint8_t anchor_seen;
+    uint64_t expected_seq;
+    uint64_t count;
+    uint64_t anchor_at;      /* position of the record the anchor names */
+    uint32_t breaks, gaps, violations, uninterpretable;
+} pala_verifier;
+
+/* start_prev: NULL to require GENESIS first, or the hash the first record
+ * must link to (a later segment). expected_head: NULL, or the head kept
+ * outside the log. on_finding may be NULL. */
+void pala_verifier_init(pala_verifier *v, const uint8_t *start_prev,
+                        const uint8_t *expected_head, pala_on_finding on_finding,
+                        void *ctx);
+
+/* One header, exactly as stored (fixed part and TLVs). */
+void pala_verifier_step(pala_verifier *v, const uint8_t *header, size_t len);
+
+/* 1 when no break, gap or violation was found. Says nothing about
+ * completeness: read pala_verifier_anchor for that. */
+int pala_verifier_chain_ok(const pala_verifier *v);
+
+/* The anchor's answer; *lag receives the number of records past the
+ * anchored head when the answer is PALA_ANCHOR_TAIL. lag may be NULL. */
+pala_anchor_state pala_verifier_anchor(const pala_verifier *v, uint64_t *lag);
+
+/* Where the next record starts, from the 156 bytes of a fixed header,
+ * using only the fields section 7.6 freezes (magic, header_len,
+ * body_len). Returns PALA_E_ARG when the magic is wrong or header_len is
+ * shorter than the fixed header. */
+int pala_record_extent(const uint8_t *fixed_header, size_t *header_len,
+                       uint32_t *body_len);
 
 #endif

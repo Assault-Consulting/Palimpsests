@@ -3,9 +3,9 @@
 <!-- SPDX-FileCopyrightText: Assault Consulting -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-The header codec, the record hash and a writer of the PALA-1 core, in
-C99: no heap, no operating system, nothing from the platform but `memcpy`
-and `memset`. A chain written with it is the same format the Python
+The header codec, the record hash, a writer and a chain verifier of the
+PALA-1 core, in C99: no heap, no operating system, nothing from the
+platform but `memcpy`, `memset` and `memcmp`. A chain written with it is the same format the Python
 package writes, and is read by the same `palimpsests pala verify`,
 `pala export` and every other verifier of the format.
 
@@ -16,7 +16,7 @@ machine decided, with one verifier for all of it.
 | File | What |
 |---|---|
 | `include/pala_core.h` | the whole interface |
-| `src/pala_core.c` | SHA-256, header encoding, the writer |
+| `src/pala_core.c` | SHA-256, header encoding, the writer, the verifier |
 | `examples/posix_file.c` | a new chain in a file, three records |
 | `tools/pala_tool.c` | host-side driver the tests use; not for a device |
 
@@ -33,12 +33,29 @@ machine decided, with one verifier for all of it.
   a second `GENESIS`, a record other than `BOOT` after a restart, a
   wall-clock time while the clock is declared unknown.
 
+- Verifies a chain one header at a time (section 7.1): links, sequence,
+  the rules a record must keep, records of an unknown version or type
+  chained and reported but not judged. No key, no body, and memory that
+  does not grow with the chain: the verifier's state is under 130 bytes.
+- With a head kept outside the log, answers completeness (section 7.2)
+  with the three distinct results: complete, an unanchored tail of N
+  records, or a log that was replaced, rolled back or truncated.
+- Verifies a later segment from the hash its first record must link to.
+- Finds the next record in a container from the frozen fields alone, so
+  a device walks a log without reading a body.
+
 Every record type of the core is available; what a body or a header TLV
 means is the business of a profile (`docs/specs/pala-1/profiles/`).
 
 ## What it does not do yet
 
-- **No verifier.** It writes; checking a chain on the device is next.
+- **No advisory notes.** The verifier gives the verdict of the reference
+  implementation, not its advisory channel (clock regressions within a
+  boot, spans left open, a chain with no `ANCHOR`).
+- **No body checks.** Whether a stored body matches its `body_digest`,
+  and decryption, are not here.
+- **No Merkle proofs, no witness receipts.** Existence in time is not
+  checked on the device.
 - **No profile helpers.** Event bodies of the inference profile, keyed
   payload digests and `MERKLE` records are assembled by the caller.
 - **No encryption.** A body is stored as given: encrypt it first and set
@@ -56,10 +73,13 @@ means is the business of a profile (`docs/specs/pala-1/profiles/`).
 
 | Target | Compiler | Bytes |
 |---|---|---|
-| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 2159 |
-| Cortex-M4 | clang 22.1.8 | 2089 |
-| RISC-V 32 | clang 22.1.8 | 3139 |
-| x86-64 | gcc 13.3 | 3124 |
+| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 3481 |
+| Cortex-M4 | clang 22.1.8 | 3149 |
+| RISC-V 32 | clang 22.1.8 | 4801 |
+| x86-64 | gcc 13.3 | 4544 |
+
+That is the writer and the verifier together; a linker that drops unused
+functions leaves less in a device that only writes.
 
 The writer's state is under 100 bytes. One write is estimated, not measured, at about 600 bytes of
 stack, most of it SHA-256's message schedule, plus the caller's buffer
@@ -75,6 +95,15 @@ with gcc and with clang:
 - SHA-256 agrees with a reference on lengths around the block boundaries;
 - a chain the C writer produced, with a restart in the middle, satisfies
   the Python verifier, complete to its anchor;
-- the refusals above are each exercised;
-- the driver also runs under the address and undefined-behaviour
-  sanitizers.
+- the writer's refusals are each exercised;
+- the C verifier reaches the reference's verdict on the frozen chain and
+  on each demonstration the vectors describe (unknown record type, tail
+  truncation, stale anchor, sequence gap, missing genesis, a time stated
+  by an unknown clock);
+- on six hundred chains damaged at random — flipped bits, cut and
+  lengthened headers, records repeated, removed and swapped, wrong
+  declared lengths — the C verifier and the reference report the same
+  breaks, gaps, violations, uninterpretable records, head and anchor
+  answer;
+- with gcc the whole file runs a second time with everything built under
+  the address and undefined-behaviour sanitizers.

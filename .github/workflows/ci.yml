@@ -349,19 +349,17 @@ jobs:
           PALA_REQUIRE_CC: "1"
         run: python -m pytest -q tests/test_embedded_c.py
 
-      # The same driver under the address and undefined-behaviour
-      # sanitizers: an out-of-bounds write in an encoder shows here and
-      # nowhere in the byte comparison above.
-      - name: The driver under sanitizers
+      # The same tests with everything built under the address and
+      # undefined-behaviour sanitizers: an out-of-bounds read in the
+      # verifier, fed six hundred damaged chains, shows here and nowhere
+      # in the comparison of verdicts above.
+      - name: The same tests under sanitizers
         if: matrix.cc == 'gcc'
-        run: |
-          gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -g \
-              -fsanitize=address,undefined -fno-sanitize-recover=all \
-              -Iembedded/c/include -o /tmp/pala_tool_san \
-              embedded/c/tools/pala_tool.c embedded/c/src/pala_core.c
-          /tmp/pala_tool_san rules
-          /tmp/pala_tool_san chain /tmp/san.pala
-          /tmp/pala_tool_san sha256 "$(python -c "print('ab' * 1000)")"
+        env:
+          CC: gcc
+          PALA_REQUIRE_CC: "1"
+          PALA_SANITIZE: "1"
+        run: python -m pytest -q tests/test_embedded_c.py
 
   ci-complete:
     name: ci-complete
