@@ -6,6 +6,8 @@
 #include "pala_core.h"
 #include "pala_profile.h"
 #include "pala_stdio.h"
+#include "pala_flash.h"
+#include "nor_sim.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -575,6 +577,76 @@ static int cmd_log(const char *path, const char *boot, const char *mono, const c
     return pala_file_close(&pf) == PALA_OK ? 0 : 1;
 }
 
+static nor_sim flash_sim;
+
+/* flash IMAGE SIZE UNIT BOOT_BYTE N CUT_AT CUT_MODE: one power-up of a
+ * device whose log is in raw flash. Opens the log, writes N events, and
+ * if CUT_AT is not 0 loses power during that program unit. */
+static int cmd_flash(char **a)
+{
+    static pala_flash pf;
+    pala_flash_dev dev;
+    uint8_t boot_id[16];
+    pala_record r;
+    uint32_t size = (uint32_t)strtoul(a[1], NULL, 0), unit = (uint32_t)strtoul(a[2], NULL, 0);
+    long n = strtol(a[4], NULL, 0), i, written = 0;
+    int rc;
+
+    nor_sim_load(&flash_sim, a[0], size, unit);
+    flash_sim.cut_at = strtol(a[5], NULL, 0);
+    flash_sim.cut_mode = (int)strtol(a[6], NULL, 0);
+    dev.read = nor_sim_read;
+    dev.program = nor_sim_program;
+    dev.ctx = &flash_sim;
+    dev.size = size;
+    dev.unit = unit;
+    memset(boot_id, (int)strtoul(a[3], NULL, 0), 16);
+
+    rc = pala_flash_open(&pf, &dev, boot_id, PALA_TIER_A, PALA_TIME_UNKNOWN, 100, 0);
+    if (rc == PALA_OK) {
+        printf("%s found %llu torn %lu bad_slots %lu\n", pf.resumed ? "resumed" : "new",
+               (unsigned long long)pf.records, (unsigned long)pf.torn_frames,
+               (unsigned long)pf.bad_slots);
+        memset(&r, 0, sizeof r);
+        r.record_type = PALA_RT_EVENT;
+        for (i = 0; i < n && rc == PALA_OK; i++) {
+            char body[40];
+            int len = snprintf(body, sizeof body, "event %ld of boot %s", i, a[3]);
+            r.monotonic_ns = 101u + (uint64_t)i;
+            r.body = (const uint8_t *)body;
+            r.body_len = (uint32_t)len;
+            rc = pala_flash_write(&pf, &r, NULL);
+            written += rc == PALA_OK;
+        }
+    }
+    printf("rc %d written %ld units %ld free %lu\n", rc, written, flash_sim.units_done,
+           (unsigned long)pala_flash_free(&pf));
+    nor_sim_save(&flash_sim, a[0]);
+    return 0;
+}
+
+/* flashexport IMAGE SIZE UNIT OUT: the log as a container. */
+static int cmd_flashexport(char **a)
+{
+    pala_flash_dev dev;
+    FILE *out = fopen(a[3], "wb");
+    int rc;
+
+    if (!out)
+        return 1;
+    nor_sim_load(&flash_sim, a[0], (uint32_t)strtoul(a[1], NULL, 0),
+                 (uint32_t)strtoul(a[2], NULL, 0));
+    dev.read = nor_sim_read;
+    dev.program = nor_sim_program;
+    dev.ctx = &flash_sim;
+    dev.size = flash_sim.size;
+    dev.unit = flash_sim.unit;
+    rc = pala_flash_export(&dev, file_sink, out);
+    fclose(out);
+    printf("export %d\n", rc);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "sha256")) {
@@ -597,6 +669,10 @@ int main(int argc, char **argv)
         return cmd_verify(argv[2], argv[3], argv[4]);
     if (argc == 3 && !strcmp(argv[1], "scan"))
         return cmd_scan(argv[2]);
+    if (argc == 9 && !strcmp(argv[1], "flash"))
+        return cmd_flash(argv + 2);
+    if (argc == 6 && !strcmp(argv[1], "flashexport"))
+        return cmd_flashexport(argv + 2);
     if (argc == 6 && !strcmp(argv[1], "log"))
         return cmd_log(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 6 && !strcmp(argv[1], "machine"))
