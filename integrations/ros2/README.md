@@ -20,6 +20,23 @@ package itself is not installed on the robot's side.
 | goal rejected by the server | outcome `error`, content `{"rejected": true}` |
 | any other status | no outcome: the log says `unobserved` |
 
+## Two ways, and what each sees
+
+| | `pala_action_reporter.py` | `pala_action_observer.py` |
+|---|---|---|
+| Where it runs | inside the node that sends goals, in place of its action client | a node of its own; nothing else changes |
+| Which goals it records | the ones sent through it | every goal the action server accepts, whoever sent it |
+| What a record commits to | the goal message and the result message | the goal's id, and nothing of its content |
+| When the record is made | before the goal is sent | when the server's status message arrives |
+| A goal the server rejects | recorded, as an error | not tried; a rejected goal is not expected on the status topic |
+
+They answer different questions. The reporter is the commander's own
+account: what it sent and what came back. The observer is an account
+from beside the server: which goals it took and how they ended, also
+from clients that report nothing. Running both for the same goals has
+not been tried here; a chain would then hold two pairs for one goal, one
+from each party.
+
 ## Setup
 
 1. On the machine that keeps the log: `pip install 'palimpsests[serve]'`,
@@ -63,9 +80,48 @@ and one that is cancelled.
   the serve. From 0.17 the serve writes nothing for it: the goal stays
   open, and `pala verify` notes it (`tool_call_unanswered`).
 
+## The observer
+
+```bash
+export PALIMPSESTS_SERVE_API_KEY=...
+python pala_action_observer.py /turtle1/rotate_absolute /another/action
+```
+
+Every action server publishes its goals' status on a hidden topic,
+`<action>/_action/status`. The observer subscribes to it for each action
+named, reports a goal when it first sees it and the end when the status
+becomes final. The arguments it reports are `{"goal_id": "<32 hex>"}`, so
+a record can later be shown to be about one goal id with
+`pala payload-check`.
+
+What it does not do:
+
+- **It does not see what the goal asked for, or what came back.** The
+  status topic carries an id and a status.
+- **Its record carries the time the status was seen**, not the time the
+  server accepted the goal. Started after a goal ended, it records that
+  goal when it starts, from the status the server still publishes.
+- **It misses a goal the server has already forgotten**, and one that
+  starts and ends while the observer is not running.
+- **It keeps what it has reported in memory.** Restarted, it reports
+  again the goals the server still lists; the serve then holds two pairs
+  for them.
+- **If the serve cannot be reached it logs the error and tries again**
+  at the next status message. It does not stop the robot, and a goal
+  whose last status it could not report stays unreported.
+
 ## Checked
 
 palimpsests 0.16.1 from PyPI; ROS 2 Lyrical Luth from the RoboStack conda
-channel (Python 3.14, `rmw_fastrtps_cpp`), Ubuntu 24.04, 8 December 2026;
-turtlesim run headless. Not run on a robot, with Nav2 or MoveIt 2, or on
-another middleware.
+channel (Python 3.14, `rmw_fastrtps_cpp`), Ubuntu 24.04; turtlesim run
+headless.
+
+- The reporter, 8 December 2026: a goal that completed, one cancelled, a
+  commander killed in the middle.
+- The observer, 9 December 2026: three goals from an ordinary action
+  client that reports nothing — completed, cancelled, completed — each
+  recorded with its outcome; a goal id checked against its record; the
+  observer started after three goals had ended, which it then recorded,
+  and a fourth sent afterwards.
+
+Not run on a robot, with Nav2 or MoveIt 2, or on another middleware.
