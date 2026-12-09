@@ -3,8 +3,8 @@
  *
  * libFuzzer harness for the C core in embedded/c.
  *
- * Four things are driven with the same input; the profile layer and
- * recovery are described where they are.
+ * Five things are driven with the same input; the profile layer,
+ * recovery and the flash port are described where they are.
  *
  * The verifier takes headers from anywhere, so it is fed arbitrary bytes
  * cut into headers of arbitrary lengths, with and without an anchor and a
@@ -19,14 +19,16 @@
  * too small is refused and left untouched.
  *
  *   clang -g -O1 -fsanitize=fuzzer,address,undefined -Iembedded/c/include \
- *       fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
- *       embedded/c/src/pala_profile.c -o fuzz_pala_c
+ *       -Iembedded/c/ports fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
+ *       embedded/c/src/pala_profile.c embedded/c/ports/pala_flash.c \
+ *       -o fuzz_pala_c
  *
  * With -DPALA_FUZZ_STANDALONE it builds without libFuzzer and runs a fixed
  * number of generated inputs, for a machine that has sanitizers but no
  * fuzzer runtime.
  */
 #include "pala_core.h"
+#include "pala_flash.h"
 #include "pala_profile.h"
 
 #include <stdlib.h>
@@ -286,12 +288,227 @@ static void drive_recover(const uint8_t *data, size_t size)
     free(scratch);
 }
 
+/* ---- the flash port ---------------------------------------------------
+ *
+ * The input is the life of a device with two regions of flash: records
+ * written, power lost in the middle of a program step, power-ups, a
+ * region erased once another holds the newer records, and bits changed
+ * behind the port's back. The port chooses the region to open and moves
+ * to the other when one fills, as an integrator would have it do.
+ *
+ * Until a bit has been changed by hand, every power-up must find a log
+ * it can go on from, and what the two regions hold must be one chain
+ * with no record missing between them. After such a change nothing is
+ * asserted but that the port stays inside its buffers. */
+
+#define FZ_REGION 1024u
+
+typedef struct {
+    uint8_t data[FZ_REGION];
+    uint8_t unreadable[FZ_REGION];
+} fz_region;
+
+static struct {
+    fz_region r[2];
+    uint32_t unit;
+    long cut_in;  /* program units until the power goes; 0: it stays */
+    int cut_mode;
+    int power;
+} fz;
+
+static int fz_read(void *ctx, uint32_t addr, uint8_t *buf, size_t n)
+{
+    fz_region *r = (fz_region *)ctx;
+    size_t i;
+
+    if (addr > FZ_REGION || n > FZ_REGION - addr)
+        abort(); /* a read outside the region */
+    for (i = 0; i < n; i++)
+        if (r->unreadable[addr + i])
+            return -1;
+    memcpy(buf, r->data + addr, n);
+    return 0;
+}
+
+static int fz_program(void *ctx, uint32_t addr, const uint8_t *buf, size_t n)
+{
+    fz_region *r = (fz_region *)ctx;
+    size_t i;
+
+    if (addr % fz.unit || n % fz.unit || n == 0 || addr > FZ_REGION || n > FZ_REGION - addr)
+        abort(); /* not whole units, or outside the region */
+    if (!fz.power)
+        return -1;
+    for (i = 0; i < n; i += fz.unit) {
+        size_t b;
+        if (fz.cut_in && --fz.cut_in == 0) {
+            fz.power = 0;
+            for (b = 0; b < fz.unit; b++) {
+                if (fz.cut_mode)
+                    r->unreadable[addr + i + b] = 1;
+                else
+                    r->data[addr + i + b] &= (uint8_t)(buf[i + b] | (0x5Au + 29u * b));
+            }
+            return -1;
+        }
+        for (b = 0; b < fz.unit; b++)
+            r->data[addr + i + b] &= buf[i + b];
+    }
+    return 0;
+}
+
+static void fz_dev(pala_flash_dev *dev, int which)
+{
+    dev->read = fz_read;
+    dev->program = fz_program;
+    dev->ctx = &fz.r[which];
+    dev->size = FZ_REGION;
+    dev->unit = fz.unit;
+}
+
+static struct {
+    uint8_t bytes[2 * FZ_REGION];
+    size_t len;
+} fz_out;
+
+static int fz_sink(void *ctx, const uint8_t *p, size_t n)
+{
+    (void)ctx;
+    if (n > sizeof fz_out.bytes - fz_out.len)
+        abort(); /* more records than the regions can hold */
+    memcpy(fz_out.bytes + fz_out.len, p, n);
+    fz_out.len += n;
+    return 0;
+}
+
+/* The records of both regions, older first, are one chain. */
+static void fz_check_whole(const pala_flash_info info[2])
+{
+    pala_flash_dev dev;
+    pala_verifier v;
+    int first = info[1].records && (!info[0].records || info[1].first_seq < info[0].first_seq);
+    int k, started = 0;
+    size_t at = 0;
+
+    if (info[0].records && info[1].records &&
+        info[first].last_seq + 1 != info[!first].first_seq)
+        abort(); /* records are missing between the regions */
+    fz_out.len = 0;
+    for (k = 0; k < 2; k++) {
+        fz_dev(&dev, k ? !first : first);
+        if (pala_flash_export(&dev, fz_sink, NULL) != PALA_OK)
+            abort();
+    }
+    while (at < fz_out.len) {
+        size_t hlen = 0;
+        uint32_t blen = 0;
+
+        if (fz_out.len - at < PALA_FIXED_HEADER_LEN ||
+            pala_record_extent(fz_out.bytes + at, &hlen, &blen) != PALA_OK ||
+            hlen + blen > fz_out.len - at)
+            abort(); /* the port exported something that is not a record */
+        if (!started) {
+            int genesis = (uint16_t)(fz_out.bytes[at + 8] | fz_out.bytes[at + 9] << 8) ==
+                          PALA_RT_GENESIS;
+            pala_verifier_init(&v, genesis ? NULL : fz_out.bytes + at + 36, NULL, NULL, NULL);
+            started = 1;
+        }
+        pala_verifier_step(&v, fz_out.bytes + at, hlen);
+        at += hlen + blen;
+    }
+    if (started && !pala_verifier_chain_ok(&v))
+        abort(); /* the port left a chain the verifier refuses */
+}
+
+static void drive_flash(const uint8_t *data, size_t size)
+{
+    static const uint8_t units[6] = {1, 2, 4, 8, 16, 32};
+    static pala_flash pf[2], work;
+    pala_flash_dev dev[2];
+    pala_flash_info info[2];
+    pala_record r;
+    uint8_t boot_id[16], body[72];
+    int use = 0, up = 0, damaged = 0, boots = 0;
+    int power_ups = 0;
+    size_t i;
+
+    if (size < 2)
+        return;
+    memset(&fz, 0, sizeof fz);
+    memset(fz.r[0].data, 0xFF, FZ_REGION);
+    memset(fz.r[1].data, 0xFF, FZ_REGION);
+    fz.unit = units[data[0] % 6];
+    fz.cut_mode = data[0] >> 7;
+    fz_dev(&dev[0], 0);
+    fz_dev(&dev[1], 1);
+    memset(body, 0x42, sizeof body);
+    memset(&r, 0, sizeof r);
+    r.record_type = PALA_RT_EVENT;
+
+    /* A power-up reads both regions several times over: a few of them
+     * per input keep an input to about a millisecond under sanitizers. */
+    for (i = 1; i < size && i < 48 && power_ups < 6; i++) {
+        uint8_t op = data[i] & 7, arg = data[i] >> 3;
+        int rc, prc0, prc1;
+
+        if (i == 1 || op == 4 || op == 5) {
+            /* a power-up */
+            power_ups++;
+            fz.power = 1;
+            fz.cut_in = 0;
+            up = 0;
+            prc0 = pala_flash_probe(&work, &dev[0], &info[0]);
+            prc1 = pala_flash_probe(&work, &dev[1], &info[1]);
+            if (!damaged && (prc0 != PALA_OK || prc1 != PALA_OK))
+                abort(); /* a region the port wrote is refused by the port */
+            if (prc0 != PALA_OK || prc1 != PALA_OK)
+                return;
+            if (!damaged)
+                fz_check_whole(info);
+            use = info[1].records && (!info[0].records || info[1].last_seq > info[0].last_seq);
+            memset(boot_id, ++boots, sizeof boot_id);
+            if (op == 4)
+                fz.cut_in = 1 + arg;
+            rc = pala_flash_open(&pf[use], &dev[use], boot_id, PALA_TIER_A, PALA_TIME_UNKNOWN,
+                                 1, 0);
+            if (rc == PALA_OK)
+                up = 1;
+            else if (!damaged && rc != PALA_E_SPACE && rc != PALA_E_SINK)
+                abort(); /* a log the port wrote cannot be gone on from */
+            continue;
+        }
+        if (!up)
+            continue; /* the power is off, or the log could not be opened */
+        if (op <= 3) {
+            r.monotonic_ns = 2 + i;
+            r.body = body;
+            r.body_len = (uint32_t)arg * 2u + op;
+            rc = pala_flash_write(&pf[use], &r, NULL);
+            if (rc == PALA_E_SPACE) {
+                rc = pala_flash_continue(&pf[!use], &dev[!use], &pf[use], arg, 2 + i, 0);
+                if (rc == PALA_OK)
+                    use = !use;
+            }
+            if (!fz.power)
+                up = 0;
+        } else if (op == 6) {
+            /* The other region has been read out and is erased. */
+            memset(&fz.r[!use], 0, sizeof fz.r[!use]);
+            memset(fz.r[!use].data, 0xFF, FZ_REGION);
+        } else if (op == 7) {
+            fz.r[arg & 1].data[(i * 131u + arg * 17u) % FZ_REGION] ^= (uint8_t)(1u << (arg % 8));
+            damaged = 1;
+        }
+    }
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     drive_verifier(data, size);
     drive_encoder(data, size);
     drive_profile(data, size);
     drive_recover(data, size);
+    drive_flash(data, size);
     return 0;
 }
 

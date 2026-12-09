@@ -404,11 +404,12 @@ def test_the_fuzz_harness_builds_and_a_short_run_finds_nothing(tmp_path: Path) -
     subprocess.run(
         [sys.executable, str(ROOT / "fuzz" / "make_pala_c_corpus.py"), str(corpus)], check=True
     )
-    assert len(list(corpus.iterdir())) == 4 + len(VECTORS["records"])
+    assert len(list(corpus.iterdir())) == 7 + len(VECTORS["records"])
     subprocess.run(
         [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-DPALA_FUZZ_STANDALONE",
-         f"-I{C / 'include'}", str(ROOT / "fuzz" / "fuzz_pala_c.c"),
-         str(C / "src" / "pala_core.c"), str(C / "src" / "pala_profile.c"), "-o", str(exe)],
+         f"-I{C / 'include'}", f"-I{C / 'ports'}", str(ROOT / "fuzz" / "fuzz_pala_c.c"),
+         str(C / "src" / "pala_core.c"), str(C / "src" / "pala_profile.c"),
+         str(C / "ports" / "pala_flash.c"), "-o", str(exe)],
         check=True,
     )
     done = subprocess.run(
@@ -807,8 +808,17 @@ def test_a_full_region_refuses_the_record_and_keeps_the_log(tool: Path, tmp_path
     decoded, _, result = _flash_export(tool, image, 8, out)
     assert result.chain_ok and len(decoded) == written + 1
     snapshot = image.read_bytes()
-    # A later power-up has no room for its BOOT: refused, and not one unit programmed.
-    assert _flash(tool, image, 8, 0xB2, 1) == ["rc -1 written 0 units 0 free 0"]
+    # Room is kept for two power-ups to say so in the chain; ordinary
+    # records may not use it.
+    for boot, found in ((0xB2, written + 1), (0xB3, written + 2)):
+        later = _flash(tool, image, 8, boot, 1)
+        assert later[0] == f"resumed found {found} torn 0 bad_slots 0"
+        assert later[1].startswith("rc -1 written 0 ")
+    decoded, _, result = _flash_export(tool, image, 8, out)
+    assert result.chain_ok and [d.record_type for d in decoded[-2:]] == [0x02, 0x02]
+    snapshot = image.read_bytes()
+    # After that a power-up is refused, and not one unit is programmed.
+    assert _flash(tool, image, 8, 0xB4, 1) == ["rc -1 written 0 units 0 free 0"]
     assert image.read_bytes() == snapshot
 
 
@@ -831,3 +841,172 @@ def test_a_record_changed_in_the_flash_is_refused(tool: Path, tmp_path: Path) ->
     image.write_bytes(bytes(data))
     assert _flash(tool, image, 8, 0xB2, 1) == ["rc -2 written 0 units 0 free 0"]
     assert image.read_bytes() == bytes(data)
+
+
+# ─── storage: two regions of flash used in turn ──────────────────────────
+#
+# A full region is followed by the next segment of the same chain in the
+# other region, opened by the inference profile's SEGMENT_CONTINUATION
+# (section 3.2). The full one is exported and erased; here the test does
+# both, as the integrator would.
+
+_TURN_SIZE = 4096
+_SEG = {"kind": 0x0001, "head": 0x0012, "index": 0x0013, "retention": 0x0014, "root": 0x0015}
+
+
+def _turn(tool: Path, image: Path, unit: int, boot: int, events: int,
+          cut_at: int = 0, cut_mode: int = 0, retention: int = 0) -> list[str]:
+    return _run(tool, "flashturn", str(image), str(_TURN_SIZE), str(unit), hex(boot),
+                str(events), str(cut_at), str(cut_mode), str(retention))
+
+
+def _turn_export(tool: Path, image: Path, unit: int, region: str, out: Path) -> bytes:
+    assert _run(tool, "flashturnexport", str(image), str(_TURN_SIZE), str(unit), region,
+                str(out)) == ["export 0"]
+    return out.read_bytes()
+
+
+def _erase(image: Path, unit: int, region: str) -> None:
+    """What the integrator does to a region whose records have left the device."""
+    lo = 0 if region == "a" else _TURN_SIZE
+    data = bytearray(image.read_bytes())
+    data[lo:lo + _TURN_SIZE] = b"\xff" * _TURN_SIZE
+    image.write_bytes(bytes(data))
+    for suffix in (".programmed", ".unreadable"):
+        side = Path(f"{image}{suffix}")
+        marks = bytearray(side.read_bytes())
+        marks[lo // unit:(lo + _TURN_SIZE) // unit] = bytes(_TURN_SIZE // unit)
+        side.write_bytes(bytes(marks))
+
+
+def _body_tlvs(body: bytes) -> dict[int, bytes]:
+    out, at = {}, 0
+    while at < len(body):
+        kind, size = int.from_bytes(body[at:at + 2], "little"), int.from_bytes(
+            body[at + 2:at + 4], "little")
+        out[kind] = body[at + 4:at + 4 + size]
+        at += 4 + size
+    return out
+
+
+def _whole(parts: list[bytes]):
+    records = [r for part in parts for r in iter_records(part)]
+    headers = [h for h, _ in records]
+    return headers, [b for _, b in records], verify_headers(headers)
+
+
+@pytest.mark.parametrize("unit", [1, 8, 32])
+def test_a_full_region_is_followed_by_the_next_segment_of_the_same_chain(
+    tool: Path, tmp_path: Path, unit: int
+) -> None:
+    from palimpsests.audit.pala.frontier import MerkleFrontier
+
+    image, out = tmp_path / "two.img", tmp_path / "out.pala"
+    first = _turn(tool, image, unit, 0xA1, 25, retention=31536000)
+    assert first[0].startswith("region a rc 0 records 0 ") and " blank 1 " in first[0]
+    assert first[2:4] == ["new a found 0", "continue in b rc 0"]
+    assert first[-1].startswith("rc 0 written 25 ") and first[-1].endswith(" turns 1 in b")
+
+    seg0 = _turn_export(tool, image, unit, "a", out)
+    seg1 = _turn_export(tool, image, unit, "b", out)
+    headers, bodies, result = _whole([seg0, seg1])
+    assert result.chain_ok and not result.violations and result.count == 27
+    n0 = len(list(iter_records(seg0)))
+
+    # The first record of the second region says what precedes it.
+    cut = Header.decode(headers[n0])
+    said = _body_tlvs(bodies[n0])
+    assert cut.record_type == 0x12 and cut.seq == n0 and cut.key_id == 0
+    assert list(said) == sorted(said) and said[_SEG["kind"]] == (11).to_bytes(2, "little")
+    assert said[_SEG["head"]] == cut.prev_hash == record_hash(headers[n0 - 1])
+    assert said[_SEG["index"]] == (1).to_bytes(4, "little")
+    assert said[_SEG["retention"]] == (31536000).to_bytes(8, "little")
+    tree = MerkleFrontier.from_record_hashes(record_hash(h) for h in headers[:n0])
+    assert said[_SEG["root"]] == tree.root()
+
+    # The second region alone: a chain taken up mid-stream, whole from there.
+    alone = [h for h, _ in iter_records(seg1)]
+    assert verify_headers(alone, start_prev=cut.prev_hash).chain_ok
+    assert not verify_headers(alone).chain_ok  # core section 4.2: its first record is no GENESIS
+
+    # The first region has left the device and is erased. A later power-up
+    # goes on in the second, fills it, and returns to the first: the root
+    # it states covers records this power-up never saw.
+    _erase(image, unit, "a")
+    more = 10 if unit == 32 else 20  # enough to fill the second region, not the first again
+    second = _turn(tool, image, unit, 0xB2, more)
+    assert second[0].startswith("region a rc 0 records 0 ") and " blank 1 " in second[0]
+    assert second[1].startswith(f"region b rc 0 records {27 - n0} first {n0} last 26 segment 1 ")
+    assert second[2] == f"resumed b found {27 - n0}"
+    assert second[-1].startswith(f"rc 0 written {more} ") and second[-1].endswith(" turns 1 in a")
+    seg1 = _turn_export(tool, image, unit, "b", out)
+    seg2 = _turn_export(tool, image, unit, "a", out)
+    headers, bodies, result = _whole([seg0, seg1, seg2])
+    assert result.chain_ok and not result.violations and result.count == 27 + more + 2
+    n1 = n0 + len(list(iter_records(seg1)))
+    said = _body_tlvs(bodies[n1])
+    assert said[_SEG["index"]] == (2).to_bytes(4, "little")
+    assert said[_SEG["head"]] == record_hash(headers[n1 - 1])
+    tree = MerkleFrontier.from_record_hashes(record_hash(h) for h in headers[:n1])
+    assert said[_SEG["root"]] == tree.root()
+    assert len({Header.decode(h).boot_id for h in headers}) == 2
+
+
+def test_the_other_region_is_not_written_over_while_it_holds_records(
+    tool: Path, tmp_path: Path
+) -> None:
+    image = tmp_path / "two.img"
+    _turn(tool, image, 8, 0xA1, 25)
+    snapshot = image.read_bytes()[:_TURN_SIZE]
+    # Region a was not erased: when b fills, there is nowhere to go.
+    stuck = _turn(tool, image, 8, 0xB2, 40)
+    assert "continue in a rc -2" in stuck and stuck[-1].startswith("rc -2 ")
+    assert image.read_bytes()[:_TURN_SIZE] == snapshot
+
+
+@pytest.mark.parametrize("cut_mode", [0, 1], ids=["bits-half-set", "unit-unreadable"])
+@pytest.mark.parametrize("unit", [4, 8, 32])
+def test_power_lost_at_any_step_of_the_move_to_the_next_region_loses_nothing(
+    tool: Path, tmp_path: Path, unit: int, cut_mode: int
+) -> None:
+    """A power-up fills what is left of one region, moves to the other and
+    writes there. The power is cut during every program unit of that in
+    turn. Each time the next power-up finds the newest records, goes on,
+    and the two regions together are one chain the Python verifier
+    accepts, with every earlier record as it was."""
+    base, out = tmp_path / "base.img", tmp_path / "out.pala"
+    # The first region with room for one more event, the second erased.
+    fits = 1
+    while _turn(tool, tmp_path / f"try{fits}.img", unit, 0xA1, fits)[-1].endswith(" turns 0 in a"):
+        fits += 1
+    assert _turn(tool, base, unit, 0xA1, fits - 2)[-1].endswith(" turns 0 in a")
+    prefix = _turn_export(tool, base, unit, "a", out)
+
+    probe = tmp_path / "probe.img"
+    _copy_image(base, probe)
+    whole = _turn(tool, probe, unit, 0xB2, 3)
+    assert "continue in b rc 0" in whole and whole[-1].startswith("rc 0 written 3 ")
+    units = int(whole[-1].split()[5])
+
+    seen = set()
+    for cut_at in range(1, units + 1):
+        image = tmp_path / "cut.img"
+        _copy_image(base, image)
+        cut = _turn(tool, image, unit, 0xB2, 3, cut_at, cut_mode)
+        assert not cut[-1].startswith("rc 0 "), (cut_at, cut)
+        again = _turn(tool, image, unit, 0xC3, 3)
+        assert again[-1].startswith("rc 0 written 3 "), (cut_at, again)
+        seen.add(again[2].split()[1])  # the region the next power-up opened
+        a = _turn_export(tool, image, unit, "a", out)
+        b = _turn_export(tool, image, unit, "b", out)
+        headers, bodies, result = _whole([a, b])
+        assert result.chain_ok and not result.violations, cut_at
+        assert a[: len(prefix)] == prefix, cut_at
+        decoded = [Header.decode(h) for h in headers]
+        assert [d.seq for d in decoded] == list(range(len(decoded))), cut_at
+        first_b = len(list(iter_records(a)))
+        assert _body_tlvs(bodies[first_b])[_SEG["kind"]] == (11).to_bytes(2, "little"), cut_at
+        assert bodies[-1] == b"event 2 of boot 0xc3"
+    # the cuts fell before the move was complete, and after it
+    assert seen == {"a", "b"}
+
