@@ -233,4 +233,50 @@ pala_anchor_state pala_verifier_anchor(const pala_verifier *v, uint64_t *lag);
 int pala_record_extent(const uint8_t *fixed_header, size_t *header_len,
                        uint32_t *body_len);
 
+/* ---- recovery ------------------------------------------------------- */
+
+/* After a restart a device knows nothing but what its storage holds. This
+ * walks the log from the start, finds where the last complete record
+ * ends, and gives what pala_writer_resume needs. A record cut short by a
+ * loss of power is a torn tail: it is reported, with the length to cut
+ * the log back to, and it is not a defect of the chain. */
+
+/* Read n bytes at offset off; return 0 when all n were read. */
+typedef int (*pala_read_at)(void *ctx, uint64_t off, uint8_t *buf, size_t n);
+
+typedef struct {
+    uint64_t valid_bytes; /* the log is sound up to here: cut it to this length */
+    uint64_t count;       /* complete records */
+    uint64_t last_seq;    /* seq of the last complete record; unset when count is 0 */
+    uint8_t head[32];     /* its record hash */
+    uint8_t torn;         /* an incomplete record follows valid_bytes: cut it */
+    uint8_t unparseable;  /* what follows valid_bytes is not a record: do not cut */
+    uint8_t chain_ok;     /* the complete records pass section 7.1 */
+    uint8_t body_ok;      /* every stored body matches its body_digest */
+    uint64_t bad_body_seq; /* the first record whose body does not, when body_ok is 0 */
+} pala_recovery;
+
+/* size is the length of the log in bytes. scratch must hold the largest
+ * header in the log and is also the buffer bodies are read through; at
+ * least PALA_FIXED_HEADER_LEN bytes. v may be NULL; if given it has been
+ * initialised by the caller, receives every complete header, and can
+ * then answer the anchor question.
+ *
+ * Bytes after the last complete record that do not begin as a record
+ * does are not a torn tail either: they are reported as unparseable and
+ * are not to be cut away, or a damaged first header would be an excuse
+ * to erase a whole log.
+ *
+ * Only a record that is not all there is a torn tail. A record of the
+ * right length whose body does not match its digest is kept and counted,
+ * wherever it is: it may be a write the power cut, and it may be a
+ * change made later, and cutting it away would destroy the evidence of
+ * either. Its header still links, so the chain goes on past it; body_ok
+ * and bad_body_seq say that it is there.
+ *
+ * Returns PALA_E_SPACE when a header does not fit scratch, PALA_E_SINK
+ * when storage could not be read, otherwise PALA_OK. */
+int pala_recover(pala_read_at read, void *ctx, uint64_t size, uint8_t *scratch,
+                 size_t scratch_cap, pala_verifier *v, pala_recovery *out);
+
 #endif
