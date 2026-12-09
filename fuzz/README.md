@@ -103,3 +103,36 @@ python fuzz/fuzz_state_blob.py path/to/crash-<sha>
 Linux only, Python 3.11 pinned: Atheris bundles libFuzzer, ships wheels for
 Linux alone, and trails CPython releases. The job sits outside the CI
 matrix precisely so those constraints do not leak into it.
+
+## The C core (`fuzz_pala_c.c`)
+
+A second target, for the code in [`embedded/c`](../embedded/c): the
+verifier, which takes headers from storage that anyone may have written,
+and the encoder.
+
+| Driven with | Held to |
+|---|---|
+| arbitrary bytes cut into headers of arbitrary lengths, with and without an anchor and a starting hash, each header in an allocation of exactly its size | no read outside the bytes given (the sanitizers report it) |
+| a header built from the input, with up to eight TLVs | the length written is the length promised; `pala_record_extent` finds the same length; the verifier does not call the header malformed; a buffer one byte too small is refused and left untouched |
+
+The verifier's *verdict* is not asserted here. That is the job of
+`tests/test_embedded_c.py`, which compares it with the Python verifier.
+
+```bash
+clang -g -O1 -fsanitize=fuzzer,address,undefined -Iembedded/c/include \
+    fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c -o fuzz_pala_c
+python fuzz/make_pala_c_corpus.py corpus     # seeds, from the frozen vectors
+./fuzz_pala_c corpus -runs=200000 -max_len=4096
+```
+
+Without a fuzzer runtime, `-DPALA_FUZZ_STANDALONE` builds the same harness
+with a `main` that runs generated inputs:
+
+```bash
+gcc -g -O1 -fsanitize=address,undefined -DPALA_FUZZ_STANDALONE \
+    -Iembedded/c/include fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c -o fuzz_pala_c
+./fuzz_pala_c 300000 corpus/*
+```
+
+In CI the job `pala-c` of the same workflow builds it with the runner's
+clang: 200 000 runs on every push and pull request, 15 minutes nightly.
