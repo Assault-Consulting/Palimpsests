@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nav2 audit trail: log navigation goals and steps</title>
+<meta name="description" content="Log every Nav2 navigation goal with its planning and path-following steps in a tamper-evident log. No change to Nav2; run with the loopback simulator." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/nav2-navigation-audit-trail/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="Nav2 audit trail: log navigation goals and steps" />
+<meta property="og:description" content="Log every Nav2 navigation goal with its planning and path-following steps in a tamper-evident log. No change to Nav2; run with the loopback simulator." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/nav2-navigation-audit-trail/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="Nav2 audit trail: log navigation goals and steps" />
+<meta name="twitter:description" content="Log every Nav2 navigation goal with its planning and path-following steps in a tamper-evident log. No change to Nav2; run with the loopback simulator." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/nav2-navigation-audit-trail/#article",
+      "headline": "Keep an audit trail of where a Nav2 robot was sent and what it did",
+      "description": "Record every navigation goal a Nav2 robot receives, and the planning and path-following steps the navigator runs for it, in a log that shows any later change. Nothing in Nav2 is modified.",
+      "url": "https://palimpsests.dev/runbook/nav2-navigation-audit-trail/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/nav2-navigation-audit-trail/",
+      "datePublished": "2026-12-09",
+      "dateModified": "2026-12-09",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Keep an audit trail of where a Nav2 robot was sent and what it did",
+          "item": "https://palimpsests.dev/runbook/nav2-navigation-audit-trail/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Record what an AI agent does · updated <time datetime="2026-12-09">9 December 2026</time></span>
+<h1 class="display">Keep an audit trail of where a Nav2 robot was sent and what it did</h1>
+<p class="lede">Record every navigation goal a Nav2 robot receives, and the planning and path-following steps the navigator runs for it, in a log that shows any later change. Nothing in Nav2 is modified.</p>
+<p>A robot that navigates with Nav2 takes a goal — go to this pose — and breaks it into steps of its own: compute a path, follow the path, recover if something goes wrong. Each of those is a ROS 2 action. After an incident the questions are: where was the robot sent, what did the navigator decide to do about it, and where did it stop succeeding?</p>
+<p>This page records the goal and the navigator's own steps in one log, without changing anything in Nav2. It uses the simulator that ships with Nav2, so you can try it with no robot.</p>
+<h2 id="you-need">You need</h2>
+<ul>
+  <li>ROS 2 with Nav2 and its bringup package. This page was run on Lyrical Luth with Nav2 1.5.2.</li>
+  <li>Python 3.11 or newer for the server that keeps the log.</li>
+  <li>Two files from <a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/integrations/ros2">the ROS 2 integration</a>: <code>pala_action_observer.py</code> and <code>pala_action_reporter.py</code>. The first is enough on its own.</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<h3 id="1-start-the-server-that-keeps-the-log">1. Start the server that keeps the log</h3>
+<pre><code>pip install 'palimpsests[serve]'
+export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1
+export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+palimpsests serve</code></pre>
+<h3 id="2-start-nav2-and-the-observer">2. Start Nav2 and the observer</h3>
+<p>In a shell where ROS 2 is set up:</p>
+<pre><code>ros2 launch nav2_bringup tb3_loopback_simulation_launch.py use_rviz:=False headless:=True</code></pre>
+<p>In another, with the same key set:</p>
+<pre><code>export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+python pala_action_observer.py /navigate_to_pose /compute_path_to_pose /follow_path /spin /backup /wait</code></pre>
+<p>The observer listens to the status each action server publishes. <code>/navigate_to_pose</code> is the goal given to the robot. The others are what the navigator calls on its own: the planner, the controller and three recovery behaviours.</p>
+<h3 id="3-send-goals">3. Send goals</h3>
+<p>Send goals any way you already do. For this page a small commander sent three, through the reporting client so that its own account is in the log too: one to a pose the robot reached, one that was cancelled two seconds in, and one to a pose far outside the map.</p>
+<pre><code>commander: goal (-1.0, -0.5) status 4
+commander: goal (1.5, 0.5) status 5
+commander: goal (100.0, 100.0) status 6</code></pre>
+<p>The third result came back with Nav2's own reason: <code>GridBasedplugin failed to plan … "Goal Coordinates of(100.000000, 100.000000) was outside bounds"</code>.</p>
+<h3 id="4-read-the-log">4. Read the log</h3>
+<p>Stop the server with Ctrl+C, then:</p>
+<pre><code>palimpsests pala verify ~/.config/palimpsests/serve.pala
+palimpsests pala export ~/.config/palimpsests/serve.pala | grep '"kind_name":"TOOL_'</code></pre>
+<pre><code>consistency: 26 records, chain intact</code></pre>
+<p>The first goal, trimmed to the fields that matter:</p>
+<pre><code>seq 3   TOOL_CALL    /navigate_to_pose        the commander's own report
+seq 4   TOOL_CALL    /navigate_to_pose        the observer: the navigator accepted a goal
+seq 5   TOOL_CALL    /compute_path_to_pose    the navigator asked the planner for a path
+seq 6   TOOL_CALL    /follow_path             the navigator gave the path to the controller
+seq 7   TOOL_RESULT  ref_seq 5   outcome ok
+seq 8   TOOL_RESULT  ref_seq 6   outcome ok
+seq 9   TOOL_RESULT  ref_seq 3   outcome ok
+seq 10  TOOL_RESULT  ref_seq 4   outcome ok</code></pre>
+<p>The cancelled goal: the path was computed, following it was cancelled, and so was the goal.</p>
+<pre><code>seq 13  TOOL_CALL    /compute_path_to_pose
+seq 14  TOOL_CALL    /follow_path
+seq 15  TOOL_RESULT  ref_seq 13  outcome ok
+seq 17  TOOL_RESULT  ref_seq 14  outcome cancelled
+seq 19  TOOL_RESULT  ref_seq 12  outcome cancelled</code></pre>
+<p>The goal outside the map: the planner failed, nothing was given to the controller, and the goal ended in error.</p>
+<pre><code>seq 20  TOOL_CALL    /navigate_to_pose
+seq 21  TOOL_CALL    /compute_path_to_pose
+seq 22  TOOL_RESULT  ref_seq 21  outcome error
+seq 24  TOOL_RESULT  ref_seq 20  outcome error</code></pre>
+<p>That last block is the answer to "where did it stop succeeding": at planning, before the robot was asked to move.</p>
+<h3 id="5-check-a-goal-against-the-log">5. Check a goal against the log</h3>
+<p>The commander's record commits to the goal itself. To show that record 3 was the goal to (-1.0, -0.5), write the goal exactly as it was reported and ask:</p>
+<pre><code>palimpsests pala payload-check ~/.config/palimpsests/serve.pala --seq 3 --value goal.json</code></pre>
+<pre><code>MATCH: the record at seq 3 commits to this value (keyed digest)</code></pre>
+<p>With <code>y</code> changed from -0.5 to -0.6 in the file:</p>
+<pre><code>MISMATCH: the record at seq 3 does not commit to this value under this key</code></pre>
+<p>The observer's records commit to a goal's id only: it does not see where the robot was sent.</p>
+<h2 id="what-it-does-not-do">What it does not do</h2>
+<ul>
+  <li><b>It does not tie the steps to the goal.</b> Planning and path-following follow the goal in the log, in order; no record says "this path was computed for that goal". With one goal at a time the order is enough. With several robots or overlapping goals it is not.</li>
+  <li><b>It does not tie the commander's record to the observer's.</b> Records 3 and 4 above are two accounts of one goal, from two parties. Nothing in the log says so but their order.</li>
+  <li><b>The observer sees ids and statuses, not content.</b> The path that was computed, the velocities sent to the wheels and the reason for a failure are not in its records. The reason above came from the commander's result.</li>
+  <li><b>It records actions only.</b> A navigator's decisions that are not actions — which branch of its behaviour tree ran, a costmap update, a parameter change — leave no record.</li>
+  <li><b>It is not part of the control loop and not a safety function.</b></li>
+  <li><b>It was run in a simulator that moves the robot exactly as commanded.</b> No sensors, no obstacles, no physics, no real robot; the recovery behaviours were watched and were not triggered.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>9 December 2026: palimpsests 0.16.1 from PyPI; ROS 2 Lyrical Luth and Nav2 1.5.2 from the RoboStack conda channel (Python 3.14, rmw_fastrtps_cpp), Ubuntu 24.04; the TurtleBot 3 loopback simulation of <code>nav2_bringup</code>, headless. Three goals as on this page; the outputs shown are from that run.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/integrations/ros2">The observer, the reporting client and their limits</a></li>
+  <li><a href="https://palimpsests.dev/runbook/ros2-action-audit-trail/">The same for one action, step by step</a></li>
+  <li><a href="https://docs.nav2.org/">Nav2 documentation</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/ros2-action-audit-trail/">Keep an audit trail of the goals sent to a ROS 2 robot</a> — One file beside the node that commands the robot, and every action goal and how it ended lands in a log that cannot be changed without the change showing.</li>
+  <li><a href="/runbook/prove-what-an-ai-agent-did/">Prove what an AI agent did, one action at a time</a> — Show another person that the agent called a tool with exactly these arguments, by handing over that one action and a key for it. Nothing else in the log is opened.</li>
+  <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

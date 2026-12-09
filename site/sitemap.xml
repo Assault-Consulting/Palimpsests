@@ -121,6 +121,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://palimpsests.dev/runbook/nav2-navigation-audit-trail/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://palimpsests.dev/runbook/detect-log-tampering/</loc>
     <lastmod>2026-12-04</lastmod>
     <changefreq>monthly</changefreq>
