@@ -62,8 +62,9 @@ jobs:
         if: matrix.language == 'c-cpp'
         run: |
           gcc -std=c99 -Iembedded/c/include -c embedded/c/src/pala_core.c -o /tmp/pala_core.o
+          gcc -std=c99 -Iembedded/c/include -c embedded/c/src/pala_profile.c -o /tmp/pala_profile.o
           gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Iembedded/c/include \
-              embedded/c/tools/pala_tool.c /tmp/pala_core.o -o /tmp/pala_tool
+              embedded/c/tools/pala_tool.c /tmp/pala_core.o /tmp/pala_profile.o -o /tmp/pala_tool
           gcc -std=c99 -Iembedded/c/include \
               embedded/c/examples/posix_file.c /tmp/pala_core.o -o /tmp/posix_file
 

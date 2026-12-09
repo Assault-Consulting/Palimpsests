@@ -4,6 +4,7 @@
  * A host-side driver for the tests: it lets a script feed field values
  * to the C encoder and writer and read back bytes. Not for a device. */
 #include "pala_core.h"
+#include "pala_profile.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -333,6 +334,211 @@ static int cmd_scan(const char *path)
     return 0;
 }
 
+/* A hex argument, with "-" for no bytes. */
+static int arg_hex(const char *s, uint8_t *out, size_t cap, size_t *n)
+{
+    if (!strcmp(s, "-")) {
+        *n = 0;
+        return 0;
+    }
+    return unhex(s, out, cap, n);
+}
+
+/* payload argument: none | plain:HEX | keyed:KEY_ID:HEX */
+static int arg_payload(const char *s, pala_payload *p)
+{
+    size_t k;
+    memset(p, 0, sizeof *p);
+    if (!strcmp(s, "none"))
+        return 0;
+    if (!strncmp(s, "plain:", 6)) {
+        p->form = PALA_PAYLOAD_PLAIN;
+        return unhex(s + 6, p->digest, 32, &k) || k != 32;
+    }
+    if (!strncmp(s, "keyed:", 6)) {
+        char *end;
+        p->form = PALA_PAYLOAD_KEYED;
+        p->key_id = (uint32_t)strtoul(s + 6, &end, 0);
+        return *end != ':' || unhex(end + 1, p->digest, 32, &k) || k != 32;
+    }
+    return 1;
+}
+
+static int cmd_profile(int argc, char **argv)
+{
+    static uint8_t a[1 << 16], b[1 << 16];
+    uint8_t out[32], c[64];
+    size_t na, nb, nc;
+
+    if (argc == 4 && !strcmp(argv[1], "hmac")) {
+        if (arg_hex(argv[2], a, sizeof a, &na) || arg_hex(argv[3], b, sizeof b, &nb))
+            return 2;
+        pala_hmac_sha256(a, na, b, nb, out);
+        puthex(out, 32);
+        return 0;
+    }
+    if (argc == 6 && !strcmp(argv[1], "reckey")) {
+        if (unhex(argv[2], a, 32, &na) || na != 32 || unhex(argv[4], b, 16, &nb) || nb != 16)
+            return 2;
+        pala_payload_record_key(a, strtoull(argv[3], NULL, 0), b,
+                                (uint16_t)strtoul(argv[5], NULL, 0), out);
+        puthex(out, 32);
+        return 0;
+    }
+    if (argc == 4 && !strcmp(argv[1], "keyed")) {
+        if (unhex(argv[2], a, 32, &na) || na != 32 || unhex(argv[3], b, 32, &nb) || nb != 32)
+            return 2;
+        pala_payload_keyed_digest(a, b, out);
+        puthex(out, 32);
+        return 0;
+    }
+    if (argc == 5 && !strcmp(argv[1], "check")) {
+        if (unhex(argv[2], a, 32, &na) || na != 32 || arg_hex(argv[3], c, sizeof c, &nc) ||
+            unhex(argv[4], b, 32, &nb) || nb != 32)
+            return 2;
+        printf("%d\n", pala_payload_check(a, c, nc, b));
+        return 0;
+    }
+    if (argc >= 2 && !strcmp(argv[1], "merkle")) {
+        pala_merkle m;
+        int i;
+        pala_merkle_init(&m);
+        for (i = 2; i < argc; i++) {
+            if (arg_hex(argv[i], a, sizeof a, &na) || pala_merkle_add(&m, a, na) != PALA_OK)
+                return 2;
+            if (i % 3 == 0) /* a root taken in the middle must not disturb the rest */
+                pala_merkle_root(&m, out);
+        }
+        pala_merkle_root(&m, out);
+        puthex(out, 32);
+        return 0;
+    }
+    if (argc == 7 && !strcmp(argv[1], "toolcall")) {
+        pala_body body;
+        pala_payload p;
+        int rc;
+        /* toolcall NAME PAYLOAD DETAIL|- SOURCE CAP */
+        if (arg_payload(argv[3], &p))
+            return 2;
+        pala_body_init(&body, a, (size_t)strtoul(argv[6], NULL, 0));
+        rc = pala_inference_tool_call(&body, argv[2], strlen(argv[2]), &p,
+                                      strcmp(argv[4], "-") ? argv[4] : NULL,
+                                      strcmp(argv[4], "-") ? strlen(argv[4]) : 0,
+                                      (uint16_t)strtoul(argv[5], NULL, 0));
+        printf("%d\n", rc);
+        if (rc == PALA_OK)
+            puthex(a, body.len);
+        return 0;
+    }
+    if (argc == 8 && !strcmp(argv[1], "toolresult")) {
+        pala_body body;
+        pala_payload p;
+        int rc;
+        /* toolresult CALL_SEQ CALL_HASH OUTCOME PAYLOAD SOURCE CAP */
+        if (unhex(argv[3], b, 32, &nb) || nb != 32 || arg_payload(argv[5], &p))
+            return 2;
+        pala_body_init(&body, a, (size_t)strtoul(argv[7], NULL, 0));
+        rc = pala_inference_tool_result(&body, strtoull(argv[2], NULL, 0), b,
+                                        (uint16_t)strtoul(argv[4], NULL, 0), &p,
+                                        (uint16_t)strtoul(argv[6], NULL, 0));
+        printf("%d\n", rc);
+        if (rc == PALA_OK)
+            puthex(a, body.len);
+        return 0;
+    }
+    return -1;
+}
+
+/* machine PATH SEGMENT_KEY ARGS_DIGEST RESULT_DIGEST: what a controller
+ * would write for one command and its outcome, with keyed digests, then
+ * one MERKLE record over three sensor frames. */
+static int cmd_machine(const char *path, const char *khex, const char *ahex, const char *rhex)
+{
+    static const uint8_t role[] = "brain";
+    static const uint8_t frames[3][4] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}};
+    uint8_t K[32], args[32], result[32], rk[32], boot[16], scratch[256], buf[256];
+    uint8_t call_hash[32], root[32], count_le[4] = {3, 0, 0, 0};
+    pala_writer w;
+    pala_record r;
+    pala_body body;
+    pala_payload p;
+    pala_merkle m;
+    pala_tlv tlvs[2];
+    uint64_t call_seq;
+    size_t k;
+    int i;
+    FILE *f = fopen(path, "wb");
+
+    if (!f || unhex(khex, K, 32, &k) || k != 32 || unhex(ahex, args, 32, &k) || k != 32 ||
+        unhex(rhex, result, 32, &k) || k != 32)
+        return 2;
+    memset(boot, 0xC3, 16);
+    tlvs[0].type = 0x0001; /* ORIGIN_ROLE */
+    tlvs[0].len = 5;
+    tlvs[0].value = role;
+    if (pala_writer_begin(&w, file_sink, f, scratch, sizeof scratch, boot, PALA_TIER_A,
+                          PALA_TIME_UNKNOWN))
+        return 1;
+    memset(&r, 0, sizeof r);
+    r.record_type = PALA_RT_GENESIS;
+    r.monotonic_ns = 10;
+    if (pala_write(&w, &r, NULL))
+        return 1;
+
+    /* The record key is of the record about to be written: its seq is
+     * the writer's next seq. */
+    memset(&p, 0, sizeof p);
+    p.form = PALA_PAYLOAD_KEYED;
+    p.key_id = 7;
+    pala_payload_record_key(K, w.seq, boot, PALA_RT_EVENT, rk);
+    pala_payload_keyed_digest(rk, args, p.digest);
+    pala_body_init(&body, buf, sizeof buf);
+    if (pala_inference_tool_call(&body, "gripper.close", 13, &p, NULL, 0,
+                                 PALA_SOURCE_PARSED_FROM_WIRE))
+        return 1;
+    r.record_type = PALA_RT_EVENT;
+    r.monotonic_ns = 20;
+    r.tlvs = tlvs;
+    r.tlv_count = 1;
+    r.body = buf;
+    r.body_len = (uint32_t)body.len;
+    call_seq = w.seq;
+    if (pala_write(&w, &r, call_hash))
+        return 1;
+
+    pala_payload_record_key(K, w.seq, boot, PALA_RT_EVENT, rk);
+    pala_payload_keyed_digest(rk, result, p.digest);
+    pala_body_init(&body, buf, sizeof buf);
+    if (pala_inference_tool_result(&body, call_seq, call_hash, PALA_OUTCOME_OK, &p,
+                                   PALA_SOURCE_PARSED_FROM_WIRE))
+        return 1;
+    r.monotonic_ns = 30;
+    r.body_len = (uint32_t)body.len;
+    if (pala_write(&w, &r, NULL))
+        return 1;
+
+    pala_merkle_init(&m);
+    for (i = 0; i < 3; i++)
+        pala_merkle_add(&m, frames[i], 4);
+    pala_merkle_root(&m, root);
+    tlvs[0].type = 0x0011; /* MERKLE_TREE_HASH */
+    tlvs[0].len = 32;
+    tlvs[0].value = root;
+    tlvs[1].type = 0x0012; /* MERKLE_LEAF_COUNT */
+    tlvs[1].len = 4;
+    tlvs[1].value = count_le;
+    memset(&r, 0, sizeof r);
+    r.record_type = PALA_RT_MERKLE;
+    r.monotonic_ns = 40;
+    r.tlvs = tlvs;
+    r.tlv_count = 2;
+    if (pala_write(&w, &r, NULL))
+        return 1;
+    fclose(f);
+    printf("%llu\n", (unsigned long long)call_seq);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "sha256")) {
@@ -355,6 +561,13 @@ int main(int argc, char **argv)
         return cmd_verify(argv[2], argv[3], argv[4]);
     if (argc == 3 && !strcmp(argv[1], "scan"))
         return cmd_scan(argv[2]);
+    if (argc == 6 && !strcmp(argv[1], "machine"))
+        return cmd_machine(argv[2], argv[3], argv[4], argv[5]);
+    if (argc >= 2) {
+        int rc = cmd_profile(argc, argv);
+        if (rc >= 0)
+            return rc;
+    }
     fprintf(stderr, "usage: pala_tool sha256 HEX | encode k=v ... | chain PATH | rules |\n       verify FILE ANCHOR|- START|- | scan FILE\n");
     return 2;
 }

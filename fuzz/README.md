@@ -115,12 +115,15 @@ and the encoder.
 | arbitrary bytes cut into headers of arbitrary lengths, with and without an anchor and a starting hash, each header in an allocation of exactly its size | no read outside the bytes given (the sanitizers report it) |
 | a header built from the input, with up to eight TLVs | the length written is the length promised; `pala_record_extent` finds the same length; the verifier does not call the header malformed; a buffer one byte too small is refused and left untouched |
 
+| a tool event body built into a buffer of a size the input chooses; a record key of a length the input chooses; a Merkle tree over pieces of the input | an accepted body fits its buffer and parses as TLVs to its last byte; only a 32-byte record key is accepted; the tree never refuses a leaf it has room for |
+
 The verifier's *verdict* is not asserted here. That is the job of
 `tests/test_embedded_c.py`, which compares it with the Python verifier.
 
 ```bash
 clang -g -O1 -fsanitize=fuzzer,address,undefined -Iembedded/c/include \
-    fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c -o fuzz_pala_c
+    fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
+    embedded/c/src/pala_profile.c -o fuzz_pala_c
 python fuzz/make_pala_c_corpus.py corpus     # seeds, from the frozen vectors
 ./fuzz_pala_c corpus -runs=200000 -max_len=4096
 ```
@@ -130,7 +133,8 @@ with a `main` that runs generated inputs:
 
 ```bash
 gcc -g -O1 -fsanitize=address,undefined -DPALA_FUZZ_STANDALONE \
-    -Iembedded/c/include fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c -o fuzz_pala_c
+    -Iembedded/c/include fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
+    embedded/c/src/pala_profile.c -o fuzz_pala_c
 ./fuzz_pala_c 300000 corpus/*
 ```
 

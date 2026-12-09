@@ -17,6 +17,7 @@ machine decided, with one verifier for all of it.
 |---|---|
 | `include/pala_core.h` | the whole interface |
 | `src/pala_core.c` | SHA-256, header encoding, the writer, the verifier |
+| `include/pala_profile.h`, `src/pala_profile.c` | what a profile adds: record bodies, tool events, keyed payload digests, the Merkle tree hash |
 | `examples/posix_file.c` | a new chain in a file, three records |
 | `tools/pala_tool.c` | host-side driver the tests use; not for a device |
 
@@ -44,6 +45,20 @@ machine decided, with one verifier for all of it.
 - Finds the next record in a container from the frozen fields alone, so
   a device walks a log without reading a body.
 
+The profile layer, which a device links only if it uses it:
+
+- Builds a record body of TLVs in the caller's buffer.
+- Builds the body of a tool call and of its result as the inference
+  profile lays them out: the name, the outcome, who says so, and the
+  digest of the arguments or the result, unkeyed or keyed.
+- Derives the key of one record from a segment key and computes the keyed
+  digest (inference profile, section 12), so that a log read without the
+  key gives no way to test a guessed value; and checks a disclosed record
+  key against a record, refusing any key that is not exactly 32 bytes.
+- Computes the Merkle tree hash of section 4.3 one leaf at a time, with
+  one hash of state per level: thirty frame digests a second become one
+  `MERKLE` record.
+
 Every record type of the core is available; what a body or a header TLV
 means is the business of a profile (`docs/specs/pala-1/profiles/`).
 
@@ -56,8 +71,16 @@ means is the business of a profile (`docs/specs/pala-1/profiles/`).
   and decryption, are not here.
 - **No Merkle proofs, no witness receipts.** Existence in time is not
   checked on the device.
-- **No profile helpers.** Event bodies of the inference profile, keyed
-  payload digests and `MERKLE` records are assembled by the caller.
+- **Only the tool events of the inference profile.** The other event
+  kinds, and the bodies of the robotics profile (`AGGREGATE`, `SAFETY`,
+  `SHED`), are assembled by the caller with the body builder.
+- **No canonical JSON.** A digest is taken over 32 bytes the caller
+  supplies. On a device that is the SHA-256 of the value's bytes; a value
+  another party must reproduce as JSON has to be canonicalised elsewhere.
+- **No key storage.** Where the segment key lives, and its destruction,
+  are the integrator's. Nothing here writes a key anywhere.
+- **No Merkle proofs.** The root is computed; inclusion and consistency
+  proofs are not.
 - **No encryption.** A body is stored as given: encrypt it first and set
   `key_id`, with the nonce and associated data of section 4.4.
 - **No storage port.** The integrator writes the function that makes
@@ -71,15 +94,15 @@ means is the business of a profile (`docs/specs/pala-1/profiles/`).
 
 `src/pala_core.c` at `-Os`, text section, 9 December 2026:
 
-| Target | Compiler | Bytes |
-|---|---|---|
-| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 3481 |
-| Cortex-M4 | clang 22.1.8 | 3149 |
-| RISC-V 32 | clang 22.1.8 | 4801 |
-| x86-64 | gcc 13.3 | 4544 |
+| Target | Compiler | Core | Profile layer |
+|---|---|---|---|
+| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 3481 | 1628 |
+| Cortex-M4 | clang 22.1.8 | 3149 | 1698 |
+| RISC-V 32 | clang 22.1.8 | 4801 | 2658 |
 
-That is the writer and the verifier together; a linker that drops unused
-functions leaves less in a device that only writes.
+The core is the writer and the verifier together; a linker that drops
+unused functions leaves less in a device that only writes. A Merkle tree
+in progress takes 512 bytes for up to 65535 leaves (`PALA_MERKLE_LEVELS`).
 
 The writer's state is under 100 bytes. One write is estimated, not measured, at about 600 bytes of
 stack, most of it SHA-256's message schedule, plus the caller's buffer
@@ -105,5 +128,17 @@ with gcc and with clang:
   declared lengths — the C verifier and the reference report the same
   breaks, gaps, violations, uninterpretable records, head and anchor
   answer;
+- every record key and all 54 keyed digests of
+  `payload-keyed-digest-vectors.json` are reproduced, and its eight
+  disclosures are decided as it says: one match, five mismatches, two
+  keys of the wrong length refused;
+- the body of every tool event in `inference-vectors.json` — ten records,
+  both digest forms, all three sources — is reproduced byte for byte;
+- the Merkle root equals the reference's for every tree of 0 to 33
+  leaves and several larger, and for the thirty leaves of the core
+  vectors;
+- a chain written as a controller would write it, with keyed digests and
+  a `MERKLE` record, is read by the Python reader, which finds the keyed
+  form and confirms a disclosure of each record with the record's key;
 - with gcc the whole file runs a second time with everything built under
   the address and undefined-behaviour sanitizers.

@@ -3,7 +3,8 @@
  *
  * libFuzzer harness for the C core in embedded/c.
  *
- * Two things are driven with the same input.
+ * Three things are driven with the same input; the third, the profile
+ * layer, is described where it is.
  *
  * The verifier takes headers from anywhere, so it is fed arbitrary bytes
  * cut into headers of arbitrary lengths, with and without an anchor and a
@@ -18,13 +19,15 @@
  * too small is refused and left untouched.
  *
  *   clang -g -O1 -fsanitize=fuzzer,address,undefined -Iembedded/c/include \
- *       fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c -o fuzz_pala_c
+ *       fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
+ *       embedded/c/src/pala_profile.c -o fuzz_pala_c
  *
  * With -DPALA_FUZZ_STANDALONE it builds without libFuzzer and runs a fixed
  * number of generated inputs, for a machine that has sanitizers but no
  * fuzzer runtime.
  */
 #include "pala_core.h"
+#include "pala_profile.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -156,10 +159,88 @@ static void drive_encoder(const uint8_t *data, size_t size)
     (void)sentinel;
 }
 
+/* The profile layer: a tool event body into a buffer of a size the input
+ * chooses, and a Merkle tree over pieces of the input. A body that was
+ * accepted fits its buffer and parses as TLVs to its last byte. */
+static void drive_profile(const uint8_t *data, size_t size)
+{
+    pala_body body;
+    pala_payload p;
+    pala_merkle m;
+    uint8_t root[32], key[32];
+    uint8_t *buf;
+    size_t cap, name_len, detail_len, off;
+    int rc;
+
+    if (size < 72)
+        return;
+    cap = (size_t)data[0] | (size_t)(data[1] & 1) << 8;
+    name_len = data[2] % 80;
+    detail_len = data[3];
+    memset(&p, 0, sizeof p);
+    p.form = (pala_payload_form)(data[4] % 3);
+    p.key_id = data[5];
+    memcpy(p.digest, data + 8, 32);
+    memcpy(key, data + 40, 32);
+    off = 72;
+    if (name_len > size - off)
+        name_len = size - off;
+    if (detail_len > size - off - name_len)
+        detail_len = size - off - name_len;
+
+    buf = (uint8_t *)malloc(cap ? cap : 1);
+    if (!buf)
+        return;
+    pala_body_init(&body, buf, cap);
+    if (data[6] & 1)
+        rc = pala_inference_tool_call(&body, (const char *)data + off, name_len, &p,
+                                      detail_len ? (const char *)data + off + name_len : NULL,
+                                      detail_len, (uint16_t)(data[7] % 4));
+    else
+        rc = pala_inference_tool_result(&body, 7, key, (uint16_t)(data[7] % 6), &p,
+                                        (uint16_t)(data[6] >> 1 & 3));
+    if (rc == PALA_OK) {
+        size_t at = 0;
+        if (body.len > cap)
+            abort();
+        while (at < body.len) {
+            size_t n;
+            if (body.len - at < 4)
+                abort();
+            n = (size_t)buf[at + 2] | (size_t)buf[at + 3] << 8;
+            at += 4;
+            if (n > body.len - at)
+                abort();
+            at += n;
+        }
+    }
+    free(buf);
+
+    pala_payload_record_key(key, 9, data + 8, PALA_RT_EVENT, root);
+    if (pala_payload_check(p.digest, root, 32, data + 40) < 0)
+        abort(); /* a 32-byte key is never refused */
+    if (pala_payload_check(p.digest, root, (size_t)data[5], data + 40) != PALA_E_ARG &&
+        data[5] != 32)
+        abort(); /* any other length always is */
+
+    /* At most forty leaves: enough for every shape of a small tree, and
+     * a run stays a matter of seconds. */
+    pala_merkle_init(&m);
+    for (off = 72; off < size && m.count < 40; off += 1 + (size_t)(data[off] % 9)) {
+        size_t n = (size_t)(data[off] % 9);
+        if (n > size - off - 1)
+            n = size - off - 1;
+        if (pala_merkle_add(&m, data + off + 1, n) != PALA_OK)
+            abort();
+        pala_merkle_root(&m, root);
+    }
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     drive_verifier(data, size);
     drive_encoder(data, size);
+    drive_profile(data, size);
     return 0;
 }
 

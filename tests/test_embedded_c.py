@@ -69,9 +69,15 @@ def tool(tmp_path_factory: pytest.TempPathFactory) -> Path:
          "-o", str(core)],
         check=True,
     )
+    profile = out.with_name("pala_profile.o")
+    subprocess.run(
+        [cc, *STRICT, "-Os", *sanitize, include, "-c", str(C / "src" / "pala_profile.c"),
+         "-o", str(profile)],
+        check=True,
+    )
     subprocess.run(
         [cc, "-std=c99", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror", *sanitize,
-         include, str(C / "tools" / "pala_tool.c"), str(core), "-o", str(out)],
+         include, str(C / "tools" / "pala_tool.c"), str(core), str(profile), "-o", str(out)],
         check=True,
     )
     return out
@@ -153,8 +159,14 @@ def test_the_writer_refuses_what_the_format_forbids(tool: Path) -> None:
 
 
 def test_the_core_asks_nothing_of_the_platform_but_three_memory_functions() -> None:
-    source = (C / "src" / "pala_core.c").read_text(encoding="utf-8")
-    header = (C / "include" / "pala_core.h").read_text(encoding="utf-8")
+    source = "".join(
+        (C / "src" / name).read_text(encoding="utf-8")
+        for name in ("pala_core.c", "pala_profile.c")
+    )
+    header = "".join(
+        (C / "include" / name).read_text(encoding="utf-8")
+        for name in ("pala_core.h", "pala_profile.h")
+    )
     assert set(re.findall(r"#include <([^>]+)>", source + header)) == {
         "stddef.h", "stdint.h", "string.h",
     }
@@ -378,7 +390,7 @@ def test_the_fuzz_harness_builds_and_a_short_run_finds_nothing(tmp_path: Path) -
     subprocess.run(
         [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-DPALA_FUZZ_STANDALONE",
          f"-I{C / 'include'}", str(ROOT / "fuzz" / "fuzz_pala_c.c"),
-         str(C / "src" / "pala_core.c"), "-o", str(exe)],
+         str(C / "src" / "pala_core.c"), str(C / "src" / "pala_profile.c"), "-o", str(exe)],
         check=True,
     )
     done = subprocess.run(
@@ -386,3 +398,166 @@ def test_the_fuzz_harness_builds_and_a_short_run_finds_nothing(tmp_path: Path) -
         check=True, capture_output=True, text=True,
     )
     assert done.stdout == "20000 inputs, no finding\n"
+
+
+# ─── the profile layer ───────────────────────────────────────────────────
+
+_PROFILES = ROOT / "docs" / "specs" / "pala-1" / "profiles"
+KEYED = json.loads((_PROFILES / "payload-keyed-digest-vectors.json").read_text(encoding="utf-8"))
+INFERENCE = json.loads((_PROFILES / "inference-vectors.json").read_text(encoding="utf-8"))
+_SEGMENT_KEYS = {k["id"]: k["key_hex"] for k in KEYED["segment_keys"]}
+_CONTEXTS = {c["id"]: c for c in KEYED["contexts"]}
+_TOOL_RECORDS = [
+    r for r in INFERENCE["records"]
+    if INFERENCE["semantics"].get(str(r["seq"]), {}).get("kind") in (8, 9)
+]
+
+
+@pytest.mark.parametrize("key_len", [0, 1, 31, 32, 63, 64, 65, 200])
+def test_hmac_agrees_with_the_standard_library(tool: Path, key_len: int) -> None:
+    import hmac
+
+    key = bytes((i * 5 + 1) % 256 for i in range(key_len))
+    for msg_len in (0, 1, 55, 64, 119, 300):
+        msg = bytes((i * 3 + 7) % 256 for i in range(msg_len))
+        assert _run(tool, "hmac", key.hex() or "-", msg.hex() or "-") == [
+            hmac.new(key, msg, hashlib.sha256).hexdigest()
+        ]
+
+
+def test_every_record_key_of_the_vectors_is_derived(tool: Path) -> None:
+    derived = 0
+    for context in KEYED["contexts"]:
+        for key_id, expected in context["record_key_hex"].items():
+            assert _run(
+                tool, "reckey", _SEGMENT_KEYS[key_id], str(context["seq"]),
+                context["boot_id_hex"], context["record_type"],
+            ) == [expected]
+            derived += 1
+    assert derived == len(KEYED["contexts"]) * len(_SEGMENT_KEYS)
+
+
+def test_every_keyed_digest_of_the_vectors_is_reproduced(tool: Path) -> None:
+    assert len(KEYED["cases"]) == KEYED["counts"]["cases"] == 54
+    for case in KEYED["cases"]:
+        record_key = _CONTEXTS[case["context"]]["record_key_hex"][case["segment_key"]]
+        assert _run(tool, "keyed", record_key, case["sha256"]) == [case["keyed_digest"]]
+
+
+@pytest.mark.parametrize("disclosure", KEYED["disclosures"], ids=lambda d: d["id"])
+def test_a_disclosure_is_decided_as_the_vectors_say(tool: Path, disclosure: dict) -> None:
+    answer = {"match": "1", "mismatch": "0", "refused": "-4"}[disclosure["expect"]]
+    assert _run(
+        tool, "check", disclosure["record_digest"], disclosure["record_key_hex"],
+        disclosure["sha256"],
+    ) == [answer]
+
+
+def test_the_merkle_root_is_the_reference_root_for_every_small_tree(tool: Path) -> None:
+    from palimpsests.audit.pala.merkle import merkle_root
+
+    leaves = [bytes((i * 11 + j) % 256 for j in range(i % 7)) for i in range(70)]
+    for n in (*range(0, 34), 63, 64, 65, 70):
+        assert _run(tool, "merkle", *[x.hex() or "-" for x in leaves[:n]]) == [
+            merkle_root(leaves[:n]).hex()
+        ]
+    frozen = VECTORS["merkle"]
+    assert len(frozen["leaves"]) == frozen["leaf_count"] == 30
+    assert _run(tool, "merkle", *frozen["leaves"]) == [frozen["tree_hash"]]
+
+
+def _tlvs(body_hex: str) -> dict[int, bytes]:
+    from palimpsests.audit.pala.codec import decode_tlvs
+
+    return dict(decode_tlvs(bytes.fromhex(body_hex)))
+
+
+def _payload_arg(tlvs: dict[int, bytes]) -> str:
+    if 0x000D in tlvs:
+        return f"plain:{tlvs[0x000D].hex()}"
+    if 0x001B in tlvs:
+        return f"keyed:{int.from_bytes(tlvs[0x001C], 'little')}:{tlvs[0x001B].hex()}"
+    return "none"
+
+
+@pytest.mark.parametrize("record", _TOOL_RECORDS, ids=lambda r: r["label"])
+def test_every_tool_event_body_of_the_inference_vectors_is_reproduced(
+    tool: Path, record: dict
+) -> None:
+    tlvs = _tlvs(record["body_hex"])
+    source = str(int.from_bytes(tlvs.get(0x0011, b"\x00\x00"), "little"))
+    if int.from_bytes(tlvs[0x0001], "little") == 8:
+        detail = tlvs[0x0004].decode() if 0x0004 in tlvs else "-"
+        out = _run(tool, "toolcall", tlvs[0x000C].decode(), _payload_arg(tlvs), detail,
+                   source, "256")
+    else:
+        out = _run(tool, "toolresult", str(int.from_bytes(tlvs[0x0008], "little")),
+                   tlvs[0x0009].hex(), str(int.from_bytes(tlvs[0x000E], "little")),
+                   _payload_arg(tlvs), source, "256")
+    assert out == ["0", record["body_hex"]]
+
+
+def test_the_tool_records_of_the_vectors_cover_both_digest_forms_and_every_source() -> None:
+    seen = [_tlvs(r["body_hex"]) for r in _TOOL_RECORDS]
+    assert len(seen) == 10
+    assert any(0x000D in t for t in seen) and any(0x001B in t for t in seen)
+    assert {int.from_bytes(t.get(0x0011, b"\x00\x00"), "little") for t in seen} == {0, 1, 2}
+
+
+def test_a_tool_event_the_profile_does_not_allow_is_refused(tool: Path) -> None:
+    digest, ref = "11" * 32, "22" * 32
+    refused = [
+        ("toolcall", "x" * 65, "none", "-", "0", "256"),          # name over 64 bytes
+        ("toolcall", "t", "none", "d" * 201, "0", "256"),         # detail over 200 bytes
+        ("toolcall", "t", "none", "-", "3", "256"),               # a source that does not exist
+        ("toolcall", "t", f"keyed:0:{digest}", "-", "0", "256"),  # a keyed digest under key 0
+        ("toolresult", "5", ref, "5", "none", "0", "256"),        # an outcome that does not exist
+        ("toolresult", "5", ref, "0", f"keyed:0:{digest}", "0", "256"),
+    ]
+    for args in refused:
+        assert _run(tool, *args) == ["-4"], args
+    # A buffer one byte short of the body is refused, not overrun.
+    whole = _run(tool, "toolcall", "mail.send", f"plain:{digest}", "note", "1", "256")
+    size = len(whole[1]) // 2
+    assert _run(tool, "toolcall", "mail.send", f"plain:{digest}", "note", "1", str(size)) == whole
+    assert _run(tool, "toolcall", "mail.send", f"plain:{digest}", "note", "1",
+                str(size - 1)) == ["-1"]
+
+
+def test_a_chain_from_a_controller_is_read_and_disclosed_by_the_python_reader(
+    tool: Path, tmp_path: Path
+) -> None:
+    from palimpsests.audit.pala.codec import RT_EVENT, RT_MERKLE, decode_tlvs
+    from palimpsests.audit.pala.merkle import merkle_root
+    from palimpsests.audit.payload_keys import check_disclosure, record_key
+    from palimpsests.audit.reader import AuditReader, decode_payload_digest
+
+    segment_key = bytes(range(64, 96))
+    args, result = hashlib.sha256(b'{"force":12}').digest(), hashlib.sha256(b"closed").digest()
+    path = tmp_path / "machine.pala"
+    (call_seq,) = _run(tool, "machine", str(path), segment_key.hex(), args.hex(), result.hex())
+
+    headers = [h for h, _ in iter_records(path.read_bytes())]
+    assert verify_headers(headers).chain_ok
+    with AuditReader.open(path) as reader:
+        records = list(reader.records())
+    views = {r.seq: v for r in records if (v := decode_payload_digest(r))}
+    assert sorted(views) == [1, 2] and int(call_seq) == 1
+    boot_id = Header.decode(headers[1]).boot_id
+    for seq, value in ((1, args), (2, result)):
+        view = views[seq]
+        assert (view.form, view.key_id, view.problem) == ("keyed", 7, None)
+        key = record_key(segment_key, seq, boot_id, RT_EVENT)
+        assert check_disclosure(view.digest, key, value)
+        assert not check_disclosure(view.digest, key, hashlib.sha256(b"other").digest())
+    # The key of the call does not open the result.
+    assert not check_disclosure(
+        views[2].digest, record_key(segment_key, 1, boot_id, RT_EVENT), result
+    )
+
+    merkle = Header.decode(headers[3])
+    assert merkle.record_type == RT_MERKLE
+    tlvs = dict(decode_tlvs(headers[3][156:]))
+    assert tlvs[0x0011] == merkle_root([bytes([1, 2, 3, 4]), bytes([5, 6, 7, 8]),
+                                        bytes([9, 10, 11, 12])])
+    assert int.from_bytes(tlvs[0x0012], "little") == 3
