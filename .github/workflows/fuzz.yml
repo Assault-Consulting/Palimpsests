@@ -104,7 +104,7 @@ jobs:
           clang -std=c99 -g -O1 -Wall -Wextra -Werror \
               -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all \
               -Iembedded/c/include fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
-              -o /tmp/fuzz_pala_c
+              embedded/c/src/pala_profile.c -o /tmp/fuzz_pala_c
 
       - name: Fuzz the C verifier and encoder
         env:
