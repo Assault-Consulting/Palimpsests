@@ -170,7 +170,7 @@
   <li><b>How did it end?</b> Reached, failed, cancelled, or nobody knows.</li>
   <li><b>Is this the record that was written at the time?</b> A bag is a file. A file can be edited or replaced, and nothing in it shows that.</li>
 </ul>
-<p>An audit trail is a second, small record that answers those three. It does not replace the bag. It stands beside it.</p>
+<p>An audit trail is a second, small record that answers those three. It does not replace the bag. It stands beside it, and it can hold the bag to account: <a href="https://palimpsests.dev/runbook/rosbag-integrity/">show that a rosbag was not changed after it was recorded</a>.</p>
 <h2 id="what-goes-on-the-record">What goes on the record</h2>
 <p>For each goal, two records: the goal and its end.</p>
 <ul>
@@ -208,6 +208,7 @@
 <ul>
   <li><b>A wrapper around the action client</b>: ROS 2 Lyrical Luth, turtlesim, headless. Two goals, then a third with the commanding code killed half way.</li>
   <li><b>A watcher beside the action server</b>: turtlesim, then Nav2 1.5.2 with its loopback simulation of a TurtleBot 3. Three navigation goals: one reached, one cancelled, one outside the map. The log holds each goal and the navigator's own planning and path-following steps.</li>
+  <li><b>A bag put on the record</b>: a bag recorded with <code>ros2 bag record</code> while two goals ran, its files listed with their digests in the same log as the goals. One bit flipped in the bag afterwards showed.</li>
   <li><b>The C code</b>: built with gcc and clang on Linux and compiled for Cortex-M0, M4 and M7. It reproduces the published test vectors byte for byte. Its storage for raw flash was run on a simulator that cuts the power during every program step.</li>
 </ul>
 <p>Not run: a real robot, a board, MoveIt 2, more than one middleware, more than one robot at a time. Each page above says the same about itself.</p>
