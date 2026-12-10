@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Robot audit trail: tamper-evident logs for ROS 2</title>
+<meta name="description" content="A log of what a robot was told to do and how it ended, checkable offline without reading its content. Run with ROS 2 and Nav2 in simulation. Open source." />
+<link rel="canonical" href="https://palimpsests.dev/robot-audit-trail/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="Robot audit trail: tamper-evident logs for ROS 2" />
+<meta property="og:description" content="A log of what a robot was told to do and how it ended, checkable offline without reading its content. Run with ROS 2 and Nav2 in simulation. Open source." />
+<meta property="og:url" content="https://palimpsests.dev/robot-audit-trail/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="Robot audit trail: tamper-evident logs for ROS 2" />
+<meta name="twitter:description" content="A log of what a robot was told to do and how it ended, checkable offline without reading its content. Run with ROS 2 and Nav2 in simulation. Open source." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/robot-audit-trail/#article",
+      "headline": "An audit trail for robots and autonomous machines",
+      "description": "A robot's bag keeps what flowed through it. An audit trail is the small record beside it that someone outside the team can check: what the machine was told to do, by whom, and how it ended.",
+      "url": "https://palimpsests.dev/robot-audit-trail/",
+      "inLanguage": "en",
+      "dateModified": "2026-12-10",
+      "author": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/#website"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Audit trail for robots",
+          "item": "https://palimpsests.dev/robot-audit-trail/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://palimpsests.dev/robot-audit-trail/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does this replace rosbag?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. A bag keeps what flowed through the robot and is what the team replays. This log keeps what the robot was told to do and how it ended, in a form someone else can check. They answer different questions and are kept side by side."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it need a network connection?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The log is written on the machine and checked from the file alone, on any computer, with no connection. A link is needed only to keep a copy of the latest fingerprint somewhere else, and that can wait until one exists."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can someone who holds the log read where the robot was sent?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. What was asked is stored as a keyed fingerprint, and the key stays with you. They can check that the log is whole and in order. To show them one goal, you give its content and that record's key."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Has it been run on a real robot?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. It was run with ROS 2 and Nav2 in simulation, and the C code on Linux and on a flash simulator. Nothing on this page was run on a robot or on a board."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it make a machine conform to the EU Machinery Regulation?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. It is a log whose changes show and that anyone can check. It is not a safety component and has not been assessed against the Regulation."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / Audit trail for robots</p>
+<span class="eyebrow">Robots · audit trail</span>
+<h1 class="display">An audit trail for robots and autonomous machines</h1>
+<p class="lede">A robot&#x27;s bag keeps what flowed through it. An audit trail is the small record beside it that someone outside the team can check: what the machine was told to do, by whom, and how it ended.</p>
+<p class="updated">Updated <time datetime="2026-12-10">10 December 2026</time></p>
+<h2 id="the-question-a-bag-does-not-answer">The question a bag does not answer</h2>
+<p>A robot on ROS 2 already records a great deal. A bag holds the camera frames, the scans, the velocity commands. When something goes wrong, the team replays it and finds out what happened.</p>
+<p>A bag is written for the team. It does not answer three questions that someone outside the team asks.</p>
+<ul>
+  <li><b>What was the machine told to do, and by which code?</b> A goal is a decision. In a bag it is one message among millions.</li>
+  <li><b>How did it end?</b> Reached, failed, cancelled, or nobody knows.</li>
+  <li><b>Is this the record that was written at the time?</b> A bag is a file. A file can be edited or replaced, and nothing in it shows that.</li>
+</ul>
+<p>An audit trail is a second, small record that answers those three. It does not replace the bag. It stands beside it.</p>
+<h2 id="what-goes-on-the-record">What goes on the record</h2>
+<p>For each goal, two records: the goal and its end.</p>
+<ul>
+  <li><b>The goal</b>: which action, and a fingerprint of what was asked.</li>
+  <li><b>The end</b>: <code>ok</code>, <code>error</code> with the reason the commanding code was given, or <code>cancelled</code>. In the released version <code>cancelled</code> also closes a goal whose end nobody reported before the log was closed; read it there as "nobody said how this ended".</li>
+  <li><b>Who says so</b>: a record is marked with its source. The code that sent the goal and a watcher beside the action server are two parties, and their records are kept apart.</li>
+  <li><b>When</b>: a counter that always runs, and the date together with how far the clock can be believed.</li>
+  <li><b>The order</b>: every record carries a fingerprint of the one before it. Records cannot be removed, inserted or reordered without the fingerprints breaking.</li>
+</ul>
+<p>The contents are not stored. What was asked goes in as a keyed fingerprint. The key stays with you. To prove one goal later you hand over its content and that record's key, and nothing else is revealed. See <a href="https://palimpsests.dev/verify-without-reading/">verify without reading</a>.</p>
+<h2 id="three-places-to-keep-the-log">Three places to keep the log</h2>
+<p><b>In the code that sends goals.</b> A wrapper around the ROS 2 action client reports each goal before it is sent and its result when it comes. The record commits to the goal itself: where the robot was sent, not only that it was sent somewhere.</p>
+<ul>
+  <li><a href="https://palimpsests.dev/runbook/ros2-action-audit-trail/">Record the goals a ROS 2 robot was given</a></li>
+</ul>
+<p><b>Beside the action server.</b> A separate node watches the status topic every action server publishes. No code that sends goals is changed, and goals from any sender are recorded, including the navigator's own internal steps. It sees a goal's id and how it ended, not its content.</p>
+<ul>
+  <li><a href="https://palimpsests.dev/runbook/nav2-navigation-audit-trail/">Record where a Nav2 robot was sent, and how it got there</a></li>
+</ul>
+<p><b>In the controller itself.</b> The same record format written by C code with no heap and no operating system, about 4 KB on a Cortex-M, to a file or straight to flash. A controller that keeps its own log needs no computer beside it and no link to anything.</p>
+<ul>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/embedded/c">The C code, its tests and its limits</a></li>
+</ul>
+<p>The first two use the released package. The third is in the repository and has not been run on a board.</p>
+<h2 id="without-a-network">Without a network</h2>
+<p>For software in a data centre, a lost connection is a fault. For a machine it is an ordinary way to work, and sometimes the only one.</p>
+<p>So nothing here depends on a service being reachable.</p>
+<ul>
+  <li><b>Writing</b> needs the machine and its storage. The log is a file, or a region of flash.</li>
+  <li><b>Checking</b> needs the file and a published format. It runs on a laptop with no connection, without your software, your account or your key.</li>
+  <li><b>A clock that cannot be trusted is recorded as such.</b> A machine with no time source says so in every record. It does not guess.</li>
+</ul>
+<p>What does need a second party is proof that the end of the log was not cut off: a copy of the latest fingerprint kept where the owner of the log cannot change it. That copy can be made whenever a link exists. The log does not wait for it.</p>
+<h2 id="what-has-been-run-and-on-what">What has been run, and on what</h2>
+<ul>
+  <li><b>A wrapper around the action client</b>: ROS 2 Lyrical Luth, turtlesim, headless. Two goals, then a third with the commanding code killed half way.</li>
+  <li><b>A watcher beside the action server</b>: turtlesim, then Nav2 1.5.2 with its loopback simulation of a TurtleBot 3. Three navigation goals: one reached, one cancelled, one outside the map. The log holds each goal and the navigator's own planning and path-following steps.</li>
+  <li><b>The C code</b>: built with gcc and clang on Linux and compiled for Cortex-M0, M4 and M7. It reproduces the published test vectors byte for byte. Its storage for raw flash was run on a simulator that cuts the power during every program step.</li>
+</ul>
+<p>Not run: a real robot, a board, MoveIt 2, more than one middleware, more than one robot at a time. Each page above says the same about itself.</p>
+<h2 id="what-eu-rules-ask-a-machine-to-record">What EU rules ask a machine to record</h2>
+<p>Regulation (EU) 2023/1230 on machinery applies from January 2027. Its Annex III asks for records, in three places.</p>
+<ul>
+  <li><b>Section 1.1.9</b>: the machine is to collect evidence of a legitimate or illegitimate intervention in its software, or of a modification of the software or its configuration.</li>
+  <li><b>Section 1.2.1 (f)</b>: a tracing log of data generated in relation to an intervention, and of the versions of safety software uploaded after the machine was placed on the market, enabled for five years after the upload.</li>
+  <li><b>Section 1.2.1, for control systems whose behaviour or logic is fully or partly self-evolving and that are designed to operate with varying levels of autonomy</b>: recording of data on the safety-related decision-making process of software-based safety systems, retained for one year after its collection.</li>
+</ul>
+<p>The two records of section 1.2.1 are there, in the Regulation's words, exclusively to demonstrate the conformity of the machine, on a reasoned request from a competent national authority. The text is <a href="https://eur-lex.europa.eu/eli/reg/2023/1230/oj">on EUR-Lex</a>.</p>
+<p>This log is not that record. It is not a safety component, and it has not been assessed against the Regulation or any harmonised standard. What it has is one property any such record is better for: a change to it shows, and the check needs no key and no trust in whoever kept it. Whether a requirement applies to your machine, and how you meet it, is for you and your conformity assessment.</p>
+<h2 id="what-it-is-not">What it is not</h2>
+<ul>
+  <li><b>Not a replacement for the bag.</b> It holds no sensor data and no messages. It is two records for each goal.</li>
+  <li><b>Not part of the control loop and not a safety function.</b> Nothing in the machine waits for it to decide what to do.</li>
+  <li><b>Not proof that the machine did what was reported.</b> A result of <code>ok</code> is a report that the action server said so.</li>
+  <li><b>Not proof that everything was reported.</b> A goal sent by code that reports nothing leaves no record with the wrapper. The watcher sees it, as an id and a status.</li>
+  <li><b>Not compliance.</b> A trail is evidence you can hand over. Meeting an obligation is still yours to do.</li>
+</ul>
+<h2 id="read-next">Read next</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/notes/robot-audit-trail-ros2/">An audit trail for a robot, in plain words</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/docs/specs/pala-1/profiles/robotics.md">The robotics profile of the record format</a></li>
+  <li><a href="https://palimpsests.dev/pala-1/">PALA-1: the record format</a></li>
+  <li><a href="https://palimpsests.dev/runbook/detect-log-tampering/">Check a log for tampering</a></li>
+  <li><a href="https://palimpsests.dev/ai-agent-audit-trail/">An audit trail for AI agents</a></li>
+</ul>
+<h2 id="questions">Questions</h2>
+<h3 id="does-this-replace-rosbag">Does this replace rosbag?</h3>
+<p>No. A bag keeps what flowed through the robot and is what the team replays. This log keeps what the robot was told to do and how it ended, in a form someone else can check. They answer different questions and are kept side by side.</p>
+<h3 id="does-it-need-a-network-connection">Does it need a network connection?</h3>
+<p>No. The log is written on the machine and checked from the file alone, on any computer, with no connection. A link is needed only to keep a copy of the latest fingerprint somewhere else, and that can wait until one exists.</p>
+<h3 id="can-someone-who-holds-the-log-read-where-the-robot-was-sent">Can someone who holds the log read where the robot was sent?</h3>
+<p>No. What was asked is stored as a keyed fingerprint, and the key stays with you. They can check that the log is whole and in order. To show them one goal, you give its content and that record's key.</p>
+<h3 id="has-it-been-run-on-a-real-robot">Has it been run on a real robot?</h3>
+<p>No. It was run with ROS 2 and Nav2 in simulation, and the C code on Linux and on a flash simulator. Nothing on this page was run on a robot or on a board.</p>
+<h3 id="does-it-make-a-machine-conform-to-the-eu-machinery-regulation">Does it make a machine conform to the EU Machinery Regulation?</h3>
+<p>No. It is a log whose changes show and that anyone can check. It is not a safety component and has not been assessed against the Regulation.</p>
+<div class="related">
+  <a class="btn" href="/integrations/">Integrations →</a>
+  <a class="btn" href="/runbook/">Runbook →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

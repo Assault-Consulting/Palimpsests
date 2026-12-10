@@ -29,6 +29,7 @@ Palimpsests is honest about scope: it supplies the runtime primitives that speci
 - [EU AI Act Article 12](https://palimpsests.dev/eu-ai-act-article-12/): what Articles 12, 19, 26(6) and 99 ask, when they apply, and what a tamper-evident local log does and does not cover. Not legal advice.
 - [Air-gapped](https://palimpsests.dev/air-gapped/): inference and the audit log on hardware you control, time without a trusted clock, anchors without a network, measured numbers and what is not claimed.
 - [An audit trail for AI agents](https://palimpsests.dev/ai-agent-audit-trail/): what an agent does that is worth recording, what makes a log an audit trail, what goes on the record, three ways to connect an agent, and what the trail does not prove.
+- [An audit trail for robots and autonomous machines](https://palimpsests.dev/robot-audit-trail/): what a bag does not answer, what goes on the record, three places to keep the log (the commanding code, a watcher beside the action server, the controller itself), working without a network, what was run with ROS 2 and Nav2 in simulation and what was not, and what the EU Machinery Regulation asks a machine to record.
 - [Integrations](https://palimpsests.dev/integrations/): tool calls from Claude Code, Codex, OpenTelemetry GenAI spans, LiteLLM, MCP and OpenCode on the chain, marked as reported by the client, with what each result can show (ok, error or unobserved), each adapter's status and its limits.
 
 <!-- runbook:start -->
