@@ -60,7 +60,7 @@ It is a small example of why robots are a harder audience than software. A wrong
 
 ## Why look at this now
 
-Robots are getting planners that decide for themselves which goal to send next, often with a language model in the loop. "Why did it do that?" is becoming a question people outside the engineering team will ask, and rules for machinery in the EU change on 20 January 2027, when Regulation (EU) 2023/1230 starts to apply. We have not yet read its recording requirements closely enough to summarise them, and will write that up separately.
+Robots are getting planners that decide for themselves which goal to send next, often with a language model in the loop. "Why did it do that?" is becoming a question people outside the engineering team will ask, and rules for machinery in the EU change in January 2027, when Regulation (EU) 2023/1230 starts to apply. What it asks a machine to record is summarised on the page [an audit trail for robots and autonomous machines](https://palimpsests.dev/robot-audit-trail/).
 
 What we can say today is narrower: a ROS 2 action fits a tamper-evident log without changing either, and it took one file.
 

@@ -170,6 +170,7 @@ Use the reporting client when you need the log to commit to the goal itself. Use
 
 ## Reference
 
+- [An audit trail for robots and autonomous machines](https://palimpsests.dev/robot-audit-trail/)
 - [The reporting client and its notes](https://github.com/Assault-Consulting/Palimpsests/tree/main/integrations/ros2)
 - [How to log what an AI agent did, from your own code](https://palimpsests.dev/runbook/how-to-log-what-an-ai-agent-did/)
 - [The server's reporting routes, field by field](https://github.com/Assault-Consulting/Palimpsests/blob/v0.16.1/docs/SERVE-SURFACE.md)

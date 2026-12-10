@@ -322,7 +322,7 @@ def test_pages_written_in_markdown_are_built_listed_and_dated() -> None:
 
     module = _load()
     docs = module.load_doc_pages(ROOT / "pages")
-    assert [d.slug for d in docs] == ["ai-agent-audit-trail"]
+    assert [d.slug for d in docs] == ["ai-agent-audit-trail", "robot-audit-trail"]
     sitemap = (ROOT / "site" / "sitemap.xml").read_text(encoding="utf-8")
     llms = (ROOT / "site" / "llms.txt").read_text(encoding="utf-8")
     for doc in docs:

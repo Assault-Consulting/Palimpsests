@@ -142,6 +142,7 @@ The observer's records commit to a goal's id only: it does not see where the rob
 
 ## Reference
 
+- [An audit trail for robots and autonomous machines](https://palimpsests.dev/robot-audit-trail/)
 - [The observer, the reporting client and their limits](https://github.com/Assault-Consulting/Palimpsests/tree/main/integrations/ros2)
 - [The same for one action, step by step](https://palimpsests.dev/runbook/ros2-action-audit-trail/)
 - [Nav2 documentation](https://docs.nav2.org/)
