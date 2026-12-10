@@ -37,6 +37,22 @@ from clients that report nothing. Run together, a chain holds two pairs
 for one goal, one from each party, and nothing but their order says they
 are about the same goal.
 
+## Parameters and their changes
+
+`pala_param_observer.py` is a node of its own. For each node it is given
+it reads the parameters as they are when it starts and reports them as
+`<node>/parameters`; from then on it reports every message about that
+node on `/parameter_events` as `<node>/parameter_event`, with what was
+declared, changed and removed and the node's own time of the change.
+Each is one `TOOL_CALL` / `TOOL_RESULT` pair; the chain commits to the
+values and holds none of them. With `--keep DIR` the reported values are
+written to `DIR/<seq>.json` for `palimpsests pala payload-check`.
+
+A change that cannot be reported is kept and tried again every second,
+before any later one. It does not know who made a change: ROS 2 does not
+say. Steps and the run:
+<https://palimpsests.dev/runbook/ros2-parameter-changes/>.
+
 ## A bag on the same record
 
 `pala_bag_digest.py` lists a closed bag's files with their sizes and

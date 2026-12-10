@@ -190,6 +190,10 @@
 <ul>
   <li><a href="https://palimpsests.dev/runbook/nav2-navigation-audit-trail/">Record where a Nav2 robot was sent, and how it got there</a></li>
 </ul>
+<p>The same kind of watcher records what a node's parameters were at the start and every change to them after: a limit or a gain changed while the robot ran.</p>
+<ul>
+  <li><a href="https://palimpsests.dev/runbook/ros2-parameter-changes/">Record every change to a ROS 2 node's parameters</a></li>
+</ul>
 <p><b>In the controller itself.</b> The same record format written by C code with no heap and no operating system, about 4 KB on a Cortex-M, to a file or straight to flash. A controller that keeps its own log needs no computer beside it and no link to anything.</p>
 <ul>
   <li><a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/embedded/c">The C code, its tests and its limits</a></li>
@@ -208,6 +212,7 @@
 <ul>
   <li><b>A wrapper around the action client</b>: ROS 2 Lyrical Luth, turtlesim, headless. Two goals, then a third with the commanding code killed half way.</li>
   <li><b>A watcher beside the action server</b>: turtlesim, then Nav2 1.5.2 with its loopback simulation of a TurtleBot 3. Three navigation goals: one reached, one cancelled, one outside the map. The log holds each goal and the navigator's own planning and path-following steps.</li>
+  <li><b>A watcher on parameter changes</b>: turtlesim. The node's parameters at the start, then two changes made by another node; and the same two changes made while the server that keeps the log was stopped, recorded when it came back.</li>
   <li><b>A bag put on the record</b>: a bag recorded with <code>ros2 bag record</code> while two goals ran, its files listed with their digests in the same log as the goals. One bit flipped in the bag afterwards showed.</li>
   <li><b>The C code</b>: built with gcc and clang on Linux and compiled for Cortex-M0, M4 and M7. It reproduces the published test vectors byte for byte. Its storage for raw flash was run on a simulator that cuts the power during every program step.</li>
 </ul>
