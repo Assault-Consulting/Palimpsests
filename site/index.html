@@ -293,6 +293,36 @@
   <a class="more" href="/integrations/">All integrations, with setup and limits →</a>
 </section>
 
+<section class="blk wrap" id="robots">
+  <div class="blk__head" data-reveal>
+    <span class="eyebrow">For machines that act without a network</span>
+    <h2 class="display">An audit trail for robots and autonomous machines</h2>
+    <p>A robot&rsquo;s bag keeps what flowed through it. This is the small record beside it that someone outside the team can check: what the machine was told to do, by whom, and how it ended. It is written on the machine and checked from the file alone, with no connection and no key. Run with ROS 2 and Nav2 in simulation; not yet on a real robot or a board.</p>
+  </div>
+
+  <div class="prov">
+    <div class="prov__item" data-reveal>
+      <h3><a href="/runbook/ros2-action-audit-trail/">ROS 2 actions</a> · <span class="mono">goals and results</span></h3>
+      <p>A wrapper around the action client, or a watcher beside the action server that changes no code. Nav2&rsquo;s own planning steps land on the same log.</p>
+    </div>
+    <div class="prov__item" data-reveal>
+      <h3><a href="/runbook/ros2-parameter-changes/">Parameters</a> · <span class="mono">/parameter_events</span></h3>
+      <p>A node&rsquo;s parameters at the start and every change after: a limit or a gain changed while the robot ran.</p>
+    </div>
+    <div class="prov__item" data-reveal>
+      <h3><a href="/runbook/rosbag-integrity/">Bags</a> · <span class="mono">rosbag2</span></h3>
+      <p>The digests of a bag&rsquo;s files on the same log as the goals it covers. One byte changed in the bag afterwards shows.</p>
+    </div>
+    <div class="prov__item" data-reveal>
+      <h3>Controllers · <span class="mono">C99, no heap</span></h3>
+      <p>The same record format in about 4 KB of code on a Cortex-M, written to a file or straight to flash. In the repository; tested on a simulator.</p>
+    </div>
+  </div>
+
+  <a class="more" href="/robot-audit-trail/">An audit trail for robots, in detail →</a>
+  <a class="more" style="margin-left:1.5rem" href="/what-an-inspector-can-verify/">What an inspector can check without your keys →</a>
+</section>
+
 <section class="band" id="air-gapped">
   <div class="wrap band__in">
     <div data-reveal>

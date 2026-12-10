@@ -97,6 +97,7 @@ This log is not that record. It is not a safety component, and it has not been a
 
 ## Read next
 
+- [What an inspector can check in a robot's log without your keys](https://palimpsests.dev/what-an-inspector-can-verify/)
 - [An audit trail for a robot, in plain words](https://palimpsests.dev/notes/robot-audit-trail-ros2/)
 - [The robotics profile of the record format](https://github.com/Assault-Consulting/Palimpsests/blob/main/docs/specs/pala-1/profiles/robotics.md)
 - [PALA-1: the record format](https://palimpsests.dev/pala-1/)
