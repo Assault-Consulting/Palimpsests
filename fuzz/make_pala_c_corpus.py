@@ -38,6 +38,19 @@ def main(out: Path) -> None:
     # for the walk over record boundaries, not a sound log.
     bare = b"".join(h[:120] + bytes(4) + bytes(32) + h[156:] for h in headers)
     (out / "container").write_bytes(b"\xff\x03" + bare)
+    # The flash port's view: a program unit, then the life of a device with
+    # two regions, one step per byte (the low three bits say which step).
+    def step(op: int, arg: int = 0) -> bytes:
+        return bytes([arg << 3 | op])
+
+    write, cut, boot, erase, damage = step(0, 20), step(4, 6), step(5), step(6), step(7, 9)
+    (out / "flash-turns").write_bytes(
+        b"\x03" + boot + write * 12 + erase + write * 12 + boot + erase + write * 12
+    )
+    (out / "flash-power-lost").write_bytes(
+        b"\x83" + boot + write * 8 + cut + write + boot + write * 6 + cut + boot + write * 4
+    )
+    (out / "flash-damaged").write_bytes(b"\x00" + boot + write * 6 + damage + boot + write * 3)
     # The encoder's view: 140 bytes of fields, then type/length/value items.
     for record, header in zip(vectors["records"], headers, strict=True):
         fields = (

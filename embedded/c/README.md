@@ -77,6 +77,13 @@ no file system — a microcontroller's own flash, or a serial flash chip:
   reports after an interrupted program, is treated the same way.
 - Gives the log out as an ordinary PALA-1 container, records only
   (`pala_flash_export`).
+- Goes on in another region when one is full
+  (`pala_flash_continue`): the next segment of the same chain, opened
+  by the inference profile's `SEGMENT_CONTINUATION` record (section
+  3.2), which names the head before it, its ordinal, the retention
+  declared, and the root of the tree over every record of the chain so
+  far. With two regions used in turn the log has no end; see
+  [More than one region](#more-than-one-region).
 
 The profile layer, which a device links only if it uses it:
 
@@ -120,10 +127,12 @@ means is the business of a profile (`docs/specs/pala-1/profiles/`).
   program function; writing them for a part — its unlock sequence, its
   program unit, its busy flag — is the integrator's. It was run on a
   simulator, not on a chip.
-- **A log does not rotate.** The flash port never erases: when the
-  region is full it refuses further records and keeps what it has. The
-  integrator exports the log, erases the region, and a new chain begins.
-  The same holds for the file port, which grows until told otherwise.
+- **The flash port never erases, and keeps nothing by a clock.** It
+  moves to the next region when told to; reading a full region out,
+  deciding how long its records are to be kept, and erasing it are the
+  integrator's. The retention passed to `pala_flash_continue` is a
+  declaration in the chain, not something the port enforces. The file
+  port has no segments: it grows until told otherwise.
 - **The file port needs `fsync` and `ftruncate`**; whether a given
   microcontroller SDK provides both behind its file interface is to be
   checked on that SDK.
@@ -166,21 +175,67 @@ Three things about a power-up, on any part:
 - A region that was not erased first is seen as full of unreadable
   frames: nothing is programmed into it.
 
+## More than one region
+
+A region fills. `pala_flash_write` then returns `PALA_E_SPACE`, and the
+log goes on in another erased region:
+
+```c
+rc = pala_flash_write(&log_a, &r, NULL);
+if (rc == PALA_E_SPACE) {
+    /* region b was read out and erased earlier */
+    rc = pala_flash_continue(&log_b, &dev_b, &log_a, retention_s, now_ns, 0);
+    if (rc == PALA_OK)
+        rc = pala_flash_write(&log_b, &r, NULL);
+}
+```
+
+At a power-up, `pala_flash_probe` says what each region holds; the one
+to open is the one with records and the greatest `last_seq`.
+
+What holds, and was tested with the power cut during every program unit
+of the move:
+
+- The move is complete when the first record of the new region is
+  sealed. Before that the old region is still the log, and the move is
+  made again, in this power-up or a later one; the remains of the first
+  attempt are stepped over.
+- A region keeps room for two `BOOT` records that ordinary records may
+  not use (`PALA_FLASH_BOOT_RESERVE`), so that a device that powers up
+  with a full region can say so in the chain before it moves on. A
+  device that powers up a third time with the region still full is
+  refused: move on before that.
+- A region that holds records is never continued into
+  (`PALA_E_RULE`): what is there must be read out and erased first.
+- The tree over the whole chain is carried from region to region in a
+  frame of its own that never leaves the device, up to 1 KiB of flash
+  per segment, and is checked against the first record of the segment
+  at every power-up. So the root a segment states covers records that
+  were erased long before.
+- The records of one region alone are a chain taken up mid-stream: a
+  verifier given the head they start from accepts them, and without it
+  reports, as section 4.2 has it, that the first record is no
+  `GENESIS`. Read together with the regions before it, in order, they
+  are one chain from `GENESIS`.
+
 ## Size
 
 `src/pala_core.c` at `-Os`, text section, 9 December 2026:
 
 | Target | Compiler | Core | Profile layer | Flash port |
 |---|---|---|---|---|
-| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 4189 | 1628 | 2078 |
-| Cortex-M4 | clang 22.1.8 | 3849 | 1698 | 1996 |
-| Cortex-M7 | clang 22.1.8 | 3993 | — | 2014 |
+| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 4189 | 1628 | 4745 |
+| Cortex-M4 | clang 22.1.8 | 3849 | 1698 | 4495 |
+| Cortex-M7 | clang 22.1.8 | 3993 | — | 4487 |
 
 The core is the writer, the verifier and recovery together; a linker
 that drops unused functions leaves less in a device that only writes. A
 Merkle tree in progress takes 512 bytes for up to 65535 leaves
-(`PALA_MERKLE_LEVELS`). The flash port's state is about 840 bytes, 512
-of them the buffer for one record header (`PALA_FLASH_SCRATCH`).
+(`PALA_MERKLE_LEVELS`). The flash port's state is about 1.9 KiB: 1 KiB
+is the tree over the whole chain (`PALA_FLASH_TREE_LEVELS`, 32 levels
+for four thousand million records) and 512 bytes the buffer for one
+record header (`PALA_FLASH_SCRATCH`). Segments are more than half of
+the port's code.
 
 The writer's state is under 100 bytes. One write is estimated, not measured, at about 600 bytes of
 stack, most of it SHA-256's message schedule, plus the caller's buffer
@@ -234,5 +289,18 @@ with gcc and with clang:
   verifier accepts;
 - a full region, a region that was never erased and a record changed in
   the flash are each refused with not one unit programmed;
+- with two regions used in turn, at units of 1, 8 and 32 bytes, the
+  record that opens each new segment is read by the Python code: its
+  predecessor head is the last record of the region before, and its
+  root is the one Python's own tree gives over every record of the
+  chain, including, after a power-up, records of a region erased before
+  that power-up; at units of 4, 8 and 32 bytes the power is cut during
+  every program unit of a move, and each time the next power-up finds the newest records, goes on,
+  and the two regions together are one chain with no record missing;
+- the fuzz harness drives the life of a device with two regions —
+  records, power lost mid-program, power-ups, a region erased, bits
+  changed by hand — and until a bit is changed holds every power-up to
+  the same: a log that can be gone on from, and one chain across the
+  regions;
 - with gcc the whole file runs a second time with everything built under
   the address and undefined-behaviour sanitizers.

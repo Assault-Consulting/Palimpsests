@@ -647,6 +647,123 @@ static int cmd_flashexport(char **a)
     return 0;
 }
 
+/* ---- two regions used in turn ----------------------------------------- */
+
+typedef struct {
+    nor_sim *sim;
+    uint32_t base;
+} sim_part;
+
+static int part_read(void *ctx, uint32_t addr, uint8_t *buf, size_t n)
+{
+    sim_part *p = (sim_part *)ctx;
+    return nor_sim_read(p->sim, p->base + addr, buf, n);
+}
+
+static int part_program(void *ctx, uint32_t addr, const uint8_t *buf, size_t n)
+{
+    sim_part *p = (sim_part *)ctx;
+    return nor_sim_program(p->sim, p->base + addr, buf, n);
+}
+
+static sim_part parts[2];
+
+static void two_regions(pala_flash_dev dev[2], const char *image, uint32_t size, uint32_t unit)
+{
+    int i;
+
+    nor_sim_load(&flash_sim, image, 2 * size, unit);
+    for (i = 0; i < 2; i++) {
+        parts[i].sim = &flash_sim;
+        parts[i].base = (uint32_t)i * size;
+        dev[i].read = part_read;
+        dev[i].program = part_program;
+        dev[i].ctx = &parts[i];
+        dev[i].size = size;
+        dev[i].unit = unit;
+    }
+}
+
+/* flashturn IMAGE SIZE UNIT BOOT_BYTE N CUT_AT CUT_MODE RETENTION_S: one
+ * power-up of a device with two regions of SIZE bytes in one image. It
+ * opens the region that holds the newest records, writes N events, and
+ * goes on in the other region when the one in use is full. */
+static int cmd_flashturn(char **a)
+{
+    static pala_flash pf[2], work;
+    pala_flash_dev dev[2];
+    pala_flash_info info[2];
+    uint8_t boot_id[16];
+    pala_record r;
+    uint32_t size = (uint32_t)strtoul(a[1], NULL, 0), unit = (uint32_t)strtoul(a[2], NULL, 0);
+    long n = strtol(a[4], NULL, 0), i, written = 0, turns = 0;
+    uint64_t retention = strtoull(a[7], NULL, 0);
+    int rc, prc[2], use, k;
+
+    two_regions(dev, a[0], size, unit);
+    for (k = 0; k < 2; k++) {
+        prc[k] = pala_flash_probe(&work, &dev[k], &info[k]);
+        printf("region %c rc %d records %llu first %llu last %llu segment %lu blank %d "
+               "continuing %d\n", 'a' + k, prc[k], (unsigned long long)info[k].records,
+               (unsigned long long)info[k].first_seq, (unsigned long long)info[k].last_seq,
+               (unsigned long)info[k].segment, info[k].blank, info[k].continuing);
+    }
+    flash_sim.cut_at = strtol(a[5], NULL, 0);
+    flash_sim.cut_mode = (int)strtol(a[6], NULL, 0);
+    memset(boot_id, (int)strtoul(a[3], NULL, 0), 16);
+
+    use = info[1].records && (!info[0].records || info[1].last_seq > info[0].last_seq);
+    rc = prc[0] != PALA_OK ? prc[0] : prc[1];
+    if (rc == PALA_OK)
+        rc = pala_flash_open(&pf[use], &dev[use], boot_id, PALA_TIER_A, PALA_TIME_UNKNOWN, 100, 0);
+    if (rc == PALA_OK) {
+        printf("%s %c found %llu\n", pf[use].resumed ? "resumed" : "new", 'a' + use,
+               (unsigned long long)pf[use].records);
+        memset(&r, 0, sizeof r);
+        r.record_type = PALA_RT_EVENT;
+        for (i = 0; i < n && rc == PALA_OK;) {
+            char body[40];
+            int len = snprintf(body, sizeof body, "event %ld of boot %s", i, a[3]);
+            r.monotonic_ns = 101u + (uint64_t)i;
+            r.body = (const uint8_t *)body;
+            r.body_len = (uint32_t)len;
+            rc = pala_flash_write(&pf[use], &r, NULL);
+            if (rc == PALA_OK) {
+                written++;
+                i++;
+            } else if (rc == PALA_E_SPACE) {
+                rc = pala_flash_continue(&pf[!use], &dev[!use], &pf[use], retention,
+                                         101u + (uint64_t)i, 0);
+                printf("continue in %c rc %d\n", 'a' + !use, rc);
+                if (rc == PALA_OK) {
+                    use = !use;
+                    turns++;
+                }
+            }
+        }
+    }
+    printf("rc %d written %ld units %ld turns %ld in %c\n", rc, written, flash_sim.units_done,
+           turns, 'a' + use);
+    nor_sim_save(&flash_sim, a[0]);
+    return 0;
+}
+
+/* flashturnexport IMAGE SIZE UNIT a|b OUT: one region's records. */
+static int cmd_flashturnexport(char **a)
+{
+    pala_flash_dev dev[2];
+    FILE *out = fopen(a[4], "wb");
+    int rc;
+
+    if (!out)
+        return 1;
+    two_regions(dev, a[0], (uint32_t)strtoul(a[1], NULL, 0), (uint32_t)strtoul(a[2], NULL, 0));
+    rc = pala_flash_export(&dev[a[3][0] == 'b'], file_sink, out);
+    fclose(out);
+    printf("export %d\n", rc);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "sha256")) {
@@ -673,6 +790,10 @@ int main(int argc, char **argv)
         return cmd_flash(argv + 2);
     if (argc == 6 && !strcmp(argv[1], "flashexport"))
         return cmd_flashexport(argv + 2);
+    if (argc == 10 && !strcmp(argv[1], "flashturn"))
+        return cmd_flashturn(argv + 2);
+    if (argc == 7 && !strcmp(argv[1], "flashturnexport"))
+        return cmd_flashturnexport(argv + 2);
     if (argc == 6 && !strcmp(argv[1], "log"))
         return cmd_log(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 6 && !strcmp(argv[1], "machine"))
