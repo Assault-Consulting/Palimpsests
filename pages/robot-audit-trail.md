@@ -43,6 +43,10 @@ The contents are not stored. What was asked goes in as a keyed fingerprint. The 
 
 - [Record where a Nav2 robot was sent, and how it got there](https://palimpsests.dev/runbook/nav2-navigation-audit-trail/)
 
+The same kind of watcher records what a node's parameters were at the start and every change to them after: a limit or a gain changed while the robot ran.
+
+- [Record every change to a ROS 2 node's parameters](https://palimpsests.dev/runbook/ros2-parameter-changes/)
+
 **In the controller itself.** The same record format written by C code with no heap and no operating system, about 4 KB on a Cortex-M, to a file or straight to flash. A controller that keeps its own log needs no computer beside it and no link to anything.
 
 - [The C code, its tests and its limits](https://github.com/Assault-Consulting/Palimpsests/tree/main/embedded/c)
@@ -65,6 +69,7 @@ What does need a second party is proof that the end of the log was not cut off: 
 
 - **A wrapper around the action client**: ROS 2 Lyrical Luth, turtlesim, headless. Two goals, then a third with the commanding code killed half way.
 - **A watcher beside the action server**: turtlesim, then Nav2 1.5.2 with its loopback simulation of a TurtleBot 3. Three navigation goals: one reached, one cancelled, one outside the map. The log holds each goal and the navigator's own planning and path-following steps.
+- **A watcher on parameter changes**: turtlesim. The node's parameters at the start, then two changes made by another node; and the same two changes made while the server that keeps the log was stopped, recorded when it came back.
 - **A bag put on the record**: a bag recorded with `ros2 bag record` while two goals ran, its files listed with their digests in the same log as the goals. One bit flipped in the bag afterwards showed.
 - **The C code**: built with gcc and clang on Linux and compiled for Cortex-M0, M4 and M7. It reproduces the published test vectors byte for byte. Its storage for raw flash was run on a simulator that cuts the power during every program step.
 

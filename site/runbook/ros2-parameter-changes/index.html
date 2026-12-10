@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ROS 2 parameter changes: a tamper-evident record</title>
+<meta name="description" content="Record a ROS 2 node&#x27;s parameters at start and every later change in a tamper-evident log, with a watcher on /parameter_events. No change to the node." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/ros2-parameter-changes/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="ROS 2 parameter changes: a tamper-evident record" />
+<meta property="og:description" content="Record a ROS 2 node&#x27;s parameters at start and every later change in a tamper-evident log, with a watcher on /parameter_events. No change to the node." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/ros2-parameter-changes/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="ROS 2 parameter changes: a tamper-evident record" />
+<meta name="twitter:description" content="Record a ROS 2 node&#x27;s parameters at start and every later change in a tamper-evident log, with a watcher on /parameter_events. No change to the node." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/ros2-parameter-changes/#article",
+      "headline": "Record every change to a ROS 2 node's parameters",
+      "description": "A parameter changed at run time changes what a robot does, and ROS 2 keeps no history of it. Record a node's parameters at start and every change after, in a log that shows any later edit.",
+      "url": "https://palimpsests.dev/runbook/ros2-parameter-changes/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/ros2-parameter-changes/",
+      "datePublished": "2026-12-10",
+      "dateModified": "2026-12-10",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Record every change to a ROS 2 node's parameters",
+          "item": "https://palimpsests.dev/runbook/ros2-parameter-changes/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Record what an AI agent does · updated <time datetime="2026-12-10">10 December 2026</time></span>
+<h1 class="display">Record every change to a ROS 2 node&#x27;s parameters</h1>
+<p class="lede">A parameter changed at run time changes what a robot does, and ROS 2 keeps no history of it. Record a node&#x27;s parameters at start and every change after, in a log that shows any later edit.</p>
+<p>A speed limit, a safety distance, a controller gain: on a ROS 2 robot these are parameters, and a parameter can be changed while the robot runs. One command does it. The node says so once, on the topic <code>/parameter_events</code>, and then the old value is gone. Afterwards nothing on the robot shows that the limit was different an hour ago.</p>
+<p>This page records a node's parameters as they are at the start, and every change after that, in a log that shows any later edit. Nothing in the node is changed.</p>
+<h2 id="you-need">You need</h2>
+<ul>
+  <li>ROS 2 with rclpy. This page was run on Lyrical Luth with turtlesim.</li>
+  <li>Python 3.11 or newer for the server that keeps the log. It can be another machine.</li>
+  <li>The file <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/integrations/ros2/pala_param_observer.py"><code>pala_param_observer.py</code></a>.</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<h3 id="1-start-the-server-that-keeps-the-log">1. Start the server that keeps the log</h3>
+<pre><code>pip install 'palimpsests[serve]'
+export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1
+export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+palimpsests serve</code></pre>
+<p>The log is the file <code>~/.config/palimpsests/serve.pala</code>. It can be the same server and the same log that record <a href="https://palimpsests.dev/runbook/ros2-action-audit-trail/">the robot's goals</a>.</p>
+<h3 id="2-start-the-watcher-for-the-nodes-you-care-about">2. Start the watcher for the nodes you care about</h3>
+<p>In the shell where ROS 2 is set up, with the node already running:</p>
+<pre><code>export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+python3 pala_param_observer.py --keep kept /turtlesim</code></pre>
+<pre><code>[pala_param_observer]: /turtlesim/parameters: seq 3</code></pre>
+<p>It read the node's parameters and reported them. With <code>--keep kept</code>, what it reported is in <code>kept/3.json</code>:</p>
+<pre><code>{
+ "parameters": {
+  "background_b": 255,
+  "background_g": 86,
+  "background_r": 69,
+  "holonomic": false,
+  "qos_overrides./parameter_events.publisher.depth": 1000,
+  "qos_overrides./parameter_events.publisher.durability": "volatile",
+  "qos_overrides./parameter_events.publisher.history": "keep_last",
+  "qos_overrides./parameter_events.publisher.reliability": "reliable",
+  "start_type_description_service": true,
+  "use_sim_time": false
+ }
+}</code></pre>
+<h3 id="3-change-a-parameter-from-anywhere">3. Change a parameter, from anywhere</h3>
+<p>In the run two parameters were set by another node, the way <code>ros2 param set /turtlesim background_r 10</code> does it.</p>
+<pre><code>[pala_param_observer]: /turtlesim/parameter_event: seq 5
+[pala_param_observer]: /turtlesim/parameter_event: seq 7</code></pre>
+<p><code>kept/5.json</code>:</p>
+<pre><code>{
+ "at": "1796895314.671787615",
+ "new": {},
+ "changed": {
+  "background_r": 10
+ },
+ "deleted": []
+}</code></pre>
+<p><code>at</code> is the node's own clock: when it says the change was made.</p>
+<h3 id="4-read-the-log">4. Read the log</h3>
+<p>Stop the server with Ctrl+C, then:</p>
+<pre><code>palimpsests pala verify ~/.config/palimpsests/serve.pala
+palimpsests pala export ~/.config/palimpsests/serve.pala | grep '"kind_name":"TOOL_CALL'</code></pre>
+<pre><code>consistency: 18 records, chain intact</code></pre>
+<p>Trimmed to the fields that matter:</p>
+<pre><code>seq 3  TOOL_CALL  tool_name /turtlesim/parameters        source reported-by-client
+seq 5  TOOL_CALL  tool_name /turtlesim/parameter_event   source reported-by-client
+seq 7  TOOL_CALL  tool_name /turtlesim/parameter_event   source reported-by-client</code></pre>
+<p>The log itself shows that the node's parameters were read once and changed twice, and in which order with everything else on the log. It does not hold the values.</p>
+<h3 id="5-show-what-a-change-was">5. Show what a change was</h3>
+<p>The log holds a keyed fingerprint of each report. The file the watcher kept is the value to check against it:</p>
+<pre><code>palimpsests pala payload-check ~/.config/palimpsests/serve.pala --seq 5 --value kept/5.json</code></pre>
+<pre><code>MATCH: the record at seq 5 commits to this value (keyed digest)</code></pre>
+<p>With <code>10</code> changed to <code>11</code> in the file:</p>
+<pre><code>MISMATCH: the record at seq 5 does not commit to this value under this key</code></pre>
+<p>The start state is checked the same way, with <code>--seq 3 --value kept/3.json</code>.</p>
+<h3 id="6-if-the-server-is-not-reachable">6. If the server is not reachable</h3>
+<p>In a second run the server was stopped, the same two parameters were set, and the server was started again a few seconds later. The watcher tried again every second; two of its six error lines are shown, shortened.</p>
+<pre><code>[pala_param_observer]: /turtlesim/parameters: seq 9
+ERROR report failed, 1 waiting, will retry: Connection refused
+ERROR report failed, 2 waiting, will retry: Connection refused
+[pala_param_observer]: /turtlesim/parameter_event: seq 14
+[pala_param_observer]: /turtlesim/parameter_event: seq 16</code></pre>
+<p>Both changes went on the record when the server came back, in the order they were made. The record's own time is then the time of the report: seq 14 was written 4.25 seconds after the change. The <code>at</code> in <code>kept2/14.json</code> is when the node says it happened, and the log commits to that value too.</p>
+<p>A watcher that is stopped while reports are waiting loses them, and says how many.</p>
+<h2 id="what-it-does-not-do">What it does not do</h2>
+<ul>
+  <li><b>It does not say who changed the parameter.</b> ROS 2 does not put the caller in the event. The record says which node's parameter changed, to what, and when.</li>
+  <li><b>It sees what the node announces.</b> A node started with its parameter events switched off announces nothing. A value that code changes inside the node without going through the parameter interface is not a parameter change.</li>
+  <li><b>It watches the nodes you name.</b> A node must be running when the watcher starts, or its start state is not read and the watcher says so. A node that starts later was not tried.</li>
+  <li><b>It has a gap while it is not running.</b> Changes made then are not seen. At its next start it reads the parameters again: comparing that record with the last one shows that something changed, not when.</li>
+  <li><b>Parameters are not the software.</b> A new version of a node, a different launch file or a changed map is not a parameter event.</li>
+  <li><b>The record is a report from the watcher.</b> The log marks it <code>reported-by-client</code>. The node signs nothing.</li>
+  <li><b>It is not a safety function</b>, and nothing in the robot waits for it.</li>
+  <li><b>It was run with turtlesim only.</b> One node, integer parameters changed; no real robot, no Nav2, no parameter arrays or byte arrays in a change.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>10 December 2026: palimpsests 0.16.1 from PyPI; ROS 2 Lyrical Luth from the RoboStack conda channel (Python 3.14, rmw_fastrtps_cpp), Ubuntu 24.04, turtlesim run headless. Two runs on one log, as on this page; the outputs shown are from them, with the timestamps of the watcher's lines removed.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/robot-audit-trail/">An audit trail for robots and autonomous machines</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/integrations/ros2">The watcher and its notes</a></li>
+  <li><a href="https://palimpsests.dev/runbook/ros2-action-audit-trail/">Record the goals a ROS 2 robot was given</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/ros2-action-audit-trail/">Keep an audit trail of the goals sent to a ROS 2 robot</a> — One file beside the node that commands the robot, and every action goal and how it ended lands in a log that cannot be changed without the change showing.</li>
+  <li><a href="/runbook/rosbag-integrity/">Show that a rosbag was not changed after it was recorded</a> — A bag is a set of files, and nothing in it shows a later edit. Put a list of its files and their digests on a log that shows any change, and check the bag against it afterwards.</li>
+  <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

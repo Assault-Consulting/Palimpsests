@@ -139,6 +139,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://palimpsests.dev/runbook/ros2-parameter-changes/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://palimpsests.dev/runbook/detect-log-tampering/</loc>
     <lastmod>2026-12-04</lastmod>
     <changefreq>monthly</changefreq>
