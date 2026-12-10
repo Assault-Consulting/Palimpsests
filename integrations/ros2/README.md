@@ -37,6 +37,20 @@ from clients that report nothing. Run together, a chain holds two pairs
 for one goal, one from each party, and nothing but their order says they
 are about the same goal.
 
+## A bag on the same record
+
+`pala_bag_digest.py` lists a closed bag's files with their sizes and
+SHA-256 digests and reports the list as one `TOOL_CALL` / `TOOL_RESULT`
+pair named `rosbag2/bag`. The chain commits to the list; the list is
+kept beside the bag as `<bag>.files.json`. `check` compares the bag with
+that list, and `list` prints the list as the bag is now, for
+`palimpsests pala payload-check`. Standard library only: it does not
+need ROS 2 and can run where the bag was copied to.
+
+It covers whole files from the moment of `seal`, not messages and not
+the time before. Steps and the run:
+<https://palimpsests.dev/runbook/rosbag-integrity/>.
+
 ## Setup
 
 1. On the machine that keeps the log: `pip install 'palimpsests[serve]'`,

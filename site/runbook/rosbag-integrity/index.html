@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rosbag integrity: show a bag was not changed</title>
+<meta name="description" content="Record the SHA-256 of every file of a rosbag2 bag in a tamper-evident log, then check the bag against it. One changed byte shows. Run on ROS 2 Lyrical." />
+<link rel="canonical" href="https://palimpsests.dev/runbook/rosbag-integrity/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="Rosbag integrity: show a bag was not changed" />
+<meta property="og:description" content="Record the SHA-256 of every file of a rosbag2 bag in a tamper-evident log, then check the bag against it. One changed byte shows. Run on ROS 2 Lyrical." />
+<meta property="og:url" content="https://palimpsests.dev/runbook/rosbag-integrity/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="Rosbag integrity: show a bag was not changed" />
+<meta name="twitter:description" content="Record the SHA-256 of every file of a rosbag2 bag in a tamper-evident log, then check the bag against it. One changed byte shows. Run on ROS 2 Lyrical." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/runbook/rosbag-integrity/#article",
+      "headline": "Show that a rosbag was not changed after it was recorded",
+      "description": "A bag is a set of files, and nothing in it shows a later edit. Put a list of its files and their digests on a log that shows any change, and check the bag against it afterwards.",
+      "url": "https://palimpsests.dev/runbook/rosbag-integrity/",
+      "mainEntityOfPage": "https://palimpsests.dev/runbook/rosbag-integrity/",
+      "datePublished": "2026-12-10",
+      "dateModified": "2026-12-10",
+      "inLanguage": "en",
+      "proficiencyLevel": "Beginner",
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/",
+        "jobTitle": "Co-founder, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/runbook/#runbook"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Runbook",
+          "item": "https://palimpsests.dev/runbook/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Show that a rosbag was not changed after it was recorded",
+          "item": "https://palimpsests.dev/runbook/rosbag-integrity/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/runbook/">Runbook</a></p>
+<span class="eyebrow">Runbook · Record what an AI agent does · updated <time datetime="2026-12-10">10 December 2026</time></span>
+<h1 class="display">Show that a rosbag was not changed after it was recorded</h1>
+<p class="lede">A bag is a set of files, and nothing in it shows a later edit. Put a list of its files and their digests on a log that shows any change, and check the bag against it afterwards.</p>
+<p>A bag holds what flowed through the robot: every message on the topics you chose to keep. After an incident it is the first thing anyone asks for. It is also a directory of ordinary files. One byte changed in it a week later leaves no trace in the bag itself.</p>
+<p>This page puts a short list on a second record: the bag's files, their sizes and their SHA-256 digests. The bag stays where it is and is not changed. Afterwards anyone with the bag and the log can check that the bag is the one that was recorded.</p>
+<h2 id="you-need">You need</h2>
+<ul>
+  <li>A bag that the recorder has closed. This page was run with <code>ros2 bag record</code> on ROS 2 Lyrical Luth, MCAP storage.</li>
+  <li>Python 3.11 or newer for the server that keeps the log. It can be another machine.</li>
+  <li>The file <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/integrations/ros2/pala_bag_digest.py"><code>pala_bag_digest.py</code></a>. It uses the standard library only and does not need ROS 2.</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<h3 id="1-start-the-server-that-keeps-the-log">1. Start the server that keeps the log</h3>
+<pre><code>pip install 'palimpsests[serve]'
+export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1
+export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+palimpsests serve</code></pre>
+<p>The log is the file <code>~/.config/palimpsests/serve.pala</code>. If you already record the robot's goals as on the page <a href="https://palimpsests.dev/runbook/ros2-action-audit-trail/">record the goals a ROS 2 robot was given</a>, use the same server: the bag goes on the same log as the goals it covers.</p>
+<h3 id="2-record-a-bag-as-usual">2. Record a bag as usual</h3>
+<pre><code>ros2 bag record -o bagrun --topics /turtle1/pose /turtle1/cmd_vel</code></pre>
+<p>Stop it with Ctrl+C. In the run for this page two goals were sent to turtlesim while it recorded, through the reporting client of the page above.</p>
+<pre><code>bagrun/0_bagrun_2026_12_10-09_01_52.mcap   64170 bytes
+bagrun/metadata.yaml                        1325 bytes</code></pre>
+<h3 id="3-put-the-bag-on-the-record">3. Put the bag on the record</h3>
+<pre><code>export PALIMPSESTS_SERVE_API_KEY=choose-a-long-random-string
+python3 pala_bag_digest.py seal bagrun</code></pre>
+<pre><code>sealed bagrun: 2 files, 65495 bytes, record seq 7
+the list is in bagrun.files.json</code></pre>
+<p>The list is kept beside the bag:</p>
+<pre><code>{
+ "files": [
+  {
+   "path": "0_bagrun_2026_12_10-09_01_52.mcap",
+   "bytes": 64170,
+   "sha256": "4a9fbe8d57373ca1bf1c24b81dd06ee6e75395de9195bb9a1d46857b615cae33"
+  },
+  {
+   "path": "metadata.yaml",
+   "bytes": 1325,
+   "sha256": "2caa998f98977b4b6e8d7f4accf143641c88cffe25a46d940723373e46b62541"
+  }
+ ]
+}</code></pre>
+<p>The log does not hold this list. It holds a keyed fingerprint of it, in the record at seq 7.</p>
+<h3 id="4-read-the-log">4. Read the log</h3>
+<p>Stop the server with Ctrl+C, then:</p>
+<pre><code>palimpsests pala verify ~/.config/palimpsests/serve.pala
+palimpsests pala export ~/.config/palimpsests/serve.pala | grep '"kind_name":"TOOL_'</code></pre>
+<pre><code>consistency: 10 records, chain intact</code></pre>
+<p>Six lines, trimmed to the fields that matter. The two goals, then the bag that was recording while they ran:</p>
+<pre><code>seq 3  TOOL_CALL    tool_name /turtle1/rotate_absolute   source reported-by-client
+seq 4  TOOL_RESULT  ref_seq 3   outcome ok               source reported-by-client
+seq 5  TOOL_CALL    tool_name /turtle1/rotate_absolute   source reported-by-client
+seq 6  TOOL_RESULT  ref_seq 5   outcome cancelled        source reported-by-client
+seq 7  TOOL_CALL    tool_name rosbag2/bag                source reported-by-client
+seq 8  TOOL_RESULT  ref_seq 7   outcome ok               source reported-by-client</code></pre>
+<h3 id="5-check-the-bag-later">5. Check the bag later</h3>
+<p>Two checks, and they answer different questions.</p>
+<p>Is the bag what the list says?</p>
+<pre><code>python3 pala_bag_digest.py check bagrun</code></pre>
+<pre><code>bagrun: 2 files, all as listed in bagrun.files.json</code></pre>
+<p>Is the list the one that went on the record?</p>
+<pre><code>palimpsests pala payload-check ~/.config/palimpsests/serve.pala --seq 7 --value bagrun.files.json</code></pre>
+<pre><code>MATCH: the record at seq 7 commits to this value (keyed digest)</code></pre>
+<p>Or both at once, with no list kept: make the list again from the bag as it is now, and ask the log.</p>
+<pre><code>python3 pala_bag_digest.py list bagrun &gt; now.json
+palimpsests pala payload-check ~/.config/palimpsests/serve.pala --seq 7 --value now.json</code></pre>
+<p>The list does not name the directory. In the run the bag was renamed and moved, and the answer was still MATCH.</p>
+<h3 id="6-what-a-change-looks-like">6. What a change looks like</h3>
+<p>One bit was flipped in the MCAP file, at byte 30000.</p>
+<pre><code>$ python3 pala_bag_digest.py check bagrun
+changed  0_bagrun_2026_12_10-09_01_52.mcap
+bagrun: 1 of 2 files differ from bagrun.files.json</code></pre>
+<pre><code>$ python3 pala_bag_digest.py list bagrun &gt; now.json
+$ palimpsests pala payload-check ~/.config/palimpsests/serve.pala --seq 7 --value now.json
+MISMATCH: the record at seq 7 does not commit to this value under this key</code></pre>
+<p>Someone who changes the bag can also rewrite <code>bagrun.files.json</code> to agree with it. Then the first check passes and the second does not: the list no longer matches the log, and the log shows any change to itself.</p>
+<p><code>ros2 bag info</code> printed the same summary for the changed bag, 854 messages. It reads the bag's metadata, and the metadata was not touched.</p>
+<h2 id="what-it-does-not-do">What it does not do</h2>
+<ul>
+  <li><b>It does not show that the bag is true.</b> The recorder wrote what it received. The list says these are the files that existed when the bag was put on the record.</li>
+  <li><b>It covers nothing before that moment.</b> A bag changed between the end of recording and <code>seal</code> is recorded as changed. Run <code>seal</code> as soon as the recorder stops.</li>
+  <li><b>It works on whole files.</b> A change shows which file differs, not which message. A bag still being recorded cannot be put on the record.</li>
+  <li><b>The record is a report from the tool.</b> The log marks it <code>reported-by-client</code>: the server took the list as given and did not read the bag.</li>
+  <li><b>Anything that rewrites the files changes the digests.</b> Compressing, reindexing or converting a bag afterwards gives a different list. Put the result on the record again, as a new record.</li>
+  <li><b>The check needs the log's key for that record.</b> The key stays with you. To let someone else check one bag without your keys, see <a href="https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/">prove what an AI agent did, one action at a time</a>.</li>
+  <li><b>It was run on one small bag.</b> Two files, 64 KB, MCAP. A bag split across several files, the SQLite storage and a multi-gigabyte bag were not tried. The digest is read in blocks, so size should cost time and not memory.</li>
+</ul>
+<h2 id="last-checked">Last checked</h2>
+<ul>
+  <li>10 December 2026: palimpsests 0.16.1 from PyPI; ROS 2 Lyrical Luth from the RoboStack conda channel (ros2bag 0.33.4, MCAP storage, Python 3.14), Ubuntu 24.04, turtlesim run headless. The outputs shown are from that run.</li>
+</ul>
+<h2 id="reference">Reference</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/robot-audit-trail/">An audit trail for robots and autonomous machines</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/integrations/ros2">The tool and its notes</a></li>
+  <li><a href="https://palimpsests.dev/runbook/detect-log-tampering/">Check a log for tampering</a></li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+  <li><a href="/runbook/ros2-action-audit-trail/">Keep an audit trail of the goals sent to a ROS 2 robot</a> — One file beside the node that commands the robot, and every action goal and how it ended lands in a log that cannot be changed without the change showing.</li>
+  <li><a href="/runbook/nav2-navigation-audit-trail/">Keep an audit trail of where a Nav2 robot was sent and what it did</a> — Record every navigation goal a Nav2 robot receives, and the planning and path-following steps the navigator runs for it, in a log that shows any later change. Nothing in Nav2 is modified.</li>
+  <li><a href="/runbook/detect-log-tampering/">Check a log for tampering</a> — Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</li>
+</ul>
+<div class="related">
+  <a class="btn" href="/runbook/">All runbook pages →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

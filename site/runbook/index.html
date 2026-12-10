@@ -111,6 +111,11 @@
         },
         {
           "@type": "TechArticle",
+          "headline": "Show that a rosbag was not changed after it was recorded",
+          "url": "https://palimpsests.dev/runbook/rosbag-integrity/"
+        },
+        {
+          "@type": "TechArticle",
           "headline": "Check a log for tampering",
           "url": "https://palimpsests.dev/runbook/detect-log-tampering/"
         },
@@ -263,6 +268,8 @@ export PALIMPSESTS_ALLOW_UNENCRYPTED_AUDIT=1</code></pre>
 <p>One file beside the node that commands the robot, and every action goal and how it ended lands in a log that cannot be changed without the change showing.</p>
 <h3><a href="/runbook/nav2-navigation-audit-trail/">Keep an audit trail of where a Nav2 robot was sent and what it did</a></h3>
 <p>Record every navigation goal a Nav2 robot receives, and the planning and path-following steps the navigator runs for it, in a log that shows any later change. Nothing in Nav2 is modified.</p>
+<h3><a href="/runbook/rosbag-integrity/">Show that a rosbag was not changed after it was recorded</a></h3>
+<p>A bag is a set of files, and nothing in it shows a later edit. Put a list of its files and their digests on a log that shows any change, and check the bag against it afterwards.</p>
 <h2 id="check">Check and keep the record</h2>
 <h3><a href="/runbook/detect-log-tampering/">Check a log for tampering</a></h3>
 <p>Keep a copy of the log&#x27;s latest fingerprint somewhere else, and one command tells you later whether any record was changed, removed or cut off the end.</p>

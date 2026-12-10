@@ -19,7 +19,7 @@ A bag is written for the team. It does not answer three questions that someone o
 - **How did it end?** Reached, failed, cancelled, or nobody knows.
 - **Is this the record that was written at the time?** A bag is a file. A file can be edited or replaced, and nothing in it shows that.
 
-An audit trail is a second, small record that answers those three. It does not replace the bag. It stands beside it.
+An audit trail is a second, small record that answers those three. It does not replace the bag. It stands beside it, and it can hold the bag to account: [show that a rosbag was not changed after it was recorded](https://palimpsests.dev/runbook/rosbag-integrity/).
 
 ## What goes on the record
 
@@ -65,6 +65,7 @@ What does need a second party is proof that the end of the log was not cut off: 
 
 - **A wrapper around the action client**: ROS 2 Lyrical Luth, turtlesim, headless. Two goals, then a third with the commanding code killed half way.
 - **A watcher beside the action server**: turtlesim, then Nav2 1.5.2 with its loopback simulation of a TurtleBot 3. Three navigation goals: one reached, one cancelled, one outside the map. The log holds each goal and the navigator's own planning and path-following steps.
+- **A bag put on the record**: a bag recorded with `ros2 bag record` while two goals ran, its files listed with their digests in the same log as the goals. One bit flipped in the bag afterwards showed.
 - **The C code**: built with gcc and clang on Linux and compiled for Cortex-M0, M4 and M7. It reproduces the published test vectors byte for byte. Its storage for raw flash was run on a simulator that cuts the power during every program step.
 
 Not run: a real robot, a board, MoveIt 2, more than one middleware, more than one robot at a time. Each page above says the same about itself.
