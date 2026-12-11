@@ -569,6 +569,9 @@ int pala_flash_open(pala_flash *pf, const pala_flash_dev *dev, const uint8_t boo
     pf->unreserved = 0;
     if (rc != PALA_OK)
         pf->opened = 0;
+    /* No room even for BOOT: nothing was programmed, and the chain is
+     * known. It can be gone on from in another region. */
+    pf->full = rc == PALA_E_SPACE && pf->resumed;
     return rc;
 }
 
@@ -603,7 +606,7 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
     uint64_t n;
     int rc, level;
 
-    if (!next || !from || next == from || !from->opened || !dev_ok(dev))
+    if (!next || !from || next == from || !(from->opened || from->full) || !dev_ok(dev))
         return PALA_E_ARG;
     rc = read_region(next, dev, &o, &w);
     if (rc != PALA_OK)
@@ -612,7 +615,11 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
         return PALA_E_RULE;
     slen = state_len(from->tree_count);
     if ((uint64_t)pala_flash_frame_size(dev->unit, slen) +
-            pala_flash_frame_size(dev->unit, (uint32_t)CONT_RECORD_LEN) + reserve_bytes(dev->unit) >
+            pala_flash_frame_size(dev->unit, (uint32_t)CONT_RECORD_LEN) +
+            /* from a full region: room for BOOT as well, and the reserve
+             * is not asked for, so that this way out is never closed */
+            (from->full ? pala_flash_frame_size(dev->unit, PALA_FIXED_HEADER_LEN)
+                        : reserve_bytes(dev->unit)) >
         dev->size - next->write_at)
         return PALA_E_SPACE;
 
@@ -622,6 +629,10 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
     next->writer = from->writer;
     next->writer.ctx = next;
     next->writer.scratch = next->scratch;
+    /* From a region too full for its BOOT, the record that opens the
+     * segment is the first of this power-up, and BOOT follows it: the
+     * profile wants the segment's first record to be this one. */
+    next->writer.boot_pending = 0;
 
     /* The tree first: a record is not written before what the next
      * power-up needs in order to go on from it. */
@@ -663,7 +674,22 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
         next->opened = 0;
         return rc;
     }
+    if (from->full) {
+        /* If the power goes here, the next power-up finds a segment
+         * with its first record and writes its own BOOT behind it. */
+        memset(&r, 0, sizeof r);
+        r.record_type = PALA_RT_BOOT;
+        r.monotonic_ns = monotonic_ns;
+        r.wall_clock_ns = wall_clock_ns;
+        next->resumed = 1;
+        rc = pala_flash_write(next, &r, NULL);
+        if (rc != PALA_OK) {
+            next->opened = 0;
+            return rc;
+        }
+    }
     from->opened = 0;
+    from->full = 0;
     return PALA_OK;
 }
 

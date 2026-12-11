@@ -296,12 +296,15 @@ static void drive_recover(const uint8_t *data, size_t size)
  * behind the port's back. The port chooses the region to open and moves
  * to the other when one fills, as an integrator would have it do.
  *
- * Until a bit has been changed by hand, every power-up must find a log
- * it can go on from, and what the two regions hold must be one chain
- * with no record missing between them. After such a change nothing is
+ * Until a bit has been changed by hand, every power-up that keeps its
+ * power must end with an open log, however full the regions and however
+ * often the power was lost before, and what the two regions hold must
+ * be one chain with no record missing between them. After such a change nothing is
  * asserted but that the port stays inside its buffers. */
 
-#define FZ_REGION 1024u
+/* Large enough for the first records of a segment at the largest unit
+ * and the deepest tree the run can reach. */
+#define FZ_REGION 2048u
 
 typedef struct {
     uint8_t data[FZ_REGION];
@@ -355,6 +358,12 @@ static int fz_program(void *ctx, uint32_t addr, const uint8_t *buf, size_t n)
             r->data[addr + i + b] &= buf[i + b];
     }
     return 0;
+}
+
+static void fz_erase(int which)
+{
+    memset(&fz.r[which], 0, sizeof fz.r[which]);
+    memset(fz.r[which].data, 0xFF, FZ_REGION);
 }
 
 static void fz_dev(pala_flash_dev *dev, int which)
@@ -447,7 +456,7 @@ static void drive_flash(const uint8_t *data, size_t size)
 
     /* A power-up reads both regions several times over: a few of them
      * per input keep an input to about a millisecond under sanitizers. */
-    for (i = 1; i < size && i < 48 && power_ups < 6; i++) {
+    for (i = 1; i < size && i < 48 && power_ups < 5; i++) {
         uint8_t op = data[i] & 7, arg = data[i] >> 3;
         int rc, prc0, prc1;
 
@@ -471,10 +480,26 @@ static void drive_flash(const uint8_t *data, size_t size)
                 fz.cut_in = 1 + arg;
             rc = pala_flash_open(&pf[use], &dev[use], boot_id, PALA_TIER_A, PALA_TIME_UNKNOWN,
                                  1, 0);
+            if (rc == PALA_E_SPACE && info[use].records) {
+                /* No room even for BOOT: the log goes on in the other
+                 * region. If that one holds records they have been read
+                 * out (the check above) and it is erased; if it holds
+                 * only the remains of earlier attempts it is used as it
+                 * is, and erased only when those have filled it. */
+                if (info[!use].records)
+                    fz_erase(!use);
+                rc = pala_flash_continue(&pf[!use], &dev[!use], &pf[use], 0, 1, 0);
+                if (rc == PALA_E_SPACE && fz.power) {
+                    fz_erase(!use);
+                    rc = pala_flash_continue(&pf[!use], &dev[!use], &pf[use], 0, 1, 0);
+                }
+                if (rc == PALA_OK)
+                    use = !use;
+            }
             if (rc == PALA_OK)
                 up = 1;
-            else if (!damaged && rc != PALA_E_SPACE && rc != PALA_E_SINK)
-                abort(); /* a log the port wrote cannot be gone on from */
+            else if (!damaged && fz.power)
+                abort(); /* with power, a log the port wrote can always be gone on from */
             continue;
         }
         if (!up)
@@ -493,8 +518,7 @@ static void drive_flash(const uint8_t *data, size_t size)
                 up = 0;
         } else if (op == 6) {
             /* The other region has been read out and is erased. */
-            memset(&fz.r[!use], 0, sizeof fz.r[!use]);
-            memset(fz.r[!use].data, 0xFF, FZ_REGION);
+            fz_erase(!use);
         } else if (op == 7) {
             fz.r[arg & 1].data[(i * 131u + arg * 17u) % FZ_REGION] ^= (uint8_t)(1u << (arg % 8));
             damaged = 1;

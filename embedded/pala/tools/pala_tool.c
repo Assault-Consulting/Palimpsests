@@ -764,6 +764,83 @@ static int cmd_flashturnexport(char **a)
     return 0;
 }
 
+/* ---- the example's shared part, on the simulator ---------------------- */
+
+#include "pala_two_regions.h"
+
+static struct {
+    uint32_t size;
+    uint64_t now;
+    uint8_t boot;
+} host;
+
+static int host_erase(void *ctx, int which)
+{
+    uint32_t lo = (uint32_t)which * host.size, unit = flash_sim.unit;
+
+    (void)ctx;
+    if (!flash_sim.power)
+        return -1;
+    memset(flash_sim.data + lo, 0xFF, host.size);
+    memset(flash_sim.programmed + lo / unit, 0, host.size / unit);
+    memset(flash_sim.unreadable + lo / unit, 0, host.size / unit);
+    return 0;
+}
+
+static void host_line(void *ctx, const char *text)
+{
+    (void)ctx;
+    puts(text);
+}
+
+static uint64_t host_now(void *ctx)
+{
+    (void)ctx;
+    return host.now += 1000000;
+}
+
+static void host_wait(void *ctx, uint32_t ms)
+{
+    (void)ctx;
+    host.now += (uint64_t)ms * 1000000u;
+}
+
+static void host_boot_id(void *ctx, uint8_t out[16])
+{
+    (void)ctx;
+    memset(out, host.boot, 16);
+}
+
+/* tworegions IMAGE SIZE UNIT BOOT_BYTE RECORDS CUT_AT CUT_MODE: one
+ * power-up of examples/two_regions on two simulated regions. What it
+ * prints is what a board prints on its serial port. */
+static int cmd_tworegions(char **a)
+{
+    pala_two_regions t;
+    pala_flash_dev dev[2];
+    int rc;
+
+    memset(&t, 0, sizeof t);
+    host.size = (uint32_t)strtoul(a[1], NULL, 0);
+    host.boot = (uint8_t)strtoul(a[3], NULL, 0);
+    two_regions(dev, a[0], host.size, (uint32_t)strtoul(a[2], NULL, 0));
+    flash_sim.cut_at = strtol(a[5], NULL, 0);
+    flash_sim.cut_mode = (int)strtol(a[6], NULL, 0);
+    t.dev[0] = dev[0];
+    t.dev[1] = dev[1];
+    t.erase = host_erase;
+    t.line = host_line;
+    t.now_ns = host_now;
+    t.wait_ms = host_wait;
+    t.boot_id = host_boot_id;
+    t.period_ms = 100;
+    t.records = (uint32_t)strtoul(a[4], NULL, 0);
+    rc = pala_two_regions_run(&t);
+    printf("PALA stopped rc %d units %ld\n", rc, flash_sim.units_done);
+    nor_sim_save(&flash_sim, a[0]);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "sha256")) {
@@ -794,6 +871,8 @@ int main(int argc, char **argv)
         return cmd_flashturn(argv + 2);
     if (argc == 7 && !strcmp(argv[1], "flashturnexport"))
         return cmd_flashturnexport(argv + 2);
+    if (argc == 9 && !strcmp(argv[1], "tworegions"))
+        return cmd_tworegions(argv + 2);
     if (argc == 6 && !strcmp(argv[1], "log"))
         return cmd_log(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 6 && !strcmp(argv[1], "machine"))
