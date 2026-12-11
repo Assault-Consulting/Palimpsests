@@ -36,8 +36,10 @@
  * gone: 32 levels serve four thousand million records in 1 KiB. */
 #define PALA_FLASH_TREE_LEVELS 32
 /* Room kept in every region for this many BOOT records, which ordinary
- * records may not use: a device that powers up with a full region can
- * still say so in the chain and move on to the next region. */
+ * records may not use: a device that powers up with a full region
+ * writes its BOOT there and then moves on to the next region. When even
+ * that room is gone, pala_flash_open returns PALA_E_SPACE and the move
+ * is made straight from it (pala_flash_continue). */
 #ifndef PALA_FLASH_BOOT_RESERVE
 #define PALA_FLASH_BOOT_RESERVE 2
 #endif
@@ -69,6 +71,7 @@ typedef struct {
     uint64_t tree_count;
     uint8_t tree[PALA_FLASH_TREE_LEVELS][32];
     uint8_t unreserved;   /* the record in progress may use the reserve */
+    uint8_t full;         /* open found no room for BOOT; see pala_flash_continue */
     /* one frame in progress */
     pala_sha256 hash;
     uint32_t at;
@@ -114,6 +117,12 @@ int pala_flash_export(const pala_flash_dev *dev, pala_sink out, void *out_ctx);
  * SEGMENT_CONTINUATION (section 3.2): the head of the segment before it,
  * its ordinal, retention_s as the retention in force (0: none declared),
  * and the root of the tree over every record of the chain so far.
+ *
+ * `from` is the open log, or one that pala_flash_open has just refused
+ * with PALA_E_SPACE because its region has no room for BOOT. In that
+ * case the record that opens the new segment is the first record of the
+ * power-up, says so in its detail, and BOOT is written directly behind
+ * it.
  *
  * On PALA_OK `next` is the open log and `from` is closed; its region may
  * be exported and then erased. On any other result `from` is still the

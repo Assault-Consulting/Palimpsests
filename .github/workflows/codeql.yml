@@ -67,9 +67,14 @@ jobs:
               -Iembedded/pala/ports -c embedded/pala/ports/pala_stdio.c -o /tmp/pala_stdio.o
           gcc -std=c99 -Iembedded/pala/include -Iembedded/pala/ports \
               -c embedded/pala/ports/pala_flash.c -o /tmp/pala_flash.o
+          gcc -std=c99 -Iembedded/pala/include -Iembedded/pala/ports \
+              -Iembedded/pala/examples/two_regions \
+              -c embedded/pala/examples/two_regions/pala_two_regions.c -o /tmp/pala_two_regions.o
           gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Iembedded/pala/include -Iembedded/pala/ports \
+              -Iembedded/pala/examples/two_regions \
               -Iembedded/pala/tools embedded/pala/tools/pala_tool.c /tmp/pala_core.o \
-              /tmp/pala_profile.o /tmp/pala_stdio.o /tmp/pala_flash.o -o /tmp/pala_tool
+              /tmp/pala_profile.o /tmp/pala_stdio.o /tmp/pala_flash.o /tmp/pala_two_regions.o \
+              -o /tmp/pala_tool
           gcc -std=c99 -Iembedded/pala/include \
               embedded/pala/examples/posix_file.c /tmp/pala_core.o -o /tmp/posix_file
 

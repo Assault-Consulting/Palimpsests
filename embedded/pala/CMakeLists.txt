@@ -7,6 +7,9 @@
 # layer, the raw flash port and its binding to an ESP-IDF partition.
 # Anywhere else it is a plain CMake library of the portable parts; the
 # file port is added where there is a C library with files.
+#
+# ports/stm32/pala_stm32_flash.c is not built here: it needs ST's HAL,
+# and is added to the project that has it.
 
 set(PALA_SOURCES
     src/pala_core.c

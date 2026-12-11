@@ -3,14 +3,15 @@
 <!-- SPDX-FileCopyrightText: Assault Consulting -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-An ESP-IDF project. At every power-up it says what each of its two
+An ESP-IDF project around `../two_regions/`, the part of the example
+that is the same on every chip. At every power-up it says what each of its two
 regions of flash holds, prints their records on the serial port, opens
 the region with the newest records and writes ten records a second for
 as long as it has power. When a region fills, it reads the other one
 out, erases it and goes on there.
 
 Pull the plug whenever you like, as often as you like. Then give what
-the serial port printed to `check_dump.py`: it says whether everything
+the serial port printed to `../two_regions/check_dump.py`: it says whether everything
 the board ever printed is one chain, with no record missing and none
 changed.
 
@@ -27,13 +28,13 @@ host:
 
 ```bash
 pip install palimpsests
-python check_dump.py monitor1.log monitor2.log monitor3.log
+python ../two_regions/check_dump.py monitor1.log monitor2.log monitor3.log
 ```
 
 ```text
-29 printings of a region read, 0 cut short by a power loss
-records 0..300 (301), 12 power-ups, 3 moves to the other region
-head 73f6be6471d675ef958d975a3fedef6c7475929bb50bbcaf575ed6167b9c05dd
+27 printings of a region read, 1 cut short by a power loss
+records 0..254 (255), 12 power-ups, 2 moves to the other region
+head 605eb97d0d58fb11608c0e1382bbdedfe3995cd46c2e5b5e1721c886caa3ec59
 OK: one chain, nothing missing, nothing changed
 ```
 
@@ -47,7 +48,8 @@ That output is from the run described below.
 - No file system, no heap, no Wi-Fi. The log is written straight to the
   partitions through `esp_partition_read` and `esp_partition_write`.
 - About 12 KiB of code for the whole component as this project builds
-  it, and 6 KiB of static memory for the three log objects it keeps.
+  it, and 6 KiB of static memory for the three log objects the shared
+  part keeps.
 
 ## What it erases
 
@@ -73,16 +75,19 @@ In Espressif's QEMU (`qemu-system-xtensa`, machine `esp32`, release
 (5.5.6) and the `esp-14.4.0_20261030` toolchain:
 
 - thirteen power-ups on one flash image, each ended by killing the
-  emulator after a different time between 30 and 120 seconds;
-- ten of the first twelve cuts fell in the middle of a record being
+  emulator after a different time between 30 and 110 seconds;
+- eleven of the first twelve cuts fell in the middle of a record being
   written and left a torn frame, which the next power-up stepped over;
-- the log moved to the other region three times, the third time into a
+  one fell while a region was being printed;
+- the log moved to the other region twice, the second time into a
   region erased after its records had been printed;
-- `check_dump.py` on the thirteen outputs: records 0 to 300, one chain,
-  nothing missing, nothing changed between printings;
-- the root each segment states (at records 87, 172 and 257) is the one
-  the Python package computes over every record before it, including
-  records of a region that had been erased by then.
+- `check_dump.py` on the thirteen outputs: records 0 to 254, one chain,
+  nothing missing, nothing changed between printings.
+
+An earlier run of the same kind, before the example was split into a
+shared part and this project, went through three moves and 301 records;
+there the root each segment states was also compared with the one the
+Python package computes over every record before it, and agreed.
 
 **Not run on a board.** The emulator's flash keeps every byte it was
 given before it was killed: it does not leave a byte half programmed,

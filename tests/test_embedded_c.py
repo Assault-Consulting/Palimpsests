@@ -92,10 +92,19 @@ def tool(tmp_path_factory: pytest.TempPathFactory) -> Path:
          str(C / "ports" / "pala_flash.c"), "-o", str(flash)],
         check=True,
     )
+    # The part of the examples that is the same on every chip, held to
+    # the flags of firmware as the code it uses is.
+    shared = f"-I{C / 'examples' / 'two_regions'}"
+    two = out.with_name("pala_two_regions.o")
+    subprocess.run(
+        [cc, *STRICT, "-Os", *sanitize, include, ports, shared, "-c",
+         str(C / "examples" / "two_regions" / "pala_two_regions.c"), "-o", str(two)],
+        check=True,
+    )
     subprocess.run(
         [cc, "-std=c99", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror", *sanitize,
-         include, ports, f"-I{C / 'tools'}", str(C / "tools" / "pala_tool.c"), str(core),
-         str(profile), str(stdio), str(flash), "-o", str(out)],
+         include, ports, shared, f"-I{C / 'tools'}", str(C / "tools" / "pala_tool.c"),
+         str(core), str(profile), str(stdio), str(flash), str(two), "-o", str(out)],
         check=True,
     )
     return out
@@ -918,6 +927,7 @@ def test_a_full_region_is_followed_by_the_next_segment_of_the_same_chain(
     said = _body_tlvs(bodies[n0])
     assert cut.record_type == 0x12 and cut.seq == n0 and cut.key_id == 0
     assert list(said) == sorted(said) and said[_SEG["kind"]] == (11).to_bytes(2, "little")
+    assert 0x0004 not in said  # an ordinary move has nothing to explain
     assert said[_SEG["head"]] == cut.prev_hash == record_hash(headers[n0 - 1])
     assert said[_SEG["index"]] == (1).to_bytes(4, "little")
     assert said[_SEG["retention"]] == (31536000).to_bytes(8, "little")
@@ -1058,7 +1068,7 @@ def test_the_esp_idf_manifest_and_example_are_whole() -> None:
 
     example = C / "examples" / "esp_idf_two_regions"
     for name in ("CMakeLists.txt", "partitions.csv", "sdkconfig.defaults", "README.md",
-                 "check_dump.py", "main/CMakeLists.txt", "main/main.c", "main/idf_component.yml"):
+                 "main/CMakeLists.txt", "main/main.c", "main/idf_component.yml"):
         assert (example / name).is_file(), name
     wants = (example / "main" / "idf_component.yml").read_text()
     back = re.search(r'override_path: "(.*)"', wants).group(1)
@@ -1091,7 +1101,7 @@ def test_the_example_s_host_script_reads_what_the_board_prints(
     _turn(tool, image, 8, 0xA1, 25)
     a = _turn_export(tool, image, 8, "a", out)
     b = _turn_export(tool, image, 8, "b", out)
-    script = C / "examples" / "esp_idf_two_regions" / "check_dump.py"
+    script = C / "examples" / "two_regions" / "check_dump.py"
 
     def check(*logs: str):
         paths = []
@@ -1122,4 +1132,117 @@ def test_the_example_s_host_script_reads_what_the_board_prints(
     assert changed.returncode == 1 and "record 5 differs between two printings" in changed.stdout
 
     assert check("nothing of ours here\n").returncode == 2
+
+
+@pytest.mark.parametrize("cut_mode", [0, 1], ids=["bits-half-set", "unit-unreadable"])
+@pytest.mark.parametrize("unit", [1, 8, 32])
+def test_the_example_s_shared_part_lives_through_a_series_of_power_cuts(
+    tool: Path, tmp_path: Path, unit: int, cut_mode: int
+) -> None:
+    """examples/two_regions is what the ESP-IDF and STM32 examples run.
+    Here it runs on the simulator as a board would: thirty power-ups on
+    one image, each cut during a different program unit, some in the
+    middle of a move to the other region. What it printed, power-up by
+    power-up, is given to check_dump.py as a serial log would be."""
+    image = tmp_path / "board.img"
+    script = C / "examples" / "two_regions" / "check_dump.py"
+
+    def power_up(boot: int, records: int, cut_at: int = 0) -> list[str]:
+        return _run(tool, "tworegions", str(image), str(_TURN_SIZE), str(unit), hex(boot),
+                    str(records), str(cut_at), str(cut_mode))
+
+    probe = tmp_path / "probe.img"
+    whole = _run(tool, "tworegions", str(probe), str(_TURN_SIZE), str(unit), "0x01", "70",
+                 "0", "0")
+    assert whole[-1].startswith("PALA stopped rc 0 units ")
+    units = int(whole[-1].split()[-1])
+    assert sum(line.startswith("PALA continue in") for line in whole) >= 3
+
+    logs, moves, cuts = [], 0, 0
+    for n in range(30):
+        # early and late: during BOOT, during a move, in the middle of the records
+        cut_at = 1 + (n * 7919) % units if n % 3 else 1 + n % 7
+        out = power_up(0x10 + n, 70, cut_at)
+        assert out[-1].startswith(("PALA stopped rc -3 ", "PALA stopped rc 0 ")), (n, out[-3:])
+        cuts += out[-1].startswith("PALA stopped rc -3 ")
+        moves += sum(line == "PALA continue in a rc 0" or line == "PALA continue in b rc 0"
+                     for line in out)
+        path = tmp_path / f"monitor{n:02d}.log"
+        path.write_text("\n".join(out) + "\n")
+        logs.append(str(path))
+    last = power_up(0x77, 5)
+    assert last[-1].startswith("PALA stopped rc 0 ")
+    final = tmp_path / "monitor99.log"
+    final.write_text("\n".join(last) + "\n" + "\n".join(power_up(0x78, 0, 1)) + "\n")
+    logs.append(str(final))
+
+    done = subprocess.run([sys.executable, str(script), *logs], capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.rstrip().endswith("OK: one chain, nothing missing, nothing changed")
+    said = re.search(r"records 0\.\.(\d+) \(\d+\), (\d+) power-ups, (\d+) moves", done.stdout)
+    assert int(said.group(1)) > 300 and int(said.group(2)) >= 20 and int(said.group(3)) >= 3
+    assert cuts >= 20 and moves >= 3
+
+
+def test_a_device_that_keeps_losing_power_on_a_full_region_still_goes_on(
+    tool: Path, tmp_path: Path
+) -> None:
+    """A region is full. Three power-ups in a row die just after they
+    began: the first two write their BOOT in the room kept for it, the
+    third finds none. It is not refused: the log goes on in the other
+    region, whose first record opens the segment and whose second is the
+    BOOT of that power-up."""
+    unit, image, out = 8, tmp_path / "board.img", tmp_path / "out.pala"
+
+    def power_up(boot: int, records: int, cut_at: int = 0) -> list[str]:
+        return _run(tool, "tworegions", str(image), str(_TURN_SIZE), str(unit), hex(boot),
+                    str(records), str(cut_at), "0")
+
+    fits = 1
+    while not any(line.startswith("PALA continue") for line in _run(
+            tool, "tworegions", str(tmp_path / f"t{fits}.img"), str(_TURN_SIZE), str(unit),
+            "0x01", str(fits), "0", "0")):
+        fits += 1
+    assert power_up(0xA1, fits - 1)[-1].startswith("PALA stopped rc 0 ")  # region a is full
+
+    boot_units = (8 + 160 + 8) // unit
+    for boot in (0xB1, 0xB2):  # BOOT fits in the room kept for it; the move is cut at once
+        died = power_up(boot, 3, boot_units + 1)
+        assert f"PALA open a rc 0 resumed 1 found {fits + (boot - 0xB1)}" in died
+        assert died[-1].startswith("PALA stopped rc -3 ")
+    third = power_up(0xC3, 3)
+    assert f"PALA open a rc -1 resumed 1 found {fits + 2}" in third
+    assert "PALA continue in b rc 0" in third and third[-1].startswith("PALA stopped rc 0 ")
+
+    a = _turn_export(tool, image, unit, "a", out)
+    b = _turn_export(tool, image, unit, "b", out)
+    headers, bodies, result = _whole([a, b])
+    assert result.chain_ok and not result.violations
+    first_b = len(list(iter_records(a)))
+    decoded = [Header.decode(h) for h in headers]
+    assert [d.seq for d in decoded] == list(range(len(decoded)))
+    assert [d.record_type for d in decoded[first_b - 2:first_b + 2]] == [0x02, 0x02, 0x12, 0x02]
+    opening = _body_tlvs(bodies[first_b])
+    assert opening[_SEG["kind"]] == (11).to_bytes(2, "little") and list(opening) == sorted(opening)
+    # the record says why this power-up does not begin with BOOT
+    assert opening[0x0004] == b"opened at power-up: the region before had no room for BOOT"
+    assert decoded[first_b].boot_id == decoded[first_b + 1].boot_id == bytes([0xC3]) * 16
+    assert decoded[first_b - 1].boot_id == bytes([0xB2]) * 16
+    assert [body for body in bodies[first_b + 2:]] == [b"tick 0", b"tick 1", b"tick 2"]
+
+    # the next power-up reads that segment back and goes on in it
+    fourth = power_up(0xD4, 1)
+    assert "PALA open b rc 0 resumed 1 found 5" in fourth
+    assert fourth[-1].startswith("PALA stopped rc 0 ")
+
+    # and the Python reader has nothing to say against it
+    from palimpsests.audit.reader import AuditReader
+
+    whole = tmp_path / "whole.pala"
+    whole.write_bytes(a + b)
+    with AuditReader.open(whole) as reader:
+        report = reader.verify()
+    codes = {item.code for item in report.advisory.items}
+    assert not {c for c in codes if c.startswith("continuation_")}, codes
+    assert "mono_regression_in_boot" not in codes
 

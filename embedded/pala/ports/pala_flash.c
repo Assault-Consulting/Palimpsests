@@ -32,6 +32,7 @@
 
 /* SEGMENT_CONTINUATION, inference profile section 3.2 */
 #define EVT_KIND 0x0001u
+#define EVT_DETAIL 0x0004u
 #define KIND_SEGMENT_CONTINUATION 11u
 #define SEG_PREDECESSOR_HEAD 0x0012u
 #define SEG_INDEX 0x0013u
@@ -40,6 +41,11 @@
 #define CONT_BODY_LEN (6u + 36u + 8u + 12u + 36u)
 static const uint8_t ORIGIN_NATIVE[6] = {'n', 'a', 't', 'i', 'v', 'e'};
 #define CONT_RECORD_LEN (PALA_FIXED_HEADER_LEN + 4u + sizeof ORIGIN_NATIVE + CONT_BODY_LEN)
+/* Said in the record that opens a segment from a region too full for
+ * BOOT, for whoever reads the chain and finds a power-up that does not
+ * begin with one. */
+static const char AT_POWER_UP[] = "opened at power-up: the region before had no room for BOOT";
+#define AT_POWER_UP_LEN (sizeof AT_POWER_UP - 1u)
 
 static uint32_t up(uint32_t n, uint32_t unit)
 {
@@ -569,6 +575,9 @@ int pala_flash_open(pala_flash *pf, const pala_flash_dev *dev, const uint8_t boo
     pf->unreserved = 0;
     if (rc != PALA_OK)
         pf->opened = 0;
+    /* No room even for BOOT: nothing was programmed, and the chain is
+     * known. It can be gone on from in another region. */
+    pf->full = rc == PALA_E_SPACE && pf->resumed;
     return rc;
 }
 
@@ -598,12 +607,12 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
     walk w;
     pala_record r;
     pala_tlv origin;
-    uint8_t body[CONT_BODY_LEN], num[8], root[32];
+    uint8_t body[CONT_BODY_LEN + 4u + AT_POWER_UP_LEN], num[8], root[32];
     uint32_t at = 0, begin = 0, slen;
     uint64_t n;
     int rc, level;
 
-    if (!next || !from || next == from || !from->opened || !dev_ok(dev))
+    if (!next || !from || next == from || !(from->opened || from->full) || !dev_ok(dev))
         return PALA_E_ARG;
     rc = read_region(next, dev, &o, &w);
     if (rc != PALA_OK)
@@ -612,7 +621,12 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
         return PALA_E_RULE;
     slen = state_len(from->tree_count);
     if ((uint64_t)pala_flash_frame_size(dev->unit, slen) +
-            pala_flash_frame_size(dev->unit, (uint32_t)CONT_RECORD_LEN) + reserve_bytes(dev->unit) >
+            pala_flash_frame_size(dev->unit, (uint32_t)CONT_RECORD_LEN) +
+            /* from a full region: room for BOOT as well, and the reserve
+             * is not asked for, so that this way out is never closed */
+            (from->full ? pala_flash_frame_size(dev->unit, PALA_FIXED_HEADER_LEN) +
+                              up(4u + (uint32_t)AT_POWER_UP_LEN, dev->unit)
+                        : reserve_bytes(dev->unit)) >
         dev->size - next->write_at)
         return PALA_E_SPACE;
 
@@ -622,6 +636,10 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
     next->writer = from->writer;
     next->writer.ctx = next;
     next->writer.scratch = next->scratch;
+    /* From a region too full for its BOOT, the record that opens the
+     * segment is the first of this power-up, and BOOT follows it: the
+     * profile wants the segment's first record to be this one. */
+    next->writer.boot_pending = 0;
 
     /* The tree first: a record is not written before what the next
      * power-up needs in order to go on from it. */
@@ -639,6 +657,8 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
 
     le(num, KIND_SEGMENT_CONTINUATION, 2);
     put_tlv(body, &at, EVT_KIND, num, 2);
+    if (from->full)
+        put_tlv(body, &at, EVT_DETAIL, (const uint8_t *)AT_POWER_UP, (uint16_t)AT_POWER_UP_LEN);
     put_tlv(body, &at, SEG_PREDECESSOR_HEAD, from->writer.head, 32);
     le(num, next->segment, 4);
     put_tlv(body, &at, SEG_INDEX, num, 4);
@@ -663,7 +683,22 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
         next->opened = 0;
         return rc;
     }
+    if (from->full) {
+        /* If the power goes here, the next power-up finds a segment
+         * with its first record and writes its own BOOT behind it. */
+        memset(&r, 0, sizeof r);
+        r.record_type = PALA_RT_BOOT;
+        r.monotonic_ns = monotonic_ns;
+        r.wall_clock_ns = wall_clock_ns;
+        next->resumed = 1;
+        rc = pala_flash_write(next, &r, NULL);
+        if (rc != PALA_OK) {
+            next->opened = 0;
+            return rc;
+        }
+    }
     from->opened = 0;
+    from->full = 0;
     return PALA_OK;
 }
 

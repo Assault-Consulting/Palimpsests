@@ -19,6 +19,8 @@ dependencies:
 files:
   exclude:
     - "tools/**/*"
+    - "ports/stm32/**/*"
+    - "examples/stm32_two_regions/**/*"
     - "examples/posix_file.c"
     - "**/build/**/*"
     - "**/managed_components/**/*"

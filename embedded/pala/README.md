@@ -23,7 +23,10 @@ machine decided, with one verifier for all of it.
 | `tools/nor_sim.h` | a flash region for the tests: it enforces the rules of flash and cuts the power |
 | `CMakeLists.txt` | the portable parts as a plain CMake library, or the whole directory as an ESP-IDF component |
 | `idf_component.yml`, `ports/esp_idf/` | the ESP-IDF component: its manifest, and the flash port bound to a partition |
-| `examples/esp_idf_two_regions/` | an ESP-IDF project: a log in two partitions that survives the power going |
+| `ports/stm32/` | the flash port bound to the internal flash of an STM32 through ST's HAL; not run on a board |
+| `examples/two_regions/` | a log in two regions that survives the power going: the part that is the same on every chip, and the host script that checks what a board printed |
+| `examples/esp_idf_two_regions/` | that example as an ESP-IDF project |
+| `examples/stm32_two_regions/` | that example for an STM32CubeMX project; not run on a board |
 | `examples/posix_file.c` | a new chain in a file, three records |
 | `tools/pala_tool.c` | host-side driver the tests use; not for a device |
 
@@ -141,9 +144,18 @@ dependencies:
 `examples/esp_idf_two_regions/` is a whole project built this way, with
 the run that stands behind it.
 
-Other frameworks (STM32Cube, Zephyr, PlatformIO) have no manifest here
-yet. The code needs nothing from them beyond a function that reads the
-flash and one that programs it.
+**STM32, with ST's HAL.** Add `src/`, `ports/pala_flash.c` and
+`ports/stm32/pala_stm32_flash.c` to a project made by STM32CubeMX.
+The program unit follows from the family: 1 byte on F2, F4 and F7, 2 on
+F0, F1 and F3, 8 on L4, G0, G4 and their kin, 16 on U5, 32 on H7 (16 on
+H7A3 and H7B3). `ports/stm32/README.md` says what the binding does and
+what it leaves to you; it compiles against ST's HAL for six families
+and **has not been run on a board**. There is no package for
+STM32CubeMX yet.
+
+Zephyr and PlatformIO have no manifest here yet. The code needs nothing
+from a framework beyond a function that reads the flash and one that
+programs it.
 
 ## What it does not do yet
 
@@ -166,12 +178,13 @@ flash and one that programs it.
   proofs are not.
 - **No encryption.** A body is stored as given: encrypt it first and set
   `key_id`, with the nonce and associated data of section 4.4.
-- **One binding to a real flash interface, and no run on a chip.** For
+- **Two bindings to a real flash interface, and no run on a chip.** For
   ESP-IDF the read and program functions are written
-  (`ports/esp_idf/`), and were run in Espressif's QEMU, an emulator of
-  the ESP32. For every other part they are the integrator's: its unlock
-  sequence, its program unit, its busy flag. Nothing here was run on a
-  board.
+  (`ports/esp_idf/`) and were run in Espressif's QEMU, an emulator of
+  the ESP32. For STM32 they are written against ST's HAL
+  (`ports/stm32/`) and only compiled: no emulator at hand models the
+  flash controller. For every other part they are the integrator's.
+  Nothing here was run on a board.
 - **The flash port never erases, and keeps nothing by a clock.** It
   moves to the next region when told to; reading a full region out,
   deciding how long its records are to be kept, and erasing it are the
@@ -247,9 +260,18 @@ of the move:
   attempt are stepped over.
 - A region keeps room for two `BOOT` records that ordinary records may
   not use (`PALA_FLASH_BOOT_RESERVE`), so that a device that powers up
-  with a full region can say so in the chain before it moves on. A
-  device that powers up a third time with the region still full is
-  refused: move on before that.
+  with a full region writes its `BOOT` there and then moves on.
+- A device that loses power again and again before it can move is not
+  left without a log. When a region has no room even for `BOOT`,
+  `pala_flash_open` returns `PALA_E_SPACE` and the move is made straight
+  from it: the record that opens the new segment is then the first
+  record of that power-up, and its `BOOT` is the second. This is the one
+  case in which a power-up does not begin with `BOOT`, and the record
+  says so in its detail: "opened at power-up: the region before had no
+  room for BOOT".
+- A region must be large enough for the first records of a segment:
+  about 1.7 KiB at a unit of 1 byte and 2.2 KiB at 32, for a chain of
+  any length. Use regions of 4 KiB or more.
 - A region that holds records is never continued into
   (`PALA_E_RULE`): what is there must be read out and erased first.
 - The tree over the whole chain is carried from region to region in a
