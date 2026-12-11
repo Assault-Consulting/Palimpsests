@@ -1036,6 +1036,9 @@ def test_the_plain_cmake_library_builds(tmp_path: Path) -> None:
     cmake = shutil.which("cmake")
     if cmake is None:
         pytest.skip("no cmake")
+    if sys.platform == "win32":
+        # the file port needs fsync and ftruncate, as the tests above do
+        pytest.skip("the C code is not built on Windows here")
     build = tmp_path / "build"
     subprocess.run([cmake, "-S", str(C), "-B", str(build), "-DPALA_STDIO_PORT=ON"],
                    check=True, capture_output=True)
