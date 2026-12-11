@@ -1,7 +1,7 @@
 ---
 title: An audit trail for robots and autonomous machines
 slug: robot-audit-trail
-updated: 2026-12-10
+updated: 2026-12-11
 description: A robot's bag keeps what flowed through it. An audit trail is the small record beside it that someone outside the team can check: what the machine was told to do, by whom, and how it ended.
 eyebrow: Robots · audit trail
 crumb: Audit trail for robots
@@ -49,9 +49,9 @@ The same kind of watcher records what a node's parameters were at the start and 
 
 **In the controller itself.** The same record format written by C code with no heap and no operating system, about 4 KB on a Cortex-M, to a file or straight to flash. A controller that keeps its own log needs no computer beside it and no link to anything.
 
-- [The C code, its tests and its limits](https://github.com/Assault-Consulting/Palimpsests/tree/main/embedded/c)
+- [The C code, its tests and its limits](https://github.com/Assault-Consulting/Palimpsests/tree/main/embedded/pala)
 
-The first two use the released package. The third is in the repository and has not been run on a board.
+The first two use the released package. The third is in the repository, with a component for ESP-IDF, and has not been run on a board.
 
 ## Without a network
 
@@ -72,6 +72,7 @@ What does need a second party is proof that the end of the log was not cut off: 
 - **A watcher on parameter changes**: turtlesim. The node's parameters at the start, then two changes made by another node; and the same two changes made while the server that keeps the log was stopped, recorded when it came back.
 - **A bag put on the record**: a bag recorded with `ros2 bag record` while two goals ran, its files listed with their digests in the same log as the goals. One bit flipped in the bag afterwards showed.
 - **The C code**: built with gcc and clang on Linux and compiled for Cortex-M0, M4 and M7. It reproduces the published test vectors byte for byte. Its storage for raw flash was run on a simulator that cuts the power during every program step.
+- **The C code as an ESP-IDF component**: in Espressif's emulator of the ESP32, a log in two partitions through thirteen power-ups, each ended by killing the emulator. 301 records, one chain, nothing missing.
 
 Not run: a real robot, a board, MoveIt 2, more than one middleware, more than one robot at a time. Each page above says the same about itself.
 

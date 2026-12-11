@@ -1,0 +1,27 @@
+version: "0.1.0"
+description: "PALA-1 tamper-evident log for a microcontroller: hash-chained records written to raw flash, checkable offline. C99, no heap."
+url: "https://palimpsests.dev/robot-audit-trail/"
+repository: "https://github.com/Assault-Consulting/Palimpsests.git"
+repository_info:
+  path: "embedded/pala"
+documentation: "https://github.com/Assault-Consulting/Palimpsests/blob/main/embedded/pala/README.md"
+issues: "https://github.com/Assault-Consulting/Palimpsests/issues"
+license: "Apache-2.0"
+maintainers:
+  - "Andrii Sparysh <as@assault.consulting>"
+tags:
+  - audit
+  - logging
+  - tamper-evident
+  - flash
+dependencies:
+  idf: ">=5.1"
+files:
+  exclude:
+    - "tools/**/*"
+    - "examples/posix_file.c"
+    - "**/build/**/*"
+    - "**/managed_components/**/*"
+    - "**/sdkconfig"
+    - "**/sdkconfig.old"
+    - "**/dependencies.lock"

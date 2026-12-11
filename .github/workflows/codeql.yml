@@ -8,7 +8,7 @@
 # an injection through an untrusted input in a workflow is a supply-chain
 # defect of this repository.
 #
-# The C core in embedded/c is analysed as well ("c-cpp"). It parses bytes
+# The C core in embedded/pala is analysed as well ("c-cpp"). It parses bytes
 # from storage that someone else may have written, in a language where a
 # wrong length is a memory error and not an exception.
 #
@@ -43,7 +43,7 @@ jobs:
             build-mode: none
           - language: actions
             build-mode: none
-          # The C core in embedded/c. CodeQL analyses C from a build it
+          # The C core in embedded/pala. CodeQL analyses C from a build it
           # watches, so this entry compiles the core and its driver.
           - language: c-cpp
             build-mode: manual
@@ -61,17 +61,17 @@ jobs:
       - name: Build the C core
         if: matrix.language == 'c-cpp'
         run: |
-          gcc -std=c99 -Iembedded/c/include -c embedded/c/src/pala_core.c -o /tmp/pala_core.o
-          gcc -std=c99 -Iembedded/c/include -c embedded/c/src/pala_profile.c -o /tmp/pala_profile.o
-          gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Iembedded/c/include \
-              -Iembedded/c/ports -c embedded/c/ports/pala_stdio.c -o /tmp/pala_stdio.o
-          gcc -std=c99 -Iembedded/c/include -Iembedded/c/ports \
-              -c embedded/c/ports/pala_flash.c -o /tmp/pala_flash.o
-          gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Iembedded/c/include -Iembedded/c/ports \
-              -Iembedded/c/tools embedded/c/tools/pala_tool.c /tmp/pala_core.o \
+          gcc -std=c99 -Iembedded/pala/include -c embedded/pala/src/pala_core.c -o /tmp/pala_core.o
+          gcc -std=c99 -Iembedded/pala/include -c embedded/pala/src/pala_profile.c -o /tmp/pala_profile.o
+          gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Iembedded/pala/include \
+              -Iembedded/pala/ports -c embedded/pala/ports/pala_stdio.c -o /tmp/pala_stdio.o
+          gcc -std=c99 -Iembedded/pala/include -Iembedded/pala/ports \
+              -c embedded/pala/ports/pala_flash.c -o /tmp/pala_flash.o
+          gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Iembedded/pala/include -Iembedded/pala/ports \
+              -Iembedded/pala/tools embedded/pala/tools/pala_tool.c /tmp/pala_core.o \
               /tmp/pala_profile.o /tmp/pala_stdio.o /tmp/pala_flash.o -o /tmp/pala_tool
-          gcc -std=c99 -Iembedded/c/include \
-              embedded/c/examples/posix_file.c /tmp/pala_core.o -o /tmp/posix_file
+          gcc -std=c99 -Iembedded/pala/include \
+              embedded/pala/examples/posix_file.c /tmp/pala_core.o -o /tmp/posix_file
 
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5

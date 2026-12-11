@@ -1,6 +1,6 @@
 ### Added
 
-- **A profile layer in the C core (`embedded/c/`).** A builder for record
+- **A profile layer in the C core (`embedded/pala/`).** A builder for record
   bodies; the bodies of a tool call and its result as the inference
   profile lays them out; the keyed payload digest of profile section 12
   with the derivation of a record key and the check of a disclosure; and

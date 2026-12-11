@@ -1,6 +1,6 @@
 ### Added
 
-- **`embedded/c/`: the PALA-1 core in C99 for small machines.** The
+- **`embedded/pala/`: the PALA-1 core in C99 for small machines.** The
   header codec, the record hash and a writer, with no heap and nothing
   from the platform but `memcpy` and `memset`; storage is a function the
   integrator supplies. A chain written with it is read by the same

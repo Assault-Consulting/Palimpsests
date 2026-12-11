@@ -1,6 +1,6 @@
 ### Added
 
-- **Recovery and a file storage port in the C core (`embedded/c/`).**
+- **Recovery and a file storage port in the C core (`embedded/pala/`).**
   `pala_recover` walks what storage holds after a restart and gives the
   values a chain is continued from. A record the power cut short is cut
   away; a complete record whose body no longer matches its digest is

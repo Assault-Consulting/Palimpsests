@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Assault Consulting
+# SPDX-License-Identifier: Apache-2.0
+#
+# One list of sources, two ways to build them.
+#
+# Inside ESP-IDF this directory is a component: the core, the profile
+# layer, the raw flash port and its binding to an ESP-IDF partition.
+# Anywhere else it is a plain CMake library of the portable parts; the
+# file port is added where there is a C library with files.
+
+set(PALA_SOURCES
+    src/pala_core.c
+    src/pala_profile.c
+    ports/pala_flash.c)
+
+if(ESP_PLATFORM)
+    idf_component_register(
+        SRCS ${PALA_SOURCES} ports/esp_idf/pala_esp_partition.c
+        INCLUDE_DIRS include ports ports/esp_idf
+        REQUIRES esp_partition)
+else()
+    cmake_minimum_required(VERSION 3.13)
+    project(pala C)
+    add_library(pala STATIC ${PALA_SOURCES})
+    target_include_directories(pala PUBLIC include ports)
+    set_property(TARGET pala PROPERTY C_STANDARD 99)
+    option(PALA_STDIO_PORT "Build the file port (needs fsync and ftruncate)" OFF)
+    if(PALA_STDIO_PORT)
+        target_sources(pala PRIVATE ports/pala_stdio.c)
+    endif()
+endif()

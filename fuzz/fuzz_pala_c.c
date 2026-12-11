@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: Assault Consulting
  * SPDX-License-Identifier: Apache-2.0
  *
- * libFuzzer harness for the C core in embedded/c.
+ * libFuzzer harness for the C core in embedded/pala.
  *
  * Five things are driven with the same input; the profile layer,
  * recovery and the flash port are described where they are.
@@ -18,9 +18,9 @@
  * the verifier does not call that header malformed; and a buffer one byte
  * too small is refused and left untouched.
  *
- *   clang -g -O1 -fsanitize=fuzzer,address,undefined -Iembedded/c/include \
- *       -Iembedded/c/ports fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
- *       embedded/c/src/pala_profile.c embedded/c/ports/pala_flash.c \
+ *   clang -g -O1 -fsanitize=fuzzer,address,undefined -Iembedded/pala/include \
+ *       -Iembedded/pala/ports fuzz/fuzz_pala_c.c embedded/pala/src/pala_core.c \
+ *       embedded/pala/src/pala_profile.c embedded/pala/ports/pala_flash.c \
  *       -o fuzz_pala_c
  *
  * With -DPALA_FUZZ_STANDALONE it builds without libFuzzer and runs a fixed

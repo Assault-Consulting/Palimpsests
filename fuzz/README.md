@@ -106,7 +106,7 @@ matrix precisely so those constraints do not leak into it.
 
 ## The C core (`fuzz_pala_c.c`)
 
-A second target, for the code in [`embedded/c`](../embedded/c): the
+A second target, for the code in [`embedded/pala`](../embedded/pala): the
 verifier, which takes headers from storage that anyone may have written,
 and the encoder.
 
@@ -121,9 +121,9 @@ The verifier's *verdict* is not asserted here. That is the job of
 `tests/test_embedded_c.py`, which compares it with the Python verifier.
 
 ```bash
-clang -g -O1 -fsanitize=fuzzer,address,undefined -Iembedded/c/include \
-    fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
-    embedded/c/src/pala_profile.c -o fuzz_pala_c
+clang -g -O1 -fsanitize=fuzzer,address,undefined -Iembedded/pala/include \
+    fuzz/fuzz_pala_c.c embedded/pala/src/pala_core.c \
+    embedded/pala/src/pala_profile.c -o fuzz_pala_c
 python fuzz/make_pala_c_corpus.py corpus     # seeds, from the frozen vectors
 ./fuzz_pala_c corpus -runs=200000 -max_len=4096
 ```
@@ -133,8 +133,8 @@ with a `main` that runs generated inputs:
 
 ```bash
 gcc -g -O1 -fsanitize=address,undefined -DPALA_FUZZ_STANDALONE \
-    -Iembedded/c/include fuzz/fuzz_pala_c.c embedded/c/src/pala_core.c \
-    embedded/c/src/pala_profile.c -o fuzz_pala_c
+    -Iembedded/pala/include fuzz/fuzz_pala_c.c embedded/pala/src/pala_core.c \
+    embedded/pala/src/pala_profile.c -o fuzz_pala_c
 ./fuzz_pala_c 300000 corpus/*
 ```
 

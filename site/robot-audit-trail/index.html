@@ -39,7 +39,7 @@
       "description": "A robot's bag keeps what flowed through it. An audit trail is the small record beside it that someone outside the team can check: what the machine was told to do, by whom, and how it ended.",
       "url": "https://palimpsests.dev/robot-audit-trail/",
       "inLanguage": "en",
-      "dateModified": "2026-12-10",
+      "dateModified": "2026-12-11",
       "author": {
         "@id": "https://palimpsests.dev/#org"
       },
@@ -161,7 +161,7 @@
 <span class="eyebrow">Robots · audit trail</span>
 <h1 class="display">An audit trail for robots and autonomous machines</h1>
 <p class="lede">A robot&#x27;s bag keeps what flowed through it. An audit trail is the small record beside it that someone outside the team can check: what the machine was told to do, by whom, and how it ended.</p>
-<p class="updated">Updated <time datetime="2026-12-10">10 December 2026</time></p>
+<p class="updated">Updated <time datetime="2026-12-11">11 December 2026</time></p>
 <h2 id="the-question-a-bag-does-not-answer">The question a bag does not answer</h2>
 <p>A robot on ROS 2 already records a great deal. A bag holds the camera frames, the scans, the velocity commands. When something goes wrong, the team replays it and finds out what happened.</p>
 <p>A bag is written for the team. It does not answer three questions that someone outside the team asks.</p>
@@ -196,9 +196,9 @@
 </ul>
 <p><b>In the controller itself.</b> The same record format written by C code with no heap and no operating system, about 4 KB on a Cortex-M, to a file or straight to flash. A controller that keeps its own log needs no computer beside it and no link to anything.</p>
 <ul>
-  <li><a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/embedded/c">The C code, its tests and its limits</a></li>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests/tree/main/embedded/pala">The C code, its tests and its limits</a></li>
 </ul>
-<p>The first two use the released package. The third is in the repository and has not been run on a board.</p>
+<p>The first two use the released package. The third is in the repository, with a component for ESP-IDF, and has not been run on a board.</p>
 <h2 id="without-a-network">Without a network</h2>
 <p>For software in a data centre, a lost connection is a fault. For a machine it is an ordinary way to work, and sometimes the only one.</p>
 <p>So nothing here depends on a service being reachable.</p>
@@ -215,6 +215,7 @@
   <li><b>A watcher on parameter changes</b>: turtlesim. The node's parameters at the start, then two changes made by another node; and the same two changes made while the server that keeps the log was stopped, recorded when it came back.</li>
   <li><b>A bag put on the record</b>: a bag recorded with <code>ros2 bag record</code> while two goals ran, its files listed with their digests in the same log as the goals. One bit flipped in the bag afterwards showed.</li>
   <li><b>The C code</b>: built with gcc and clang on Linux and compiled for Cortex-M0, M4 and M7. It reproduces the published test vectors byte for byte. Its storage for raw flash was run on a simulator that cuts the power during every program step.</li>
+  <li><b>The C code as an ESP-IDF component</b>: in Espressif's emulator of the ESP32, a log in two partitions through thirteen power-ups, each ended by killing the emulator. 301 records, one chain, nothing missing.</li>
 </ul>
 <p>Not run: a real robot, a board, MoveIt 2, more than one middleware, more than one robot at a time. Each page above says the same about itself.</p>
 <h2 id="what-eu-rules-ask-a-machine-to-record">What EU rules ask a machine to record</h2>
