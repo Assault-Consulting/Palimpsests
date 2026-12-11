@@ -841,6 +841,168 @@ static int cmd_tworegions(char **a)
     return 0;
 }
 
+/* ---- the machine's log, on the simulator ------------------------------ */
+
+#include "pala_log.h"
+
+static struct {
+    long erase_cut; /* the erase with this number stops half way; 0: none */
+    long erases;
+} mlog;
+
+static int mlog_erase(void *ctx, int which)
+{
+    uint32_t lo = (uint32_t)which * host.size, unit = flash_sim.unit;
+    uint32_t n = host.size;
+
+    (void)ctx;
+    if (!flash_sim.power)
+        return -1;
+    if (mlog.erase_cut && ++mlog.erases == mlog.erase_cut) {
+        n = host.size / 2 / unit * unit; /* the power goes: the rest stays as it was */
+        flash_sim.power = 0;
+    }
+    memset(flash_sim.data + lo, 0xFF, n);
+    memset(flash_sim.programmed + lo / unit, 0, n / unit);
+    memset(flash_sim.unreadable + lo / unit, 0, n / unit);
+    return flash_sim.power ? 0 : -1;
+}
+
+static uint8_t mlog_buf[1 << 21];
+static size_t mlog_len;
+
+static int mlog_sink(void *ctx, const uint8_t *p, size_t n)
+{
+    (void)ctx;
+    if (n > sizeof mlog_buf - mlog_len)
+        return -1;
+    memcpy(mlog_buf + mlog_len, p, n);
+    mlog_len += n;
+    return 0;
+}
+
+/* The seq and the hash of the last record the device gives: what a
+ * receiver that took everything confirms. */
+static int mlog_last(uint64_t *seq, uint8_t hash[32])
+{
+    size_t at = 0, hlen;
+    uint32_t blen;
+    int found = 0, i;
+
+    mlog_len = 0;
+    if (pala_log_export(0, mlog_sink, NULL) != PALA_OK)
+        return 0;
+    while (mlog_len - at >= PALA_FIXED_HEADER_LEN &&
+           pala_record_extent(mlog_buf + at, &hlen, &blen) == PALA_OK) {
+        *seq = 0;
+        for (i = 7; i >= 0; i--)
+            *seq = *seq << 8 | mlog_buf[at + 12 + (size_t)i];
+        pala_record_hash(mlog_buf + at, hlen, hash);
+        found = 1;
+        at += hlen + blen;
+    }
+    return found;
+}
+
+/* mlog IMAGE SIZE UNIT BOOT_BYTE VERSION CONFIG ring|stop CUT_AT CUT_MODE
+ * ERASE_CUT SCRIPT OUT: one power-up of a program that keeps a machine's
+ * log on two simulated regions. SCRIPT is steps divided by commas:
+ * dN decisions, nN notes, iN interventions, cN changes of one setting,
+ * r the settings replaced, bN notes with a field name that is not one,
+ * a a receiver confirms all there is, A it
+ * confirms with a hash that is not the device's, eN export from seq N
+ * into OUT, e+ export all there is to the end of OUT. */
+static int cmd_mlog(char **a)
+{
+    static pala_log_config cfg;
+    static const uint8_t image[] = "the program as it lies in memory";
+    pala_flash_dev dev[2];
+    pala_log_status st;
+    char *step, *script = a[10];
+    long done = 0, refused = 0, k, n;
+    int rc;
+
+    host.size = (uint32_t)strtoul(a[1], NULL, 0);
+    host.boot = (uint8_t)strtoul(a[3], NULL, 0);
+    host.now = (uint64_t)host.boot * 1000000000u;
+    two_regions(dev, a[0], host.size, (uint32_t)strtoul(a[2], NULL, 0));
+    flash_sim.cut_at = strtol(a[7], NULL, 0);
+    flash_sim.cut_mode = (int)strtol(a[8], NULL, 0);
+    mlog.erase_cut = strtol(a[9], NULL, 0);
+    cfg.region[0] = dev[0];
+    cfg.region[1] = dev[1];
+    cfg.erase = mlog_erase;
+    cfg.now_ns = host_now;
+    cfg.boot_id = host_boot_id;
+    cfg.software = "arm-controller";
+    cfg.version = a[4];
+    cfg.image = image;
+    cfg.image_len = sizeof image - 1;
+    cfg.config = (const uint8_t *)a[5];
+    cfg.config_len = strlen(a[5]);
+    cfg.when_full = !strcmp(a[6], "stop") ? PALA_LOG_STOP : PALA_LOG_RING;
+
+    rc = pala_log_start(&cfg);
+    printf("start %d\n", rc);
+    for (step = strtok(script, ","); step && rc == PALA_OK && flash_sim.power;
+         step = strtok(NULL, ",")) {
+        n = step[1] ? strtol(step + 1, NULL, 0) : 1;
+        if (step[0] == 'e') {
+            FILE *out = fopen(a[11], step[1] == '+' ? "ab" : "wb");
+            int erc = out ? pala_log_export(step[1] && step[1] != '+' ? (uint64_t)n : 0,
+                                            file_sink, out) : -9;
+            if (out)
+                fclose(out);
+            printf("export %d\n", erc);
+            continue;
+        }
+        if (step[0] == 'a' || step[0] == 'A') {
+            uint64_t seq = 0;
+            uint8_t hash[32];
+            int arc = -9;
+            if (mlog_last(&seq, hash)) {
+                hash[0] ^= (uint8_t)(step[0] == 'A');
+                arc = pala_log_ack(seq, hash, "station-7", 1765400000000000000LL);
+            }
+            printf("ack %llu %d\n", (unsigned long long)seq, arc);
+            continue;
+        }
+        for (k = 0; k < n && flash_sim.power; k++) {
+            int r1;
+            if (step[0] == 'd')
+                r1 = PALA_DECISION("protective_stop", PALA_I("distance_mm", 400 - k),
+                                   PALA_I("limit_mm", 500), PALA_B("zone_clear", k % 2),
+                                   PALA_S("outcome", "stop"));
+            else if (step[0] == 'n')
+                r1 = PALA_NOTE("battery", PALA_U("millivolts", 24000 - k));
+            else if (step[0] == 'i')
+                r1 = PALA_INTERVENTION("service_port", (int)(k % 3), PALA_S("role", "technician"),
+                                       PALA_U("session", k));
+            else if (step[0] == 'c')
+                r1 = PALA_CONFIG_CHANGED("speed_limit_mm_s", 250 + k, 300 + k);
+            else if (step[0] == 'b') /* a name that is not one */
+                r1 = PALA_NOTE("battery", PALA_I(k % 2 ? "Millivolts" : "9volts", 1));
+            else if (step[0] == 'r')
+                r1 = pala_log_config_replaced((const uint8_t *)"settings, replaced", 18);
+            else
+                return 2;
+            done += r1 == PALA_OK;
+            refused += r1 != PALA_OK;
+        }
+    }
+    pala_log_get_status(&st);
+    printf("done %ld refused %ld units %ld power %d\n", done, refused, flash_sim.units_done,
+           flash_sim.power);
+    printf("status next %llu first %llu acked %d upto %llu retired %llu not_carried %lu "
+           "lost %lu %lu %lu stopped %d\n", (unsigned long long)st.next_seq,
+           (unsigned long long)st.first_seq, st.acked, (unsigned long long)st.acked_upto,
+           (unsigned long long)st.retired_total, (unsigned long)st.not_carried_total,
+           (unsigned long)st.lost_notes, (unsigned long)st.lost_decisions,
+           (unsigned long)st.lost_other, st.stopped);
+    nor_sim_save(&flash_sim, a[0]);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "sha256")) {
@@ -873,6 +1035,8 @@ int main(int argc, char **argv)
         return cmd_flashturnexport(argv + 2);
     if (argc == 9 && !strcmp(argv[1], "tworegions"))
         return cmd_tworegions(argv + 2);
+    if (argc == 14 && !strcmp(argv[1], "mlog"))
+        return cmd_mlog(argv + 2);
     if (argc == 6 && !strcmp(argv[1], "log"))
         return cmd_log(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 6 && !strcmp(argv[1], "machine"))

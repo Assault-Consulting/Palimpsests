@@ -72,6 +72,10 @@ typedef struct {
     uint8_t tree[PALA_FLASH_TREE_LEVELS][32];
     uint8_t unreserved;   /* the record in progress may use the reserve */
     uint8_t full;         /* open found no room for BOOT; see pala_flash_continue */
+    /* Bytes, beyond the reserve, that records leave free. A layer above
+     * sets it to keep room for records of its own and clears it to write
+     * them. 0 unless set. */
+    uint32_t keep;
     /* one frame in progress */
     pala_sha256 hash;
     uint32_t at;
@@ -127,8 +131,10 @@ int pala_flash_export(const pala_flash_dev *dev, pala_sink out, void *out_ctx);
  * On PALA_OK `next` is the open log and `from` is closed; its region may
  * be exported and then erased. On any other result `from` is still the
  * open log and the attempt may be repeated, in this power-up or a later
- * one. PALA_E_RULE: the region holds records. PALA_E_SPACE: it is too
- * small for the first record of a segment. */
+ * one. PALA_E_RULE: the region holds records, or is not erased behind
+ * what it holds, as after an erase that a power loss cut short
+ * (pala_flash_probe tells which): erase it and call again.
+ * PALA_E_SPACE: it is too small for the first record of a segment. */
 int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash *from,
                         uint64_t retention_s, uint64_t monotonic_ns, int64_t wall_clock_ns);
 
@@ -143,6 +149,10 @@ typedef struct {
     uint32_t bad_slots;
     uint8_t blank;      /* nothing was ever programmed in it */
     uint8_t continuing; /* a continuation was begun here and has no record yet */
+    /* Everything behind what the region holds reads as erased. 0 after
+     * an erase that was cut short, or when something else was written
+     * there: such a region is erased before it is written to. */
+    uint8_t clean;
 } pala_flash_info;
 
 /* `work` is used as working memory and is left closed. PALA_E_RULE: the

@@ -380,6 +380,22 @@ static int dev_ok(const pala_flash_dev *dev)
            dev->size % dev->unit == 0;
 }
 
+/* Does everything from `from` to the end of the region read as erased? A
+ * unit that cannot be read is not erased. */
+static int tail_erased(const pala_flash_dev *dev, uint32_t from)
+{
+    uint8_t buf[64];
+
+    while (from < dev->size) {
+        uint32_t n = dev->size - from < sizeof buf ? dev->size - from : (uint32_t)sizeof buf;
+
+        if (dev->read(dev->ctx, from, buf, n) != 0 || !all_ff(buf, n))
+            return 0;
+        from += n;
+    }
+    return 1;
+}
+
 /* Read the region into a cleared pf: where writing goes on, and the tree
  * as it stands after the last record. */
 static int read_region(pala_flash *pf, const pala_flash_dev *dev, reading *o, walk *w)
@@ -451,8 +467,10 @@ static int frame_begin(pala_flash *pf, uint8_t kind, uint32_t len, uint32_t *beg
     uint32_t room = pf->dev.size - pf->write_at;
     uint8_t block[PALA_FLASH_MAX_UNIT];
 
-    if (!pf->unreserved)
-        room = room > reserve_bytes(unit) ? room - reserve_bytes(unit) : 0;
+    if (!pf->unreserved) {
+        uint32_t kept = reserve_bytes(unit) + pf->keep;
+        room = room > kept ? room - kept : 0;
+    }
     if (frame > room)
         return PALA_E_SPACE;
     *begin = pf->write_at;
@@ -619,6 +637,11 @@ int pala_flash_continue(pala_flash *next, const pala_flash_dev *dev, pala_flash 
         return rc;
     if (o.records)
         return PALA_E_RULE;
+    /* An erase that a power loss cut short leaves a region that begins
+     * erased and does not go on so. Records written there would be
+     * programmed over what was not erased. */
+    if (!tail_erased(dev, next->write_at))
+        return PALA_E_RULE;
     slen = state_len(from->tree_count);
     if ((uint64_t)pala_flash_frame_size(dev->unit, slen) +
             pala_flash_frame_size(dev->unit, (uint32_t)CONT_RECORD_LEN) +
@@ -722,6 +745,7 @@ int pala_flash_probe(pala_flash *work, const pala_flash_dev *dev, pala_flash_inf
     info->segment = o.segment;
     info->blank = !w.touched;
     info->continuing = o.records == 0 && o.have_state;
+    info->clean = (uint8_t)tail_erased(dev, work->write_at);
     return PALA_OK;
 }
 

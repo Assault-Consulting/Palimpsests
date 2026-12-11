@@ -121,6 +121,32 @@ jobs:
             -max_len=4096 \
             -artifact_prefix=fuzz/artifacts/
 
+      # The machine's log: a device's life of power-ups, records, a
+      # receiver's confirmations and losses of power, on two simulated
+      # regions. An input is several power-ups that each read both
+      # regions, so it costs milliseconds and the budget is in runs.
+      - name: Build the harness of the machine's log
+        run: |
+          clang -std=c99 -g -O1 -Wall -Wextra -Werror \
+              -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all \
+              -Iembedded/pala/include -Iembedded/pala/ports -Iembedded/pala/log \
+              fuzz/fuzz_pala_log.c embedded/pala/src/pala_core.c \
+              embedded/pala/ports/pala_flash.c embedded/pala/log/pala_log.c \
+              -o /tmp/fuzz_pala_log
+
+      - name: Fuzz the machine's log
+        env:
+          BUDGET: >-
+            ${{ github.event_name == 'schedule'
+                && '-max_total_time=600'
+                || '-runs=30000' }}
+        run: |
+          mkdir -p fuzz/artifacts /tmp/pala-log-corpus
+          /tmp/fuzz_pala_log /tmp/pala-log-corpus \
+            "$BUDGET" \
+            -max_len=40 \
+            -artifact_prefix=fuzz/artifacts/
+
       - name: Show the crashing input
         if: failure()
         run: |

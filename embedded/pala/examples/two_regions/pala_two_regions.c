@@ -232,10 +232,11 @@ int pala_two_regions_run(const pala_two_regions *t)
              * left there is stepped over, and a device that loses power
              * again and again does not erase again and again. */
             rc = pala_flash_probe(&work, &t->dev[!use], &other);
-            if (rc == PALA_OK && other.records) {
+            if (rc == PALA_OK && other.records)
                 print_region(t, !use);
+            if (rc == PALA_OK && (other.records || !other.clean))
+                /* it holds records, or an earlier erase did not finish */
                 rc = t->erase(t->ctx, !use) == 0 ? PALA_OK : PALA_E_SINK;
-            }
             if (rc == PALA_OK)
                 rc = pala_flash_continue(&logs[!use], &t->dev[!use], &logs[use], 0,
                                          t->now_ns(t->ctx), 0);

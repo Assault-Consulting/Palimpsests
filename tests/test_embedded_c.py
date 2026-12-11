@@ -101,10 +101,18 @@ def tool(tmp_path_factory: pytest.TempPathFactory) -> Path:
          str(C / "examples" / "two_regions" / "pala_two_regions.c"), "-o", str(two)],
         check=True,
     )
+    # The machine's log, on top of the flash port.
+    logdir = f"-I{C / 'log'}"
+    mlog = out.with_name("pala_log.o")
+    subprocess.run(
+        [cc, *STRICT, "-Os", *sanitize, include, ports, logdir, "-c",
+         str(C / "log" / "pala_log.c"), "-o", str(mlog)],
+        check=True,
+    )
     subprocess.run(
         [cc, "-std=c99", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror", *sanitize,
-         include, ports, shared, f"-I{C / 'tools'}", str(C / "tools" / "pala_tool.c"),
-         str(core), str(profile), str(stdio), str(flash), str(two), "-o", str(out)],
+         include, ports, shared, logdir, f"-I{C / 'tools'}", str(C / "tools" / "pala_tool.c"),
+         str(core), str(profile), str(stdio), str(flash), str(two), str(mlog), "-o", str(out)],
         check=True,
     )
     return out
@@ -1031,12 +1039,13 @@ def test_power_lost_at_any_step_of_the_move_to_the_next_region_loses_nothing(
 
 def _cmake_sources() -> set[str]:
     text = (C / "CMakeLists.txt").read_text()
-    return set(re.findall(r"(?:src|ports)/[\w/]+\.c", text))
+    return set(re.findall(r"(?:src|ports|log)/[\w/]+\.c", text))
 
 
 def test_every_portable_source_is_in_the_cmake_list() -> None:
     listed = _cmake_sources()
-    on_disk = {p.relative_to(C).as_posix() for d in ("src", "ports") for p in (C / d).rglob("*.c")}
+    on_disk = {p.relative_to(C).as_posix() for d in ("src", "ports", "log")
+               for p in (C / d).rglob("*.c")}
     assert listed == on_disk
     for name in listed:
         assert (C / name).is_file()
@@ -1257,9 +1266,9 @@ def test_the_zephyr_module_and_example_are_whole() -> None:
         assert (root / re.search(r"^  cmake: (.+)$", text, re.M).group(1)).samefile(C / "zephyr")
         assert re.search(r"^  kconfig: (.+)$", text, re.M).group(1) == f"{prefix}zephyr/Kconfig"
     build = (C / "zephyr" / "CMakeLists.txt").read_text()
-    named = re.findall(r"\.\./((?:src|ports)/[\w/]+\.c)", build)
+    named = re.findall(r"\.\./((?:src|ports|log)/[\w/]+\.c)", build)
     assert set(named) == {"src/pala_core.c", "src/pala_profile.c", "ports/pala_flash.c",
-                          "ports/zephyr/pala_zephyr_flash.c"}
+                          "ports/zephyr/pala_zephyr_flash.c", "log/pala_log.c"}
     for name in named:
         assert (C / name).is_file(), name
     for symbol in re.findall(r"CONFIG_(PALA\w*)", build):
@@ -1274,3 +1283,354 @@ def test_the_zephyr_module_and_example_are_whole() -> None:
         assert f"{label}:" in overlays[0].read_text(), label
     assert "CONFIG_PALA=y" in (example / "prj.conf").read_text()
 
+
+
+# ---- the machine's log -----------------------------------------------------
+#
+# embedded/pala/log on two simulated regions: what a control program gets
+# from one call each, what a full store does, and what a receiver ends up
+# holding. The numbers are those of docs/specs/pala-1/profiles/machine.md.
+
+_K = {"state": 200, "changed": 201, "config": 202, "intervention": 203, "ack": 204,
+      "note": 205, "retired": 206, "carried": 207, "decision": 300}
+
+
+def _mlog(tool: Path, image: Path, script: str, *, boot: int = 1, size: int = 32768,
+          unit: int = 8, version: str = "2.4.1", config: str = "limits-a", mode: str = "ring",
+          cut_at: int = 0, cut_mode: int = 0, erase_cut: int = 0,
+          out: Path | None = None) -> tuple[list[str], dict[str, int]]:
+    lines = _run(tool, "mlog", str(image), str(size), str(unit), hex(boot), version, config,
+                 mode, str(cut_at), str(cut_mode), str(erase_cut), script,
+                 str(out if out else image.with_suffix(".unused")))
+    words = lines[-1].split()
+    status = {}
+    for i, word in enumerate(words):
+        if word in ("next", "first", "acked", "upto", "retired", "not_carried", "stopped"):
+            status[word] = int(words[i + 1])
+    at = words.index("lost")
+    status["lost"] = tuple(int(w) for w in words[at + 1:at + 4])
+    done = lines[-2].split()
+    status["done"], status["refused"], status["units"] = int(done[1]), int(done[3]), int(done[5])
+    return lines, status
+
+
+def _mtlvs(body: bytes) -> list[tuple[int, bytes]]:
+    out, at = [], 0
+    while at + 4 <= len(body):
+        size = int.from_bytes(body[at + 2:at + 4], "little")
+        out.append((int.from_bytes(body[at:at + 2], "little"), body[at + 4:at + 4 + size]))
+        at += 4 + size
+    assert at == len(body)
+    return out
+
+
+def _mkind(header: Header, body: bytes) -> int | None:
+    if header.record_type not in (0x12, 0x40) or body[:4] != b"\x01\x00\x02\x00":
+        return None
+    return int.from_bytes(body[4:6], "little")
+
+
+def _mfields(body: bytes) -> list[tuple[str, object]]:
+    out = []
+    for tag, value in _mtlvs(body):
+        if tag != 0x0108:
+            continue
+        kind, n = value[0], value[1]
+        name, raw = value[2:2 + n].decode(), value[2 + n:]
+        if kind == 1:
+            out.append((name, int.from_bytes(raw, "little", signed=True)))
+        elif kind == 2:
+            out.append((name, int.from_bytes(raw, "little")))
+        elif kind == 3:
+            out.append((name, bool(raw[0])))
+        else:
+            out.append((name, raw.decode() if kind == 4 else raw))
+    return out
+
+
+def _mread(path: Path):
+    """The records of an export, and the core's verdict on them: from
+    GENESIS, or from the prev_hash of the first record when the device
+    no longer holds the beginning."""
+    records = [(Header.decode(h), h, b) for h, b in iter_records(path.read_bytes())]
+    first = records[0][0]
+    result = verify_headers([h for _, h, _ in records],
+                            start_prev=None if first.seq == 0 else first.prev_hash)
+    assert result.chain_ok and not result.violations, result.violations[:3]
+    for header, _, body in records:
+        assert header.key_id == 0
+        if header.body_len:
+            assert hashlib.sha256(body).digest() == header.body_digest
+    return records
+
+
+def test_a_control_program_says_what_happened_in_one_call_each(
+    tool: Path, tmp_path: Path
+) -> None:
+    image, out = tmp_path / "m.img", tmp_path / "m.pala"
+    lines, st = _mlog(tool, image, "d2,c1,i2,n1,r,b2,e", out=out)
+    assert lines[0] == "start 0" and st["done"] == 7 and st["refused"] == 2
+    assert st["lost"] == (0, 0, 0)  # a call that was wrong is not a record that was lost
+    records = _mread(out)
+    assert [h.record_type for h, _, _ in records[:2]] == [0x01, 0x12]
+    kinds = [_mkind(h, b) for h, _, b in records]
+    assert kinds == [None, 200, 300, 300, 202, 203, 203, 205, 202]
+    assert all(h.record_type == (0x40 if k == 300 else 0x12)
+               for (h, _, _), k in zip(records[1:], kinds[1:], strict=True))
+
+    state = dict(_mtlvs(records[1][2]))
+    assert state[0x0100] == b"arm-controller" and state[0x0101] == b"2.4.1"
+    assert state[0x0102] == hashlib.sha256(b"the program as it lies in memory").digest()
+    assert state[0x0103] == hashlib.sha256(b"limits-a").digest()
+
+    decision = records[2][2]
+    assert dict(_mtlvs(decision))[0x0100] == b"protective_stop"
+    assert _mfields(decision) == [("distance_mm", 400), ("limit_mm", 500), ("zone_clear", False),
+                                  ("outcome", "stop")]
+    assert _mfields(records[3][2])[0] == ("distance_mm", 399)
+    assert dict(_mtlvs(records[4][2]))[0x0100] == b"speed_limit_mm_s"
+    assert _mfields(records[4][2]) == [("from", 250), ("to", 300)]
+    assert [dict(_mtlvs(records[n][2]))[0x0107] for n in (5, 6)] == [b"\x00", b"\x01"]
+    assert _mfields(records[5][2]) == [("role", "technician"), ("session", 0)]
+    assert _mfields(records[7][2]) == [("millivolts", 24000)]
+    replaced = dict(_mtlvs(records[8][2]))
+    assert replaced[0x0103] == hashlib.sha256(b"settings, replaced").digest()
+    assert replaced[0x0106] == state[0x0103]
+    # every record names who wrote it
+    assert all(b"controller" in h for _, h, _ in records[1:])
+
+
+def test_software_that_differs_from_the_last_power_up_is_recorded(
+    tool: Path, tmp_path: Path
+) -> None:
+    image, out = tmp_path / "m.img", tmp_path / "m.pala"
+    _mlog(tool, image, "d1", boot=1)
+    _mlog(tool, image, "d1", boot=2)                       # the same: nothing to say
+    _mlog(tool, image, "d1", boot=3, version="2.5.0")      # a new version
+    _mlog(tool, image, "r", boot=4, version="2.5.0")       # settings replaced while running
+    # ... and found in force at the next power-up: that was recorded when it happened
+    _mlog(tool, image, "d1", boot=5, version="2.5.0", config="settings, replaced")
+    _, st = _mlog(tool, image, "e", boot=6, version="2.5.0", config="limits-b", out=out)
+    records = _mread(out)
+    kinds = [_mkind(h, b) for h, _, b in records]
+    assert kinds.count(200) == 6 and kinds.count(201) == 2
+    first, second = [dict(_mtlvs(b)) for h, _, b in records if _mkind(h, b) == 201]
+    assert (first[0x0101], first[0x0104]) == (b"2.5.0", b"2.4.1")
+    assert first[0x0103] == first[0x0106]  # the settings were the same
+    assert second[0x0106] == hashlib.sha256(b"settings, replaced").digest()
+    assert second[0x0103] == hashlib.sha256(b"limits-b").digest()
+    # each follows the statement of what was found, in the same power-up
+    for at, kind in enumerate(kinds):
+        if kind == 201:
+            assert kinds[at - 1] == 200 and records[at - 2][0].record_type == 0x02
+
+
+@pytest.mark.parametrize("unit", [1, 8, 32])
+def test_a_full_store_makes_room_and_says_what_it_erased(
+    tool: Path, tmp_path: Path, unit: int
+) -> None:
+    """Nothing is exported. Three power-ups write far more than two
+    regions hold. The oldest records go; that they went is on the
+    record, the total of it is right, notes did not crowd out the rest,
+    and the rare records that matter were carried over whole."""
+    image, out = tmp_path / "m.img", tmp_path / "m.pala"
+    originals = {}
+    for boot in (1, 2, 3):
+        # what was written, taken before the ring turns: the test's own copy
+        _, st = _mlog(tool, image, "i3,c2,e", boot=boot, unit=unit, version=f"2.4.{boot}",
+                      out=out)
+        for header, raw, body in _mread(out):
+            if _mkind(header, body) in (201, 202, 203):
+                originals[header.seq] = (raw, body)
+        lines, st = _mlog(tool, image, "d60,n200,d80,e", boot=0x10 + boot, unit=unit,
+                          version=f"2.4.{boot}", out=out)
+        assert lines[0] == "start 0" and st["done"] >= 140 + 20
+    records = _mread(out)
+    first = records[0][0]
+    assert first.seq > 300 and st["first"] == first.seq
+    # every record below the first one here was erased unconfirmed, and counted once
+    assert st["retired"] == first.seq
+    assert _mkind(first, records[0][2]) == 11  # a region begins by saying what precedes it
+
+    kinds = [_mkind(h, b) for h, _, b in records]
+    retired = [dict(_mtlvs(b)) for h, _, b in records if _mkind(h, b) == 206]
+    assert retired and int.from_bytes(retired[-1][0x011A], "little") == st["retired"]
+    assert int.from_bytes(retired[-1][0x0119], "little") == first.seq - 1
+    assert st["not_carried"] == int.from_bytes(retired[-1][0x011B], "little")
+
+    # notes: a bounded share of each region, the rest counted as lost
+    assert 0 < kinds.count(205) < 80 and st["refused"] > 100
+    shed = [h for h, _, _ in records if h.record_type == 0x30]
+    assert shed and all(h.body_len == 0 for h in shed)
+
+    # each region says what software wrote it
+    for at, kind in enumerate(kinds):
+        if kind == 11:
+            assert 200 in kinds[at + 1:at + 4]
+
+    # what was carried over is the original, byte for byte
+    here = {h.seq for h, _, _ in records}
+    carried = {}
+    for header, _, body in records:
+        if _mkind(header, body) == 207:
+            tlvs = dict(_mtlvs(body))
+            original = Header.decode(tlvs[0x0120])
+            assert hashlib.sha256(tlvs[0x0121]).digest() == original.body_digest
+            assert original.seq not in carried, "carried twice into what is here"
+            carried[original.seq] = (tlvs[0x0120], tlvs[0x0121])
+    gone = {seq for seq in originals if seq not in here}
+    assert len(gone) >= 10 and set(carried) <= gone
+    for seq in carried:
+        assert carried[seq] == originals[seq]
+    # the room for them is bounded, and what did not fit is counted
+    assert len(gone - set(carried)) == st["not_carried"] <= 2
+
+
+def test_a_receiver_that_confirms_what_it_took_ends_with_one_chain(
+    tool: Path, tmp_path: Path
+) -> None:
+    """A station takes what the device has, confirms it, and comes back.
+    The device turns through its regions many times in between. What the
+    station holds in the end is one chain from GENESIS with nothing
+    missing, and the device never had to record an erasure."""
+    image, out = tmp_path / "m.img", tmp_path / "m.pala"
+    held: dict[int, bytes] = {}
+    bodies: dict[int, bytes] = {}
+    for boot in range(1, 9):
+        # between two visits it writes less than one region holds: what the
+        # ring comes round to has always been confirmed
+        lines, st = _mlog(tool, image, "d50,i1,e+,a,d20", boot=boot, out=out)
+        assert lines[0] == "start 0" and lines[2].endswith(" 0") and st["refused"] == 0
+        for header, raw, body in ((Header.decode(h), h, b)
+                                  for h, b in iter_records(out.read_bytes())):
+            assert held.setdefault(header.seq, raw) == raw
+            bodies[header.seq] = body
+        out.unlink()
+    assert st["retired"] == 0 and st["not_carried"] == 0 and st["first"] > 300
+    assert sorted(held) == list(range(len(held)))
+    result = verify_headers([held[seq] for seq in sorted(held)])
+    assert result.chain_ok and not result.violations and result.count == len(held) > 500
+    kinds = [_mkind(Header.decode(held[s]), bodies[s]) for s in sorted(held)]
+    # seven confirmations: the eighth was written after the last visit
+    assert kinds.count(204) == 7 and 206 not in kinds and 207 not in kinds
+    # a confirmation names the record it covers by its hash
+    for seq in sorted(held):
+        if kinds[seq] == 204:
+            tlvs = dict(_mtlvs(bodies[seq]))
+            upto = int.from_bytes(tlvs[0x0110], "little")
+            assert tlvs[0x0111] == record_hash(held[upto]) and upto == seq - 1
+            assert tlvs[0x0112] == b"station-7"
+
+    # a hash that is not the device's own confirms nothing
+    lines, st2 = _mlog(tool, image, "A", boot=0x20)
+    assert lines[1].endswith(" -2") and st2["upto"] == st["upto"]
+
+
+def test_a_log_told_to_stop_erases_nothing_and_counts_what_it_refused(
+    tool: Path, tmp_path: Path
+) -> None:
+    image, out = tmp_path / "m.img", tmp_path / "m.pala"
+    lines, st = _mlog(tool, image, "d400,n3", mode="stop", size=8192)
+    assert lines[0] == "start 0" and st["stopped"] == 1 and st["first"] == 0
+    assert st["lost"][0] == 3 and st["lost"][1] > 300 and st["done"] + st["refused"] == 403
+    full = st["next"]
+    # more power-ups than there is room to record: the log opens all the same
+    for boot in range(2, 9):
+        lines, st = _mlog(tool, image, "d2", mode="stop", size=8192, boot=boot)
+        assert lines[0] == "start 0" and st["stopped"] == 1 and st["refused"] == 2
+    assert st["first"] == 0 and st["retired"] == 0 and st["next"] - full <= 4
+
+    # a receiver takes it and confirms: recording goes on, and says what was lost
+    lines, st = _mlog(tool, image, "e,a,d3,e+", mode="stop", size=8192, boot=0x30, out=out)
+    assert lines[1:4] == ["export 0", f"ack {st['upto']} 0", "export 0"]
+    assert st["stopped"] == 0 and st["done"] == 3 and st["lost"] == (0, 0, 0)
+    assert st["retired"] == 0
+    held = {}
+    for h, _ in iter_records(out.read_bytes()):
+        held[Header.decode(h).seq] = h
+    assert sorted(held) == list(range(len(held)))
+    result = verify_headers([held[seq] for seq in sorted(held)])
+    assert result.chain_ok and not result.violations
+    after = [Header.decode(held[seq]) for seq in sorted(held) if seq > st["upto"] - 1]
+    assert 0x30 in [h.record_type for h in after]  # SHED: what this power-up could not record
+
+
+def test_an_erase_that_the_power_cut_short_is_done_again(tool: Path, tmp_path: Path) -> None:
+    """The power goes half way through erasing a region. Its beginning
+    reads as blank and the rest still holds old records. The next
+    power-up does not write there before erasing it whole."""
+    image, out = tmp_path / "m.img", tmp_path / "m.pala"
+    _, st = _mlog(tool, image, "d100", size=8192)   # both regions used, back in the first
+    before = st["next"]
+    lines, st = _mlog(tool, image, "d100", size=8192, boot=2, erase_cut=1)
+    assert lines[-2].endswith("power 0")
+    lines, st = _mlog(tool, image, "d100,e", size=8192, boot=3, out=out)
+    assert lines[0] == "start 0" and st["refused"] == 0 and st["next"] > before + 100
+    records = _mread(out)
+    assert st["retired"] == records[0][0].seq
+
+
+@pytest.mark.parametrize("unit,cut_mode", [(1, 0), (8, 0), (8, 1), (32, 0), (32, 1)])
+def test_the_machine_log_through_a_series_of_power_cuts(
+    tool: Path, tmp_path: Path, unit: int, cut_mode: int
+) -> None:
+    """Thirty power-ups on one image, most of them cut during a program
+    unit chosen across the whole power-up, some during an erase; a
+    station takes and confirms what it can in between. Every power-up
+    opens the log. What the device holds in the end is one chain; what
+    the station holds agrees with it record for record; and no record is
+    missing that the device's own count of erasures does not cover."""
+    image, out = tmp_path / "m.img", tmp_path / "m.pala"
+    scripts = ["d30,n30,i2,c1,d40", "d5,i1", "n50,d3,r", "d70", "i3,c2,d20,e+,a,d30",
+               "d10,e+,a,d50,n20"]
+    _, whole = _mlog(tool, tmp_path / "probe.img", scripts[0], size=8192, unit=unit)
+    held: dict[int, tuple[bytes, bytes]] = {}
+
+    def take() -> None:
+        if out.exists():
+            for h, b in iter_records(out.read_bytes()):
+                assert held.setdefault(Header.decode(h).seq, (h, b)) == (h, b)
+            out.unlink()
+
+    cuts = 0
+    for n in range(30):
+        cut_at = 1 + (n * 7919) % whole["units"] if n % 4 else 0
+        lines, st = _mlog(tool, image, scripts[n % len(scripts)], size=8192, unit=unit,
+                          boot=2 + n, version=f"1.{n // 7}", config=f"limits-{n // 5}",
+                          cut_at=cut_at, cut_mode=cut_mode, erase_cut=(n % 5 == 3) * (1 + n % 2),
+                          out=out)
+        assert lines[0] in ("start 0", "start -3"), (n, lines)
+        cuts += lines[-2].endswith("power 0")
+        take()
+    lines, st = _mlog(tool, image, "d3,e", size=8192, unit=unit, boot=0xF0, out=out)
+    assert lines[:2] == ["start 0", "export 0"] and cuts >= 10
+    records = _mread(out)
+    assert st["first"] == records[0][0].seq
+    take()
+
+    seqs = sorted(held)
+    for a, b in zip(seqs, seqs[1:], strict=False):
+        if b == a + 1:
+            assert Header.decode(held[b][0]).prev_hash == record_hash(held[a][0])
+    total, ranges = 0, []
+    for seq in seqs:
+        header, body = Header.decode(held[seq][0]), held[seq][1]
+        kind = _mkind(header, body)
+        if kind == 206:
+            tlvs = dict(_mtlvs(body))
+            value = int.from_bytes(tlvs[0x011A], "little")
+            assert value >= total
+            total = value
+            if 0x0118 in tlvs:
+                ranges.append((int.from_bytes(tlvs[0x0118], "little"),
+                               int.from_bytes(tlvs[0x0119], "little")))
+        elif kind == 207:
+            tlvs = dict(_mtlvs(body))
+            original = Header.decode(tlvs[0x0120])
+            assert original.seq < seq
+            assert hashlib.sha256(tlvs[0x0121]).digest() == original.body_digest
+            if original.seq in held:
+                assert held[original.seq] == (tlvs[0x0120], tlvs[0x0121])
+    missing = [seq for seq in range(seqs[-1] + 1) if seq not in held]
+    assert total == st["retired"] and len(missing) <= total
+    assert not missing or missing[-1] <= max(to for _, to in ranges)
