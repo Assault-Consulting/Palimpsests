@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>What an inspector can verify without your keys</title>
+<meta name="description" content="Which facts about a robot&#x27;s log anyone can check with no key and no access to its content, which need the owner, and which no log can show." />
+<link rel="canonical" href="https://palimpsests.dev/what-an-inspector-can-verify/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="What an inspector can verify without your keys" />
+<meta property="og:description" content="Which facts about a robot&#x27;s log anyone can check with no key and no access to its content, which need the owner, and which no log can show." />
+<meta property="og:url" content="https://palimpsests.dev/what-an-inspector-can-verify/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="What an inspector can verify without your keys" />
+<meta name="twitter:description" content="Which facts about a robot&#x27;s log anyone can check with no key and no access to its content, which need the owner, and which no log can show." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://palimpsests.dev/what-an-inspector-can-verify/#article",
+      "headline": "What an inspector can check in a robot's log without your keys",
+      "description": "You hand over one file. Some facts anyone can check from it alone, some need one number kept elsewhere, some need you to disclose a single record, and some no log can show. With the commands and their output.",
+      "url": "https://palimpsests.dev/what-an-inspector-can-verify/",
+      "inLanguage": "en",
+      "dateModified": "2026-12-10",
+      "author": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/#website"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "What an inspector can check",
+          "item": "https://palimpsests.dev/what-an-inspector-can-verify/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://palimpsests.dev/what-an-inspector-can-verify/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can an inspector check a robot's log without the owner's keys?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes, for whether the log is whole and in order: that needs only the file. Reading what was asked or answered needs the owner to disclose that record's key and value."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can the owner hide that records were deleted?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not from the middle: a removed, changed or inserted record breaks the chain and the check says where. Cutting records off the end shows only if the fingerprint of the last record was given to someone else beforehand."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What can someone read in the log without any key?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The order and number of records, their kinds, the names of actions and nodes, how each call ended, who reported it, and the times. Not the content of goals, parameters or results."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does disclosing one record expose the others?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Each record has its own key. The key of one record does not check any other."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does the inspector need Palimpsests to check the log?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The format is published and frozen, with test vectors, and a checker has been written from the specification alone."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / What an inspector can check</p>
+<span class="eyebrow">Robots · checking a log</span>
+<h1 class="display">What an inspector can check in a robot&#x27;s log without your keys</h1>
+<p class="lede">You hand over one file. Some facts anyone can check from it alone, some need one number kept elsewhere, some need you to disclose a single record, and some no log can show. With the commands and their output.</p>
+<p class="updated">Updated <time datetime="2026-12-10">10 December 2026</time></p>
+<h2 id="one-file-changes-hands">One file changes hands</h2>
+<p>After an incident somebody outside your team wants to know what the machine did: a customer, an insurer, an authority. You give them the log, one file. You do not give them your keys, your software or access to the robot.</p>
+<p>What they can establish falls into four groups. Everything shown here was run on a real log: ten records made by a ROS 2 node that had <a href="https://palimpsests.dev/runbook/ros2-parameter-changes/">its parameters recorded</a>. The inspector's side was run in an empty directory, with the file and nothing else.</p>
+<h2 id="1-from-the-file-alone">1. From the file alone</h2>
+<pre><code>pip install palimpsests
+palimpsests pala verify robot.pala</code></pre>
+<pre><code>consistency: 10 records, chain intact
+completeness: NOT CHECKED — no --anchor supplied, so tail truncation or wholesale replacement would not have been detected
+witness: no WITNESS records — existence at a point in time is not attested</code></pre>
+<p>The first line is the one that needs nothing but the file: no record was changed, removed, inserted or moved. The other two lines say what was not checked, and why.</p>
+<p>The inspector can also read every record's envelope (<code>palimpsests pala export robot.pala</code>):</p>
+<ul>
+  <li><b>The order and the count</b>: ten records, numbered without a gap.</li>
+  <li><b>What kind each is</b>: a power-up, a call, a result, the writer starting and stopping.</li>
+  <li><b>Names</b>: <code>/turtlesim/parameters</code>, <code>/turtlesim/parameter_event</code>. The name of an action or a node is not hidden.</li>
+  <li><b>How each call ended</b>, and which call a result belongs to.</li>
+  <li><b>Who says so</b>: each of these is marked <code>reported-by-client</code>.</li>
+  <li><b>When</b>: a counter that always runs and the date, with a field saying how far the clock can be believed.</li>
+  <li><b>The software that wrote the log</b>: <code>palimpsests 0.16.1; inference r10</code>.</li>
+</ul>
+<p>What the inspector cannot read is what was asked or answered. Those are keyed fingerprints.</p>
+<p>A change to the file shows. One bit flipped inside record 5:</p>
+<pre><code>consistency: BROKEN — body digest mismatch at seq [5]</code></pre>
+<p>Records 5 and 6 taken out of the middle:</p>
+<pre><code>consistency: BROKEN — chain breaks at seq [7]; sequence gaps at seq [7]</code></pre>
+<p>The format is published and frozen, and the check has been written independently from the specification alone, so the inspector does not have to use this program.</p>
+<h2 id="2-with-one-number-kept-somewhere-else">2. With one number kept somewhere else</h2>
+<p>The file alone cannot show that its end is missing. A log cut after record 6 is a shorter log that is whole:</p>
+<pre><code>consistency: 7 records, chain intact
+completeness: NOT CHECKED — no --anchor supplied, so tail truncation or wholesale replacement would not have been detected</code></pre>
+<p>What closes this is the fingerprint of the last record, kept where whoever holds the log cannot change it: sent to the customer each night, printed on a report, given to a witness. With it:</p>
+<pre><code>palimpsests pala verify robot.pala --anchor 75b8477df91b21a0ec9f2e32ec2cb91eef2bc0c0433e7e65e219b66e4c60feeb</code></pre>
+<pre><code>consistency: 10 records, chain intact
+completeness: chain head matches the supplied anchor</code></pre>
+<p>and for the cut file:</p>
+<pre><code>consistency: 7 records, chain intact
+completeness: FAILED — the anchored head names no record in this chain — the log was replaced, rolled back, or truncated</code></pre>
+<p>The number can be handed over whenever a link exists. A machine with no network keeps writing and hands it over later; what was written before the hand-over is covered from then on.</p>
+<h2 id="3-with-your-help-one-record-at-a-time">3. With your help, one record at a time</h2>
+<p>The inspector asks what change was made at record 5. Guessing is not possible:</p>
+<pre><code>$ palimpsests pala payload-check robot.pala --seq 5 --value 5.json
+UNDECIDED: this digest is keyed (key_id 699688997) and no key was given; ask its owner for the record key</code></pre>
+<p>You print the key of that one record, and send it with the value:</p>
+<pre><code>palimpsests pala payload-key ~/.config/palimpsests/serve.pala --seq 5</code></pre>
+<p>The inspector checks:</p>
+<pre><code>$ palimpsests pala payload-check robot.pala --seq 5 --value 5.json --record-key 6c6dadf5…
+MATCH: the record at seq 5 commits to this value (keyed digest)</code></pre>
+<p>That key opens nothing else. Tried on record 7 with record 7's true value:</p>
+<pre><code>MISMATCH: the record at seq 7 does not commit to this value under this key</code></pre>
+<p>So you decide, record by record, what is disclosed and to whom. The rest of the log stays checkable and unread. More on this: <a href="https://palimpsests.dev/runbook/prove-what-an-ai-agent-did/">prove what an AI agent did, one action at a time</a>.</p>
+<h2 id="4-what-no-log-shows">4. What no log shows</h2>
+<ul>
+  <li><b>That a report was true.</b> A result of <code>ok</code> is what the reporting code said. The log shows that it was said then, and not rewritten since.</li>
+  <li><b>What was never reported.</b> Code that reports nothing leaves no record.</li>
+  <li><b>Anything before recording began</b>, or while the recorder was not running.</li>
+  <li><b>Who was behind an action</b>, when the system that reports does not know. ROS 2, for one, does not say who changed a parameter.</li>
+  <li><b>That the machine was safe.</b> This is a record of what was asked and how it ended. It is not a safety function and not a finding of fault.</li>
+</ul>
+<h2 id="what-this-means-when-you-set-it-up">What this means when you set it up</h2>
+<ul>
+  <li><b>Names are readable.</b> Give actions and nodes names you are willing to show.</li>
+  <li><b>Hand the last fingerprint to someone else, regularly.</b> Without it, group 2 is closed to the inspector, and a cut log looks whole.</li>
+  <li><b>Keep what was reported if you may need to show it.</b> The log holds fingerprints. The value to check against one has to come from you.</li>
+  <li><b>Keep the keys apart from the log.</b> Whoever holds both can test any guess about any record.</li>
+</ul>
+<h2 id="read-next">Read next</h2>
+<ul>
+  <li><a href="https://palimpsests.dev/robot-audit-trail/">An audit trail for robots and autonomous machines</a></li>
+  <li><a href="https://palimpsests.dev/verify-without-reading/">Verify without reading</a></li>
+  <li><a href="https://palimpsests.dev/runbook/detect-log-tampering/">Check a log for tampering</a></li>
+  <li><a href="https://palimpsests.dev/pala-1/">PALA-1: the record format</a></li>
+</ul>
+<h2 id="questions">Questions</h2>
+<h3 id="can-an-inspector-check-a-robot-s-log-without-the-owner-s-keys">Can an inspector check a robot's log without the owner's keys?</h3>
+<p>Yes, for whether the log is whole and in order: that needs only the file. Reading what was asked or answered needs the owner to disclose that record's key and value.</p>
+<h3 id="can-the-owner-hide-that-records-were-deleted">Can the owner hide that records were deleted?</h3>
+<p>Not from the middle: a removed, changed or inserted record breaks the chain and the check says where. Cutting records off the end shows only if the fingerprint of the last record was given to someone else beforehand.</p>
+<h3 id="what-can-someone-read-in-the-log-without-any-key">What can someone read in the log without any key?</h3>
+<p>The order and number of records, their kinds, the names of actions and nodes, how each call ended, who reported it, and the times. Not the content of goals, parameters or results.</p>
+<h3 id="does-disclosing-one-record-expose-the-others">Does disclosing one record expose the others?</h3>
+<p>No. Each record has its own key. The key of one record does not check any other.</p>
+<h3 id="does-the-inspector-need-palimpsests-to-check-the-log">Does the inspector need Palimpsests to check the log?</h3>
+<p>No. The format is published and frozen, with test vectors, and a checker has been written from the specification alone.</p>
+<div class="related">
+  <a class="btn" href="/integrations/">Integrations →</a>
+  <a class="btn" href="/runbook/">Runbook →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
