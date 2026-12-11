@@ -24,6 +24,6 @@
   power cuts. Now the move to the other region is made straight from
   that state (`pala_flash_continue` accepts a log that
   `pala_flash_open` has just refused for lack of room): the record that
-  opens the new segment is the first of that power-up and its `BOOT`
-  the second. The fuzz model no longer accepts a power-up that ends
+  opens the new segment is the first of that power-up, says so in its
+  detail, and its `BOOT` is the second. The fuzz model no longer accepts a power-up that ends
   without an open log while the power is on.

@@ -927,6 +927,7 @@ def test_a_full_region_is_followed_by_the_next_segment_of_the_same_chain(
     said = _body_tlvs(bodies[n0])
     assert cut.record_type == 0x12 and cut.seq == n0 and cut.key_id == 0
     assert list(said) == sorted(said) and said[_SEG["kind"]] == (11).to_bytes(2, "little")
+    assert 0x0004 not in said  # an ordinary move has nothing to explain
     assert said[_SEG["head"]] == cut.prev_hash == record_hash(headers[n0 - 1])
     assert said[_SEG["index"]] == (1).to_bytes(4, "little")
     assert said[_SEG["retention"]] == (31536000).to_bytes(8, "little")
@@ -1221,10 +1222,18 @@ def test_a_device_that_keeps_losing_power_on_a_full_region_still_goes_on(
     decoded = [Header.decode(h) for h in headers]
     assert [d.seq for d in decoded] == list(range(len(decoded)))
     assert [d.record_type for d in decoded[first_b - 2:first_b + 2]] == [0x02, 0x02, 0x12, 0x02]
-    assert _body_tlvs(bodies[first_b])[_SEG["kind"]] == (11).to_bytes(2, "little")
+    opening = _body_tlvs(bodies[first_b])
+    assert opening[_SEG["kind"]] == (11).to_bytes(2, "little") and list(opening) == sorted(opening)
+    # the record says why this power-up does not begin with BOOT
+    assert opening[0x0004] == b"opened at power-up: the region before had no room for BOOT"
     assert decoded[first_b].boot_id == decoded[first_b + 1].boot_id == bytes([0xC3]) * 16
     assert decoded[first_b - 1].boot_id == bytes([0xB2]) * 16
     assert [body for body in bodies[first_b + 2:]] == [b"tick 0", b"tick 1", b"tick 2"]
+
+    # the next power-up reads that segment back and goes on in it
+    fourth = power_up(0xD4, 1)
+    assert "PALA open b rc 0 resumed 1 found 5" in fourth
+    assert fourth[-1].startswith("PALA stopped rc 0 ")
 
     # and the Python reader has nothing to say against it
     from palimpsests.audit.reader import AuditReader

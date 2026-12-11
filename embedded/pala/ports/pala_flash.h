@@ -121,7 +121,8 @@ int pala_flash_export(const pala_flash_dev *dev, pala_sink out, void *out_ctx);
  * `from` is the open log, or one that pala_flash_open has just refused
  * with PALA_E_SPACE because its region has no room for BOOT. In that
  * case the record that opens the new segment is the first record of the
- * power-up and BOOT is written directly behind it.
+ * power-up, says so in its detail, and BOOT is written directly behind
+ * it.
  *
  * On PALA_OK `next` is the open log and `from` is closed; its region may
  * be exported and then erased. On any other result `from` is still the

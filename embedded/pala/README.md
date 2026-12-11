@@ -266,7 +266,9 @@ of the move:
   `pala_flash_open` returns `PALA_E_SPACE` and the move is made straight
   from it: the record that opens the new segment is then the first
   record of that power-up, and its `BOOT` is the second. This is the one
-  case in which a power-up does not begin with `BOOT`.
+  case in which a power-up does not begin with `BOOT`, and the record
+  says so in its detail: "opened at power-up: the region before had no
+  room for BOOT".
 - A region must be large enough for the first records of a segment:
   about 1.7 KiB at a unit of 1 byte and 2.2 KiB at 32, for a chain of
   any length. Use regions of 4 KiB or more.
