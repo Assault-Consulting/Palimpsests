@@ -215,6 +215,7 @@
   <li><b>A watcher on parameter changes</b>: turtlesim. The node's parameters at the start, then two changes made by another node; and the same two changes made while the server that keeps the log was stopped, recorded when it came back.</li>
   <li><b>A bag put on the record</b>: a bag recorded with <code>ros2 bag record</code> while two goals ran, its files listed with their digests in the same log as the goals. One bit flipped in the bag afterwards showed.</li>
   <li><b>The C code</b>: built with gcc and clang on Linux and compiled for Cortex-M0, M4 and M7. It reproduces the published test vectors byte for byte. Its storage for raw flash was run on a simulator that cuts the power during every program step.</li>
+  <li><b>The C code as a Zephyr module</b>: on Zephyr's native simulator with its simulated flash, eighty-two starts of the program, each ended by killing it. More than 84 000 records and 977 moves between two regions of flash, each run one chain with nothing missing.</li>
   <li><b>The C code as an ESP-IDF component</b>: in Espressif's emulator of the ESP32, a log in two partitions through thirteen power-ups, each ended by killing the emulator. 301 records, one chain, nothing missing.</li>
 </ul>
 <p>Not run: a real robot, a board, MoveIt 2, more than one middleware, more than one robot at a time. Each page above says the same about itself.</p>

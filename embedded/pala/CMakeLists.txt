@@ -9,7 +9,8 @@
 # file port is added where there is a C library with files.
 #
 # ports/stm32/pala_stm32_flash.c is not built here: it needs ST's HAL,
-# and is added to the project that has it.
+# and is added to the project that has it. Zephyr builds from
+# zephyr/CMakeLists.txt, which adds ports/zephyr/pala_zephyr_flash.c.
 
 set(PALA_SOURCES
     src/pala_core.c

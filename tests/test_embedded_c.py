@@ -1246,3 +1246,31 @@ def test_a_device_that_keeps_losing_power_on_a_full_region_still_goes_on(
     assert not {c for c in codes if c.startswith("continuation_")}, codes
     assert "mono_regression_in_boot" not in codes
 
+
+def test_the_zephyr_module_and_example_are_whole() -> None:
+    """Zephyr is not on the test machines. What is held: the two module
+    descriptions lead to the same build files, those name sources that
+    exist, and the example asks for partitions its overlays define."""
+    for root, prefix in ((C, ""), (ROOT, "embedded/pala/")):
+        text = (root / "zephyr" / "module.yml").read_text()
+        assert re.search(r"^name: pala$", text, re.M)
+        assert (root / re.search(r"^  cmake: (.+)$", text, re.M).group(1)).samefile(C / "zephyr")
+        assert re.search(r"^  kconfig: (.+)$", text, re.M).group(1) == f"{prefix}zephyr/Kconfig"
+    build = (C / "zephyr" / "CMakeLists.txt").read_text()
+    named = re.findall(r"\.\./((?:src|ports)/[\w/]+\.c)", build)
+    assert set(named) == {"src/pala_core.c", "src/pala_profile.c", "ports/pala_flash.c",
+                          "ports/zephyr/pala_zephyr_flash.c"}
+    for name in named:
+        assert (C / name).is_file(), name
+    for symbol in re.findall(r"CONFIG_(PALA\w*)", build):
+        assert re.search(rf"^(?:menu)?config {symbol}$", (C / "zephyr" / "Kconfig").read_text(),
+                         re.M), symbol
+
+    example = C / "examples" / "zephyr_two_regions"
+    main = (example / "src" / "main.c").read_text()
+    overlays = sorted((example / "boards").glob("*.overlay"))
+    assert len(overlays) == 2 and overlays[0].read_text() == overlays[1].read_text()
+    for label in re.findall(r"PARTITION_ID\((pala_\w+)\)", main):
+        assert f"{label}:" in overlays[0].read_text(), label
+    assert "CONFIG_PALA=y" in (example / "prj.conf").read_text()
+

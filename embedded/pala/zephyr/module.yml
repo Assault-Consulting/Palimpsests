@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Assault Consulting
+# SPDX-License-Identifier: Apache-2.0
+name: pala
+build:
+  cmake: zephyr
+  kconfig: zephyr/Kconfig

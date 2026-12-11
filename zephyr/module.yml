@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Assault Consulting
+# SPDX-License-Identifier: Apache-2.0
+#
+# This repository as a Zephyr module, for a west manifest that lists it
+# as a project. The module itself is embedded/pala.
+name: pala
+build:
+  cmake: embedded/pala/zephyr
+  kconfig: embedded/pala/zephyr/Kconfig
