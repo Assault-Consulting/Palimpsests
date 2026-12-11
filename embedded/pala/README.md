@@ -21,6 +21,9 @@ machine decided, with one verifier for all of it.
 | `ports/pala_stdio.h`, `ports/pala_stdio.c` | a storage port: a log in one file, durable writes, recovery after a restart |
 | `ports/pala_flash.h`, `ports/pala_flash.c` | a storage port for NOR flash with no file system |
 | `tools/nor_sim.h` | a flash region for the tests: it enforces the rules of flash and cuts the power |
+| `CMakeLists.txt` | the portable parts as a plain CMake library, or the whole directory as an ESP-IDF component |
+| `idf_component.yml`, `ports/esp_idf/` | the ESP-IDF component: its manifest, and the flash port bound to a partition |
+| `examples/esp_idf_two_regions/` | an ESP-IDF project: a log in two partitions that survives the power going |
 | `examples/posix_file.c` | a new chain in a file, three records |
 | `tools/pala_tool.c` | host-side driver the tests use; not for a device |
 
@@ -102,6 +105,46 @@ The profile layer, which a device links only if it uses it:
 Every record type of the core is available; what a body or a header TLV
 means is the business of a profile (`docs/specs/pala-1/profiles/`).
 
+## Using it in a project
+
+**Any build system.** Compile `src/pala_core.c`, and with it whichever
+of `src/pala_profile.c`, `ports/pala_flash.c` and `ports/pala_stdio.c`
+you use, with `include/` and `ports/` on the include path. Nothing
+else is needed.
+
+**CMake.** `add_subdirectory()` this directory and link `pala`. The file
+port is off unless `PALA_STDIO_PORT` is set.
+
+**ESP-IDF.** This directory is a component named `pala`. It adds
+`ports/esp_idf/pala_esp_partition.h`, which describes a partition to the
+flash port:
+
+```c
+const esp_partition_t *part = esp_partition_find_first(
+    ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "pala_a");
+pala_flash_dev dev;
+pala_esp_partition_dev(&dev, part);
+pala_esp_boot_id(boot_id);
+rc = pala_flash_open(&log, &dev, boot_id, PALA_TIER_A, PALA_TIME_UNKNOWN, now_ns, 0);
+```
+
+Until the component is in the ESP Component Registry, take it from a
+clone of this repository: in your project's `main/idf_component.yml`,
+
+```yaml
+dependencies:
+  assault-consulting/pala:
+    version: "*"
+    override_path: "/path/to/Palimpsests/embedded/pala"
+```
+
+`examples/esp_idf_two_regions/` is a whole project built this way, with
+the run that stands behind it.
+
+Other frameworks (STM32Cube, Zephyr, PlatformIO) have no manifest here
+yet. The code needs nothing from them beyond a function that reads the
+flash and one that programs it.
+
 ## What it does not do yet
 
 - **No advisory notes.** The verifier gives the verdict of the reference
@@ -123,10 +166,12 @@ means is the business of a profile (`docs/specs/pala-1/profiles/`).
   proofs are not.
 - **No encryption.** A body is stored as given: encrypt it first and set
   `key_id`, with the nonce and associated data of section 4.4.
-- **No driver for any flash.** The flash port is given a read and a
-  program function; writing them for a part — its unlock sequence, its
-  program unit, its busy flag — is the integrator's. It was run on a
-  simulator, not on a chip.
+- **One binding to a real flash interface, and no run on a chip.** For
+  ESP-IDF the read and program functions are written
+  (`ports/esp_idf/`), and were run in Espressif's QEMU, an emulator of
+  the ESP32. For every other part they are the integrator's: its unlock
+  sequence, its program unit, its busy flag. Nothing here was run on a
+  board.
 - **The flash port never erases, and keeps nothing by a clock.** It
   moves to the next region when told to; reading a full region out,
   deciding how long its records are to be kept, and erasing it are the

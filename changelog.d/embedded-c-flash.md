@@ -1,7 +1,7 @@
 ### Added
 
 - **A storage port for NOR flash with no file system
-  (`embedded/c/ports/pala_flash.c`).** For a microcontroller's own flash
+  (`embedded/pala/ports/pala_flash.c`).** For a microcontroller's own flash
   or a serial flash chip: the integrator supplies a read and a program
   function and the size of the program unit. The port keeps the rules of
   the strictest flash — whole units at aligned addresses, each

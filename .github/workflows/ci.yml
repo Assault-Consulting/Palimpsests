@@ -325,7 +325,7 @@ jobs:
   embedded-c:
     name: embedded C core (${{ matrix.cc }})
     runs-on: ubuntu-latest
-    # The C core in embedded/c is a second implementation of the header
+    # The C core in embedded/pala is a second implementation of the header
     # codec and the writer. This job is where it is compiled and held to
     # the frozen vectors: on the other jobs the tests skip when there is no
     # compiler, here PALA_REQUIRE_CC makes a missing compiler a failure.

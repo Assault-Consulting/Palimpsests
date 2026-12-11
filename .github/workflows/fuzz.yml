@@ -88,7 +88,7 @@ jobs:
           fi
 
   pala-c:
-    name: C core (embedded/c)
+    name: C core (embedded/pala)
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -103,9 +103,9 @@ jobs:
         run: |
           clang -std=c99 -g -O1 -Wall -Wextra -Werror \
               -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all \
-              -Iembedded/c/include -Iembedded/c/ports fuzz/fuzz_pala_c.c \
-              embedded/c/src/pala_core.c embedded/c/src/pala_profile.c \
-              embedded/c/ports/pala_flash.c -o /tmp/fuzz_pala_c
+              -Iembedded/pala/include -Iembedded/pala/ports fuzz/fuzz_pala_c.c \
+              embedded/pala/src/pala_core.c embedded/pala/src/pala_profile.c \
+              embedded/pala/ports/pala_flash.c -o /tmp/fuzz_pala_c
 
       - name: Fuzz the C verifier and encoder
         env:

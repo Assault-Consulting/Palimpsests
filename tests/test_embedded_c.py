@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Assault Consulting
 # SPDX-License-Identifier: Apache-2.0
-"""The C core in ``embedded/c`` against the frozen vectors and the Python
+"""The C core in ``embedded/pala`` against the frozen vectors and the Python
 reference.
 
 The C code is a second implementation of the header codec and the writer.
@@ -31,7 +31,7 @@ from palimpsests.audit.pala.verify import verify_headers
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-C = ROOT / "embedded" / "c"
+C = ROOT / "embedded" / "pala"
 VECTORS = json.loads(
     (ROOT / "docs" / "specs" / "pala-1" / "test-vectors.json").read_text(encoding="utf-8")
 )
@@ -1009,4 +1009,114 @@ def test_power_lost_at_any_step_of_the_move_to_the_next_region_loses_nothing(
         assert bodies[-1] == b"event 2 of boot 0xc3"
     # the cuts fell before the move was complete, and after it
     assert seen == {"a", "b"}
+
+
+# ─── the directory as a package ───────────────────────────────────────────
+#
+# embedded/pala is built three ways: by the commands above, as a plain
+# CMake library, and as an ESP-IDF component. ESP-IDF is not on the test
+# machines; what is held here is that the lists of files agree, so that a
+# source added to one build is not forgotten in the others.
+
+
+def _cmake_sources() -> set[str]:
+    text = (C / "CMakeLists.txt").read_text()
+    return set(re.findall(r"(?:src|ports)/[\w/]+\.c", text))
+
+
+def test_every_portable_source_is_in_the_cmake_list() -> None:
+    listed = _cmake_sources()
+    on_disk = {p.relative_to(C).as_posix() for d in ("src", "ports") for p in (C / d).rglob("*.c")}
+    assert listed == on_disk
+    for name in listed:
+        assert (C / name).is_file()
+
+
+def test_the_plain_cmake_library_builds(tmp_path: Path) -> None:
+    cmake = shutil.which("cmake")
+    if cmake is None:
+        pytest.skip("no cmake")
+    build = tmp_path / "build"
+    subprocess.run([cmake, "-S", str(C), "-B", str(build), "-DPALA_STDIO_PORT=ON"],
+                   check=True, capture_output=True)
+    subprocess.run([cmake, "--build", str(build)], check=True, capture_output=True)
+    assert list(build.glob("libpala.a")) or list(build.rglob("pala.lib"))
+
+
+def test_the_esp_idf_manifest_and_example_are_whole() -> None:
+    manifest = (C / "idf_component.yml").read_text()
+    assert re.search(r'^version: "\d+\.\d+\.\d+"$', manifest, re.M)
+    assert 'license: "Apache-2.0"' in manifest and (C / "LICENSE").is_file()
+    assert re.search(r'^  path: "embedded/pala"$', manifest, re.M)
+    description = re.search(r'^description: "(.*)"$', manifest, re.M).group(1)
+    assert len(description) <= 160
+    # the host-side test driver does not go to a device
+    assert '- "tools/**/*"' in manifest
+
+    example = C / "examples" / "esp_idf_two_regions"
+    for name in ("CMakeLists.txt", "partitions.csv", "sdkconfig.defaults", "README.md",
+                 "check_dump.py", "main/CMakeLists.txt", "main/main.c", "main/idf_component.yml"):
+        assert (example / name).is_file(), name
+    wants = (example / "main" / "idf_component.yml").read_text()
+    back = re.search(r'override_path: "(.*)"', wants).group(1)
+    # from the example's main directory back to the component it is an example of
+    assert (example / "main" / back).resolve() == C.resolve()
+    # the partitions the program asks for by name are in the table it ships
+    table = (example / "partitions.csv").read_text()
+    for name in re.findall(r'"(pala_\w+)"', (example / "main" / "main.c").read_text()):
+        assert re.search(rf"^{name},", table, re.M), name
+
+
+def _as_printed(region: str, data: bytes) -> str:
+    """A region's records as the ESP-IDF example prints them on the serial port."""
+    import base64
+
+    text = base64.b64encode(data).decode()
+    lines = [text[i:i + 64] for i in range(0, len(text), 64)]
+    return "\n".join([f"PALA-BEGIN {region}", "I (123) wifi: a line of the system's own",
+                       *lines, f"PALA-END {region} rc 0 bytes {len(data)}"]) + "\n"
+
+
+def test_the_example_s_host_script_reads_what_the_board_prints(
+    tool: Path, tmp_path: Path
+) -> None:
+    """check_dump.py is the only part of the ESP-IDF example that runs on
+    the host. It is fed two regions written by the C port: whole, they are
+    one chain; with a record taken out, or changed between two printings,
+    it says so."""
+    image, out = tmp_path / "two.img", tmp_path / "out.pala"
+    _turn(tool, image, 8, 0xA1, 25)
+    a = _turn_export(tool, image, 8, "a", out)
+    b = _turn_export(tool, image, 8, "b", out)
+    script = C / "examples" / "esp_idf_two_regions" / "check_dump.py"
+
+    def check(*logs: str):
+        paths = []
+        for n, text in enumerate(logs):
+            path = tmp_path / f"monitor{n}.log"
+            path.write_text(text)
+            paths.append(str(path))
+        return subprocess.run([sys.executable, str(script), *paths],
+                              capture_output=True, text=True)
+
+    # two power-ups: the first printed region a alone, the second both
+    whole = check(_as_printed("a", a), _as_printed("a", a) + _as_printed("b", b)
+                  + "PALA-BEGIN b\nQUJD")  # and the power went during a third printing
+    assert whole.returncode == 0, whole.stdout + whole.stderr
+    assert "records 0..26 (27), 1 power-ups, 1 moves to the other region" in whole.stdout
+    assert "3 printings of a region read, 1 cut short by a power loss" in whole.stdout
+    assert whole.stdout.rstrip().endswith("OK: one chain, nothing missing, nothing changed")
+
+    records = list(iter_records(a))
+    gone = b"".join(h + body for h, body in records[:5] + records[6:])
+    missing = check(_as_printed("a", gone), _as_printed("b", b))
+    assert missing.returncode == 1 and "FAILED: 1 records missing, first at 5" in missing.stdout
+
+    header, body = records[5]
+    other = b"".join(h + x for h, x in records[:5]) + header + body[:-1] + b"!" + b"".join(
+        h + x for h, x in records[6:])
+    changed = check(_as_printed("a", a), _as_printed("a", other))
+    assert changed.returncode == 1 and "record 5 differs between two printings" in changed.stdout
+
+    assert check("nothing of ours here\n").returncode == 2
 

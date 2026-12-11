@@ -1,6 +1,6 @@
 ### Added
 
-- **A chain verifier in the C core (`embedded/c/`).** Section 7.1 one
+- **A chain verifier in the C core (`embedded/pala/`).** Section 7.1 one
   header at a time, with no key, no body and a state of under 130 bytes
   whatever the length of the chain; with a head kept outside the log,
   the three answers of section 7.2 (complete, an unanchored tail of N
