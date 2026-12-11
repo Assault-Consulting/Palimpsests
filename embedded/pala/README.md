@@ -27,6 +27,8 @@ machine decided, with one verifier for all of it.
 | `examples/two_regions/` | a log in two regions that survives the power going: the part that is the same on every chip, and the host script that checks what a board printed |
 | `examples/esp_idf_two_regions/` | that example as an ESP-IDF project |
 | `examples/stm32_two_regions/` | that example for an STM32CubeMX project; not run on a board |
+| `zephyr/`, `ports/zephyr/` | the directory as a Zephyr module, and the flash port bound to a flash area |
+| `examples/zephyr_two_regions/` | that example as a Zephyr application |
 | `examples/posix_file.c` | a new chain in a file, three records |
 | `tools/pala_tool.c` | host-side driver the tests use; not for a device |
 
@@ -153,9 +155,24 @@ what it leaves to you; it compiles against ST's HAL for six families
 and **has not been run on a board**. There is no package for
 STM32CubeMX yet.
 
-Zephyr and PlatformIO have no manifest here yet. The code needs nothing
-from a framework beyond a function that reads the flash and one that
-programs it.
+**Zephyr.** The directory is a module (`zephyr/module.yml`), and so is
+the repository, for a west manifest that lists it as a project. Set
+`CONFIG_PALA=y`; with `CONFIG_FLASH_MAP` the flash port is built and
+bound to a flash area:
+
+```c
+const struct flash_area *area;
+pala_flash_dev dev;
+flash_area_open(PARTITION_ID(pala_a_partition), &area);
+pala_zephyr_flash_dev(&dev, area); /* the unit is the area's write alignment */
+```
+
+`examples/zephyr_two_regions/` is an application built this way, and
+was run on Zephyr's native simulator.
+
+PlatformIO has no manifest here yet. The code needs nothing from a
+framework beyond a function that reads the flash and one that programs
+it.
 
 ## What it does not do yet
 
@@ -178,10 +195,12 @@ programs it.
   proofs are not.
 - **No encryption.** A body is stored as given: encrypt it first and set
   `key_id`, with the nonce and associated data of section 4.4.
-- **Two bindings to a real flash interface, and no run on a chip.** For
-  ESP-IDF the read and program functions are written
+- **Three bindings to a real flash interface, and no run on a chip.**
+  For ESP-IDF the read and program functions are written
   (`ports/esp_idf/`) and were run in Espressif's QEMU, an emulator of
-  the ESP32. For STM32 they are written against ST's HAL
+  the ESP32. For Zephyr they go through the flash map
+  (`ports/zephyr/`) and were run on the native simulator with its
+  simulated flash. For STM32 they are written against ST's HAL
   (`ports/stm32/`) and only compiled: no emulator at hand models the
   flash controller. For every other part they are the integrator's.
   Nothing here was run on a board.

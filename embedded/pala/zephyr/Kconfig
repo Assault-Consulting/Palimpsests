@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: Assault Consulting
+# SPDX-License-Identifier: Apache-2.0
+
+menuconfig PALA
+	bool "PALA-1 tamper-evident log"
+	help
+	  Hash-chained records in the PALA-1 format, written without a heap
+	  and checkable offline by anyone who is given them. The core alone
+	  encodes records and checks a chain; storage is chosen below.
+
+if PALA
+
+config PALA_FLASH
+	bool "Keep the log in raw flash areas"
+	default y
+	depends on FLASH_MAP
+	help
+	  The raw flash port, bound to a flash area of the flash map. A log
+	  lives in one or more areas used in turn. Every unit of flash is
+	  programmed once; the port never erases.
+
+config PALA_PROFILE
+	bool "Inference profile helpers"
+	help
+	  Keyed payload digests, event bodies and the streaming Merkle root
+	  of the inference profile. Not needed to keep a log.
+
+endif # PALA

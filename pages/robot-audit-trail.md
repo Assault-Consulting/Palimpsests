@@ -72,6 +72,7 @@ What does need a second party is proof that the end of the log was not cut off: 
 - **A watcher on parameter changes**: turtlesim. The node's parameters at the start, then two changes made by another node; and the same two changes made while the server that keeps the log was stopped, recorded when it came back.
 - **A bag put on the record**: a bag recorded with `ros2 bag record` while two goals ran, its files listed with their digests in the same log as the goals. One bit flipped in the bag afterwards showed.
 - **The C code**: built with gcc and clang on Linux and compiled for Cortex-M0, M4 and M7. It reproduces the published test vectors byte for byte. Its storage for raw flash was run on a simulator that cuts the power during every program step.
+- **The C code as a Zephyr module**: on Zephyr's native simulator with its simulated flash, eighty-two starts of the program, each ended by killing it. More than 84 000 records and 977 moves between two regions of flash, each run one chain with nothing missing.
 - **The C code as an ESP-IDF component**: in Espressif's emulator of the ESP32, a log in two partitions through thirteen power-ups, each ended by killing the emulator. 301 records, one chain, nothing missing.
 
 Not run: a real robot, a board, MoveIt 2, more than one middleware, more than one robot at a time. Each page above says the same about itself.

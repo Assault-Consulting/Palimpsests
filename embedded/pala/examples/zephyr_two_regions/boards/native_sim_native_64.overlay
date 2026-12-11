@@ -1,0 +1,22 @@
+/* SPDX-FileCopyrightText: Assault Consulting
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Two regions for the log in the simulated flash, behind the partitions
+ * the board already has. On a real board: two partitions of your own,
+ * with these two node labels.
+ */
+&flash0 {
+	partitions {
+		pala_a_partition: partition@100000 {
+			compatible = "zephyr,mapped-partition";
+			label = "pala-a";
+			reg = <0x00100000 0x00004000>;
+		};
+
+		pala_b_partition: partition@104000 {
+			compatible = "zephyr,mapped-partition";
+			label = "pala-b";
+			reg = <0x00104000 0x00004000>;
+		};
+	};
+};
