@@ -1634,3 +1634,55 @@ def test_the_machine_log_through_a_series_of_power_cuts(
     missing = [seq for seq in range(seqs[-1] + 1) if seq not in held]
     assert total == st["retired"] and len(missing) <= total
     assert not missing or missing[-1] <= max(to for _, to in ranges)
+
+
+def test_the_python_report_reads_what_the_c_library_wrote(tool: Path, tmp_path: Path) -> None:
+    """Two implementations of the profile, written apart: the C library
+    writes, `palimpsests machine report` reads. First a ring nobody
+    visits, then a device a station visits at every power-up."""
+    from palimpsests.audit.machine_report import build_machine_report, render_text
+
+    image = tmp_path / "ring.img"
+    pieces = []
+    for boot in (1, 2, 3):
+        piece = tmp_path / f"ring{boot}.pala"
+        _, st = _mlog(tool, image, "i3,c2,d60,n200,d80,r,e", boot=boot,
+                      version=f"2.4.{boot}", out=piece)
+        pieces.append(piece)
+    rep = build_machine_report(pieces)
+    assert rep["verdict"] == "partial" and rep["advisories"] == []
+    assert rep["chain"]["last_seq"] == st["next"] - 1 and rep["power_ups"] == 3
+    assert rep["absent"]["device_retired_total"] == st["retired"] > 300
+    assert rep["absent"]["records"] <= st["retired"]
+    assert all(hole["erasure_recorded"] for hole in rep["absent"]["ranges"])
+    assert [h["version"] for h in rep["software"]["history"]] == ["2.4.1", "2.4.2", "2.4.3"]
+    assert [c["version"] for c in rep["software"]["changes"]] == ["2.4.2", "2.4.3"]
+    # every intervention and change of settings ever written is read, held or carried
+    assert len(rep["interventions"]) == 9 and len(rep["config_changes"]) == 9
+    assert [i["authorised"] for i in rep["interventions"][:3]] == [
+        "no", "yes", "the device could not tell"]
+    assert any("carried_in" in i for i in rep["interventions"])
+    assert all(c["intact"] for c in rep["carried"]) and rep["carried"]
+    decision = rep["decisions"][-1]
+    assert decision["function"] == "protective_stop" and decision["outcome"] == "stop"
+    assert [f["name"] for f in decision["fields"]] == ["distance_mm", "limit_mm", "zone_clear",
+                                                       "outcome"]
+    assert rep["notes"]["by_name"].keys() == {"battery"}
+    assert sum(s["count"] for s in rep["shed"]) > 100
+    assert {s["class"] for s in rep["shed"]} == {"NOTE"}
+    assert set(rep["roles"]) == {"controller", "native"}
+    assert "To look at: 0" in render_text(rep)
+
+    image, held = tmp_path / "visited.img", tmp_path / "visited.pala"
+    for boot in range(1, 6):
+        _mlog(tool, image, "d50,i1,e+,a,d20", boot=boot, out=held)
+    _, st = _mlog(tool, image, "e+", boot=9, out=held)
+    head = [h for h, _ in iter_records(held.read_bytes())][-1]
+    rep = build_machine_report([held], expected_head=record_hash(head))
+    assert rep["verdict"] == "sound" and rep["advisories"] == []
+    assert rep["chain"]["first_seq"] == 0 and rep["absent"]["records"] == 0
+    assert st["first"] > 0  # the device itself no longer holds the beginning
+    assert len(rep["exports"]) == 5 and rep["absent"]["confirmed_upto"] == st["upto"]
+    assert all(a["head_matches_held_record"] and a["receiver"] == "station-7"
+               for a in rep["exports"])
+    assert rep["retired"] == [] and len(rep["decisions"]) == 350

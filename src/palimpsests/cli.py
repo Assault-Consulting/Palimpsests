@@ -1555,6 +1555,83 @@ def pala_export_cmd(
 # ─── chat ────────────────────────────────────────────────────────────────
 
 
+machine_app = typer.Typer(
+    help="Read a machine's log (the machine profile of PALA-1, a draft).",
+    no_args_is_help=True,
+)
+app.add_typer(machine_app, name="machine")
+
+
+_MACHINE_PIECES = typer.Argument(
+    ...,
+    help="One or more PALA-1 file containers: the pieces a receiver took from a "
+    "device, in any order. They are joined by seq.",
+)
+
+
+@machine_app.command("report")
+def machine_report_cmd(
+    pieces: list[str] = _MACHINE_PIECES,
+    anchor: str = typer.Option(
+        None, "--anchor",
+        help="Expected head of the chain, 64 hex chars, obtained OUTSIDE the pieces "
+        "(same meaning as in pala verify).",
+    ),
+    json_out: bool = typer.Option(False, "--json", help="Emit the report as JSON."),
+    limit: int = typer.Option(
+        20, "--limit", min=0,
+        help="How many entries of each list the text shows, counted from the latest; "
+        "0 shows all. The JSON always holds all.",
+    ),
+    out: str = typer.Option(None, "--out", "-o", help="Write to a file instead of stdout."),
+) -> None:
+    """What a machine's log says: software, changes, interventions, decisions.
+
+    Joins the pieces by seq, checks them by the core's rules, and reads the
+    records of the machine profile (docs/specs/pala-1/profiles/machine.md).
+    The profile is a draft, and so are this report and its JSON
+    (``pala-machine-report/draft-1``): both may change.
+
+    \b
+    Three things are kept apart:
+      verdict     — about the chain: sound / partial / empty / violation
+      to look at  — the profile's advisories; they never change the verdict
+      the rest    — what the records say
+
+    A piece that begins after GENESIS is checked from the prev_hash of its
+    own first record: that shows it is one chain, not which chain.
+
+    \b
+    Exit codes (those of `pala report`: this is a document, not a gate):
+      0  the report was produced, whatever it says
+      3  UNREADABLE — a piece cannot be read, or --anchor is invalid
+    """
+    expected = None
+    if anchor is not None:
+        try:
+            expected = bytes.fromhex(anchor)
+        except ValueError:
+            _fail(json_out, EXIT_UNREADABLE, "--anchor is not valid hex")
+        if len(expected) != 32:
+            _fail(json_out, EXIT_UNREADABLE, "--anchor must be 32 bytes (64 hex chars)")
+
+    from palimpsests.audit.machine_report import build_machine_report, render_text
+
+    try:
+        report = build_machine_report([Path(p) for p in pieces], expected_head=expected)
+    except OSError as e:
+        _fail(json_out, EXIT_UNREADABLE, f"cannot read a piece: {e}")
+    text = json.dumps(report, indent=2) + "\n" if json_out else render_text(report, limit=limit)
+    if out is not None:
+        try:
+            Path(out).write_text(text, encoding="utf-8")
+        except OSError as e:
+            _fail(json_out, EXIT_UNREADABLE, f"cannot write {out}: {e}")
+        typer.echo(f"wrote {out}")
+    else:
+        sys.stdout.write(text)
+
+
 @app.command("chat")
 def chat_cmd(
     model: str = typer.Argument(..., help="Model name, e.g. qwen2.5:7b"),

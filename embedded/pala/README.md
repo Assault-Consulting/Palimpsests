@@ -304,8 +304,11 @@ What to know before using it:
   written.
 - **Not run on a board.** It runs on the flash simulator of the tests:
   through power cut during a program operation and during an erase, on
-  units of 1, 8 and 32 bytes. Nothing reads these records but the tests
-  yet: `palimpsests` verifies the chain and does not know the kinds.
+  units of 1, 8 and 32 bytes.
+
+What the device gives out is read on a computer with
+`palimpsests machine report PIECE...`: software, changes, interventions,
+decisions, what was erased and whether the device said so.
 
 ## The flash port and the program unit
 

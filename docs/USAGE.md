@@ -245,6 +245,30 @@ output are described by `palimpsests pala verify --help`.
 | `pala payload-shred` | destroy the key of a segment's keyed payload digests, then note it on the chain (`KEY_SHRED`); the serve must be stopped |
 | `pala selftest` | check this build against the vectors packaged in the wheel |
 
+### A machine's log
+
+`palimpsests machine report PIECE...` reads the log of a machine's
+controller: the records of the
+[machine profile](specs/pala-1/profiles/machine.md), as
+`embedded/pala/log` writes them on a microcontroller. It takes the
+pieces a receiver took from the device, in any order, joins them by
+`seq`, checks them by the same rules as `pala verify`, and says what the
+records say: which software ran over which records, what changed,
+which interventions and changes of settings there were, what the safety
+functions decided, what the device erased and whether it said so.
+
+```bash
+palimpsests machine report visit-1.pala visit-2.pala --anchor "$HEAD"
+palimpsests machine report visit-*.pala --json -o report.json
+```
+
+Like `pala report` it is a document and not a gate: it exits 0 whenever
+it could read the pieces, and the verdict on the chain is inside. The
+profile is a draft, so the report and its JSON
+(`pala-machine-report/draft-1`) may change in any release until the
+profile is frozen. The report does not state that a machine conforms to
+any rule.
+
 `pala selftest` also prints a characteristic line — records/s and the
 reader's Python-heap cost per record, with a tripwire — so a
 performance regression in the reader fails the selftest instead of

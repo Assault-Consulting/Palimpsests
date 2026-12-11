@@ -13,6 +13,7 @@ from this document to answer the core's three questions.
 | **Profile of** | PALA-1, version 1 |
 | **Status** | **Draft r1** (2026-12-11). Not frozen. The numbers below are allocated and are what the reference code writes; until the profile is frozen a revision may still change them, and says so in §8 if it does. |
 | **Emitted by** | `embedded/pala/log` (C, for a microcontroller) |
+| **Read by** | `palimpsests machine report` (`palimpsests.audit.machine_report`) |
 | **Licence** | CC0-1.0, like the core specification and its test vectors. |
 
 **Why a profile of its own.** A chain follows exactly one profile (core
@@ -94,7 +95,7 @@ that no number here has another meaning in another profile.
 | `EVT_KIND` | Name | Body | Meaning |
 |---|---|---|---|
 | 11 | `SEGMENT_CONTINUATION` | inference profile §3.2 | The storage layer went on in another region or file. A continuation record MAY precede the `BOOT` of the power-up that opens the segment, when the segment before it had no room for that `BOOT`; `EVT_DETAIL` then says so. |
-| 200 | `SOFTWARE_STATE` | `MCH_NAME`, `MCH_VERSION`, `MCH_IMAGE_DIGEST`, `MCH_CONFIG_DIGEST` (each optional but the name) | What is installed, as the device finds it. Written after every `BOOT`, before any record of kinds 201–300 of that boot, and again as the first record of the control program in every segment, so that a segment read alone says what software wrote it. |
+| 200 | `SOFTWARE_STATE` | `MCH_NAME`, `MCH_VERSION`, `MCH_IMAGE_DIGEST`, `MCH_CONFIG_DIGEST` (each optional but the name) | What is installed, as the device finds it. Written after every `BOOT`, before any record of kinds 201–203, 205 and 300 of that boot, and again as the first record of the control program in every segment, so that a segment read alone says what software wrote it. |
 | 201 | `SOFTWARE_CHANGED` | the tags of 200, and `MCH_PREV_*` for what differs | The state found at this boot differs from the last `SOFTWARE_STATE` on the chain. Written by the device that notices, directly after its `SOFTWARE_STATE`. |
 | 202 | `CONFIG_CHANGED` | `MCH_NAME`; `MCH_CONFIG_DIGEST` and `MCH_PREV_CONFIG_DIGEST`, or two `MCH_FIELD`s named `from` and `to` | A configuration item was changed while the machine ran. |
 | 203 | `INTERVENTION` | `MCH_NAME` (the channel), `MCH_AUTHORISED`, any `MCH_FIELD`s | Someone or something acted on the machine's software or configuration through a channel the device can see: a service port, an update, a protection removed. |
@@ -269,20 +270,25 @@ believed.
 
 - **The software history**: from the `SOFTWARE_STATE` records, which
   version and image ran over which range of `seq`.
-- **`software_differs_without_record`**: two consecutive
-  `SOFTWARE_STATE` records differ and no `SOFTWARE_CHANGED` and no
-  `INTERVENTION` stands between them. Advisory.
-- **`boot_without_software_state`**: a `BOOT` is followed by records of
-  kinds 201–300 before any `SOFTWARE_STATE`. Advisory.
+- **`software_differs_without_record`**: a `SOFTWARE_STATE` differs
+  from the one before it, no `INTERVENTION` and no `CONFIG_CHANGED`
+  stands between the two, and the next record of the control program
+  after it is not a `SOFTWARE_CHANGED`. Advisory. A reader compares only
+  states with no record absent between them, and does not report a
+  state that is the last record it holds.
+- **`boot_without_software_state`**: a `BOOT` is followed by a record of
+  kind 201–203, 205 or 300 before any `SOFTWARE_STATE`. Advisory.
 - **`export_head_mismatch`**: the `MCH_EXPORT_HEAD` of an `EXPORT_ACK`
   is not the `record_hash` of the record at `MCH_EXPORT_UPTO`.
   Advisory.
 - **What is missing, and whether the device said so**: the records
   absent from what the reader holds, against the `RETIRED` ranges and
   the last `MCH_RETIRED_TOTAL`.
-- **`erased_without_record`**: more records are absent below the
-  device's first record than its last `MCH_RETIRED_TOTAL` accounts for.
-  Advisory.
+- **`erased_without_record`**: more records are absent from what the
+  reader holds than the last `MCH_RETIRED_TOTAL` it holds accounts for.
+  Advisory. The `RETIRED` records of earlier erasures go with the
+  segments that held them; the running total in the last one is what
+  covers them.
 - **`retired_total_went_back`**: a `MCH_RETIRED_TOTAL` is lower than an
   earlier one. Advisory.
 - **`carried_copy_differs`**: the header in a `CARRIED` record is not
