@@ -19,6 +19,14 @@ config PALA_FLASH
 	  lives in one or more areas used in turn. Every unit of flash is
 	  programmed once; the port never erases.
 
+config PALA_LOG
+	bool "A machine's log, for the control program"
+	depends on PALA_FLASH
+	help
+	  One call each for a safety-related decision, a changed setting,
+	  an intervention and a note, kept in two flash areas used in turn.
+	  Records follow the machine profile, which is a draft.
+
 config PALA_PROFILE
 	bool "Inference profile helpers"
 	help

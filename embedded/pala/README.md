@@ -20,6 +20,7 @@ machine decided, with one verifier for all of it.
 | `include/pala_profile.h`, `src/pala_profile.c` | what a profile adds: record bodies, tool events, keyed payload digests, the Merkle tree hash |
 | `ports/pala_stdio.h`, `ports/pala_stdio.c` | a storage port: a log in one file, durable writes, recovery after a restart |
 | `ports/pala_flash.h`, `ports/pala_flash.c` | a storage port for NOR flash with no file system |
+| `log/pala_log.h`, `log/pala_log.c`, `include/pala_machine.h` | a machine's log for the one who writes the control program: one call each for a decision, a changed setting, an intervention, a note; two flash regions used as a ring. See [A machine's log](#a-machines-log) |
 | `tools/nor_sim.h` | a flash region for the tests: it enforces the rules of flash and cuts the power |
 | `CMakeLists.txt` | the portable parts as a plain CMake library, or the whole directory as an ESP-IDF component |
 | `idf_component.yml`, `ports/esp_idf/` | the ESP-IDF component: its manifest, and the flash port bound to a partition |
@@ -92,6 +93,18 @@ no file system — a microcontroller's own flash, or a serial flash chip:
   declared, and the root of the tree over every record of the chain so
   far. With two regions used in turn the log has no end; see
   [More than one region](#more-than-one-region).
+
+The machine's log in `log/`, on top of the flash port:
+
+- Takes two regions, an erase function, a counter and what the device
+  is, and from then on one call for each thing worth recording.
+- Records at every power-up what software and settings it finds, and
+  that they differ from what the power-up before found.
+- Never holds the machine up and never stops it. When both regions are
+  full it makes room in the older one and says so on the record, or, if
+  told to, stops recording and counts what it refused.
+- Gives its records out from any `seq`, and takes a receiver's
+  confirmation; what is confirmed makes room without a gap.
 
 The profile layer, which a device links only if it uses it:
 
@@ -194,7 +207,8 @@ it.
 - **No Merkle proofs.** The root is computed; inclusion and consistency
   proofs are not.
 - **No encryption.** A body is stored as given: encrypt it first and set
-  `key_id`, with the nonce and associated data of section 4.4.
+  `key_id`, with the nonce and associated data of section 4.4. The
+  machine's log writes cleartext only.
 - **Three bindings to a real flash interface, and no run on a chip.**
   For ESP-IDF the read and program functions are written
   (`ports/esp_idf/`) and were run in Espressif's QEMU, an emulator of
@@ -207,7 +221,7 @@ it.
 - **The flash port never erases, and keeps nothing by a clock.** It
   moves to the next region when told to; reading a full region out,
   deciding how long its records are to be kept, and erasing it are the
-  integrator's. The retention passed to `pala_flash_continue` is a
+  integrator's, or the machine's log's, which does erase. The retention passed to `pala_flash_continue` is a
   declaration in the chain, not something the port enforces. The file
   port has no segments: it grows until told otherwise.
 - **The file port needs `fsync` and `ftruncate`**; whether a given
@@ -220,6 +234,78 @@ it.
   reach is the integrator's, as section 7.2 describes.
 - **Not run on a device.** Compiled for Cortex-M and RISC-V, run on a
   Linux host.
+
+## A machine's log
+
+`log/pala_log.h` is for the one who writes the control program and does
+not want to know what a chain is.
+
+```c
+#include "pala_log.h"
+
+static const pala_log_config cfg = {
+    .region  = { region_a, region_b },   /* two pala_flash_dev, as for the flash port */
+    .erase   = erase_region,             /* int (*)(void *ctx, int which) */
+    .now_ns  = since_power_up_ns,
+    .boot_id = random_16_bytes,
+    .software = "arm-controller",
+    .version  = "2.4.1",
+    .image = image_start, .image_len = image_size,   /* digested at start */
+    .config = &settings,  .config_len = sizeof settings,
+};
+
+pala_log_start(&cfg);
+
+PALA_DECISION("protective_stop",
+    PALA_I("distance_mm", distance),
+    PALA_I("limit_mm", limit),
+    PALA_S("outcome", "stop"));
+
+PALA_CONFIG_CHANGED("speed_limit_mm_s", old_limit, new_limit);
+PALA_INTERVENTION("service_port", 1, PALA_S("role", "technician"));
+PALA_NOTE("battery", PALA_U("millivolts", mv));
+```
+
+Each call returns when its record is in flash, or says that it is not.
+`pala_log_export(from, sink, ctx)` gives the records from a `seq` as an
+ordinary PALA-1 container; `pala_log_ack(upto, head, receiver, time)`
+takes a receiver's confirmation. The records follow
+[the machine profile](../../docs/specs/pala-1/profiles/machine.md),
+which is a draft: its numbers may still change before it is frozen.
+
+What to know before using it:
+
+- **The log is open.** Whoever is given it reads every value. Put no
+  personal data in a field: an operator is a role, not a name.
+- **A field carries its unit in its name**, and there is no
+  floating-point type: `distance_mm`, not `distance`.
+- **A full store makes room by default.** The older region is erased
+  whether or not anyone took its records. Before that, a record states
+  which records are going and how many this device has ever erased
+  untaken, and the records of changed software, changed settings and
+  interventions in it are copied over whole. Notes may fill a quarter of
+  a region and no more. `when_full = PALA_LOG_STOP` erases nothing
+  untaken instead and stops recording; the machine goes on either way.
+- **Size the regions by the visits of a receiver.** A region confirmed
+  by a receiver makes room with nothing lost. If the device writes less
+  between two visits than one region holds, the ring never erases
+  anything a receiver does not have. A decision with four fields takes
+  about 300 bytes of flash; a quarter of each region is kept for the
+  records carried over.
+- **Five years is not kept on a small device by itself.** A ring of two
+  regions keeps what fits. The period a rule asks for is kept by a
+  receiver, or by regions sized for it.
+- **A confirmation is as good as the channel it came through.** The
+  device checks that the receiver names the device's own hash for the
+  record it confirms; it cannot check who the receiver is.
+- **Not for an interrupt handler or a fast control loop yet.** A call
+  writes to flash and returns when the record is there. A queue that
+  takes records from a loop and writes them from a slower task is not
+  written.
+- **Not run on a board.** It runs on the flash simulator of the tests:
+  through power cut during a program operation and during an erase, on
+  units of 1, 8 and 32 bytes. Nothing reads these records but the tests
+  yet: `palimpsests` verifies the chain and does not know the kinds.
 
 ## The flash port and the program unit
 
@@ -308,11 +394,13 @@ of the move:
 
 `src/pala_core.c` at `-Os`, text section, 9 December 2026:
 
-| Target | Compiler | Core | Profile layer | Flash port |
-|---|---|---|---|---|
-| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 4189 | 1628 | 4745 |
-| Cortex-M4 | clang 22.1.8 | 3849 | 1698 | 4495 |
-| Cortex-M7 | clang 22.1.8 | 3993 | — | 4487 |
+| Target | Compiler | Core | Profile layer | Flash port | Machine's log |
+|---|---|---|---|---|---|
+| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 4189 | 1628 | 5136 | 8665 |
+| Cortex-M4 | clang 22.1.8 | 3849 | 1698 | 4886 | 8667 |
+| Cortex-M7 | clang 22.1.8 | 3993 | — | 4898 | 8755 |
+
+The flash port and the machine's log were measured on 11 December 2026.
 
 The core is the writer, the verifier and recovery together; a linker
 that drops unused functions leaves less in a device that only writes. A
@@ -322,6 +410,12 @@ is the tree over the whole chain (`PALA_FLASH_TREE_LEVELS`, 32 levels
 for four thousand million records) and 512 bytes the buffer for one
 record header (`PALA_FLASH_SCRATCH`). Segments are more than half of
 the port's code.
+
+The machine's log keeps about 8.3 KiB of RAM, all of it static: three
+states of the flash port (the two regions and one to look into a region
+with) and the buffers for one record being read and one being written.
+That is too much for a part with 8 KiB of RAM and nothing on one with
+64 KiB or more; bringing it down is not done.
 
 The writer's state is under 100 bytes. One write is estimated, not measured, at about 600 bytes of
 stack, most of it SHA-256's message schedule, plus the caller's buffer

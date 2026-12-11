@@ -107,6 +107,24 @@ next free `0x0009`.
 namespaces are owned by that document; additions register here the
 same way.
 
+### Machine profile (`profiles/machine.md`, draft r1)
+
+Not frozen: the rows below are what draft r1 allocates, and bind nobody
+until the profile is frozen.
+
+**`EVENT`/`SAFETY` body tags** — u16, own namespace. `0x0001`, `0x0004`
+and `0x0012–0x0015` have the numbers and meanings of the inference
+profile. Own tags: `0x0100–0x0108`, `0x0110–0x0113`, `0x0118–0x011B`,
+`0x0120–0x0121` allocated. **Next free: `0x0122`.**
+
+**`EVT_KIND`** — 11 as in the inference profile; `EVENT` kinds
+200–207 allocated, next free 208; `SAFETY` kinds 300 allocated, next
+free 301.
+
+**`MCH_FIELD` types**: 1–5 allocated; next free 6.
+**`MCH_AUTHORISED`**: 0–2, closed by meaning. **`SHED_CLASS`**: 1–3
+allocated; next free 4.
+
 ## Registration procedure
 
 One pull request, non-author review, containing all of:
