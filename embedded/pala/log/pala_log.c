@@ -571,12 +571,16 @@ static retiring T; /* too large for a small stack */
 
 static int retire(int other, const pala_flash_info *oi)
 {
+    /* What a receiver confirmed is not lost with the region: the record
+     * and the count are of the records after that. */
+    uint64_t from = L.acked && L.acked_upto >= oi->first_seq ? L.acked_upto + 1 : oi->first_seq;
+    uint64_t count = oi->last_seq - from + 1;
     int rc;
 
-    if (L.owed && L.owed_range && L.owed_from == oi->first_seq && L.owed_to == oi->last_seq)
+    if (L.owed && L.owed_range && L.owed_from == from && L.owed_to == oi->last_seq)
         return PALA_OK; /* an earlier attempt of this move did it */
     memset(&T, 0, sizeof T);
-    T.from = oi->first_seq;
+    T.from = from;
     T.to = oi->last_seq;
     rc = read_region(L.use, look_in_use, &T, NULL, NULL, 0);
     if (rc != PALA_OK)
@@ -586,7 +590,7 @@ static int retire(int other, const pala_flash_info *oi)
     rc = read_region(other, carry_one, &T, NULL, NULL, 0);
     if (rc != PALA_OK)
         return PALA_E_SINK;
-    L.retired_total += oi->records;
+    L.retired_total += count;
     L.not_carried_total += T.not_carried;
     rc = write_retired(1, T.from, T.to, NULL);
     if (rc == PALA_E_SPACE) {
@@ -596,7 +600,7 @@ static int retire(int other, const pala_flash_info *oi)
         rc = PALA_OK;
     } else if (rc != PALA_OK) {
         /* not recorded and not erased: a later attempt counts it afresh */
-        L.retired_total -= oi->records;
+        L.retired_total -= count;
         L.not_carried_total -= T.not_carried;
     }
     return rc;
@@ -810,7 +814,10 @@ int pala_log_start(const pala_log_config *cfg)
     L.now.have = 1;
     if (cfg->version)
         memcpy(L.now.version, cfg->version, clip(cfg->version, 64));
-    if (cfg->image && cfg->image_len) {
+    if (cfg->image_digest) {
+        memcpy(L.now.image, cfg->image_digest, 32);
+        L.now.have_image = 1;
+    } else if (cfg->image && cfg->image_len) {
         pala_sha256_once(cfg->image, cfg->image_len, L.now.image);
         L.now.have_image = 1;
     }

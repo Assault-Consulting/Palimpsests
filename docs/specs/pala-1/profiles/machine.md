@@ -83,7 +83,7 @@ that no number here has another meaning in another profile.
 | 0x0111 | `MCH_EXPORT_HEAD` | 32 bytes — `record_hash` of that record, as the receiver returned it |
 | 0x0112 | `MCH_RECEIVER` | UTF-8, ≤ 64 bytes — who received, as the receiver names itself |
 | 0x0113 | `MCH_RECEIVER_TIME_NS` | i64 — Unix time in nanoseconds, as the receiver stated it |
-| 0x0118 | `MCH_RETIRED_FROM` | u64 — `seq` of the first record erased |
+| 0x0118 | `MCH_RETIRED_FROM` | u64 — `seq` of the first record erased that no receiver had confirmed |
 | 0x0119 | `MCH_RETIRED_TO` | u64 — `seq` of the last record erased |
 | 0x011A | `MCH_RETIRED_TOTAL` | u64 — records this device has ever erased before a receiver confirmed them, this erasure included |
 | 0x011B | `MCH_NOT_CARRIED_TOTAL` | u32 — records that were due to be carried over (§3.3) and were not, ever |
@@ -175,8 +175,9 @@ evidence quietly.
 
 **It is recorded.** Before a segment holding records no receiver has
 confirmed is erased, a `RETIRED` record is written in a segment that
-stays: the range of `seq` erased, and the running total of all such
-records on this device. The total only grows; a reader that has the last
+stays: the range of `seq` erased that no receiver had confirmed, and the
+running total of all such records on this device. Records of the
+segment that a receiver had confirmed are in neither. The total only grows; a reader that has the last
 `RETIRED` record of a device knows how many records it never gave to
 anyone. A segment whose every record a receiver has confirmed is erased
 without a `RETIRED` record: nothing was lost.
@@ -246,6 +247,13 @@ A device keeps a record until a receiver has confirmed it.
 5. A segment whose every record is at or below the `MCH_EXPORT_UPTO` of
    an `EXPORT_ACK` on the chain is erased, when room is needed, without
    a `RETIRED` record.
+
+How the two sides talk is not part of this profile. The reference code
+has one way, lines of text over a serial port
+(`embedded/pala/log/pala_link.h`, `palimpsests machine pull`), in which
+the receiver asks again for the last record it holds and compares it
+with its own before it keeps anything: a device that gives another
+record for that `seq` is not the device the receiver's store came from.
 
 A receiver that keeps every piece it was given and asks each time from
 the record after the last one it holds ends with one chain from

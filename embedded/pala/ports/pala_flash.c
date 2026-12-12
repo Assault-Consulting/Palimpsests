@@ -384,7 +384,7 @@ static int dev_ok(const pala_flash_dev *dev)
  * unit that cannot be read is not erased. */
 static int tail_erased(const pala_flash_dev *dev, uint32_t from)
 {
-    uint8_t buf[64];
+    uint8_t buf[256]; /* a read is a call into a driver: few of them */
 
     while (from < dev->size) {
         uint32_t n = dev->size - from < sizeof buf ? dev->size - from : (uint32_t)sizeof buf;

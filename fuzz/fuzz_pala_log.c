@@ -19,16 +19,19 @@
  *   - told to stop when full, it has erased nothing a receiver did not
  *     confirm;
  *   - a confirmation naming the device's own hash is taken, and one
- *     naming another is refused.
+ *     naming another is refused;
+ *   - whatever arrives on the line a receiver talks on (pala_link), the
+ *     device answers or passes over, and its log stays one chain.
  *
  *   clang -g -O1 -fsanitize=fuzzer,address,undefined -Iembedded/pala/include \
  *       -Iembedded/pala/ports -Iembedded/pala/log fuzz/fuzz_pala_log.c \
  *       embedded/pala/src/pala_core.c embedded/pala/ports/pala_flash.c \
- *       embedded/pala/log/pala_log.c -o fuzz_pala_log
+ *       embedded/pala/log/pala_log.c embedded/pala/log/pala_link.c -o fuzz_pala_log
  *
  * With -DPALA_FUZZ_STANDALONE it builds without libFuzzer and runs a
  * fixed number of generated inputs.
  */
+#include "pala_link.h"
 #include "pala_log.h"
 
 #include <stdlib.h>
@@ -196,6 +199,14 @@ static int fz_check(uint64_t *last, uint8_t hash[32])
     return started;
 }
 
+static int fz_line_out(void *ctx, const uint8_t *bytes, size_t n)
+{
+    (void)ctx;
+    (void)bytes;
+    (void)n;
+    return 0;
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     static const uint8_t units[6] = {1, 2, 4, 8, 16, 32};
@@ -292,6 +303,25 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
             if (fz.power && ((arg == 31) != (rc == PALA_E_RULE)))
                 abort(); /* a right hash refused, or a wrong one taken */
         }
+    }
+    if (up && fz.power) {
+        /* The line: the input as it is, then requests cut out of it. */
+        static const char *const asks[] = {"PALA STATUS\n", "PALA EXPORT ", "PALA ACK ",
+                                           "PALA ACK 0 ", "\n"};
+        pala_link link;
+
+        fz.cut_in = 0;
+        pala_link_init(&link, fz_line_out, NULL);
+        pala_link_feed(&link, data, size);
+        for (i = 0; i < size && i < 6; i++) { /* an export reads both regions: a few */
+            const char *ask = asks[data[i] % 5];
+
+            pala_link_feed(&link, (const uint8_t *)ask, strlen(ask));
+            pala_link_feed(&link, data + i, size - i > 70 ? 70 : size - i);
+            pala_link_feed(&link, (const uint8_t *)"\n", 1);
+        }
+        if (fz.power)
+            (void)fz_check(&last, hash);
     }
     return 0;
 }

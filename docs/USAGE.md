@@ -262,6 +262,25 @@ palimpsests machine report visit-1.pala visit-2.pala --anchor "$HEAD"
 palimpsests machine report visit-*.pala --json -o report.json
 ```
 
+`palimpsests machine pull` is the receiver that takes those pieces. One
+visit: it asks the device for the records after the last one its store
+holds, checks them, writes them to the store, and only then confirms to
+the device the last record kept, so that the device may let it go.
+
+```bash
+pip install pyserial                      # for --port
+palimpsests machine pull --port /dev/ttyUSB0 --store ./log --receiver station-7
+palimpsests machine report ./log
+```
+
+`--exec COMMAND` takes the line to the device from a program's standard
+input and output instead of a port: an emulator, or a relay to a device
+somewhere else. Exit 0 when taken and confirmed or nothing new, 1 when
+what the device gave was refused or the device did not accept the
+confirmation, 3 when the device could not be reached. Neither side is
+authenticated: the store is as trustworthy as the line it was filled
+through.
+
 Like `pala report` it is a document and not a gate: it exits 0 whenever
 it could read the pieces, and the verdict on the chain is inside. The
 profile is a draft, so the report and its JSON

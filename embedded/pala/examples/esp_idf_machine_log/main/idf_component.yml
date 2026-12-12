@@ -1,0 +1,6 @@
+dependencies:
+  assault-consulting/pala:
+    version: "*"
+    # Built from this repository; removed by the registry when the
+    # example is downloaded from there.
+    override_path: "../../.."
