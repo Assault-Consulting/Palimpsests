@@ -31,7 +31,7 @@ size_t strlen(const char *);
 H
 flags="-target thumb-freestanding-eabi -mcpu=$cpu -Os -std=c99 -ffreestanding -Wall -Wextra -Werror -Wno-self-assign -D$dev -DUSE_HAL_DRIVER -I$work -I$dir/hal_$f/Inc -I$dir/hal_$f/Inc/Legacy -I$dir/dev_$f/Include -I$core -I$here/include -I$here/ports -I$here/log -I$here/ports/stm32 -I$here/examples/two_regions -I$here/examples/stm32_two_regions"
 for src in ports/stm32/pala_stm32_flash.c examples/stm32_two_regions/pala_stm32_demo.c \
-           examples/two_regions/pala_two_regions.c ports/pala_flash.c log/pala_log.c \
+           examples/two_regions/pala_two_regions.c ports/pala_flash.c log/pala_log.c log/pala_link.c \
            src/pala_core.c; do
     # shellcheck disable=SC2086
     python3 -m ziglang cc $flags -c "$here/$src" -o "$work/$(basename "$src" .c).o"

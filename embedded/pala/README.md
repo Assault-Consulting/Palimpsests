@@ -21,6 +21,8 @@ machine decided, with one verifier for all of it.
 | `ports/pala_stdio.h`, `ports/pala_stdio.c` | a storage port: a log in one file, durable writes, recovery after a restart |
 | `ports/pala_flash.h`, `ports/pala_flash.c` | a storage port for NOR flash with no file system |
 | `log/pala_log.h`, `log/pala_log.c`, `include/pala_machine.h` | a machine's log for the one who writes the control program: one call each for a decision, a changed setting, an intervention, a note; two flash regions used as a ring. See [A machine's log](#a-machines-log) |
+| `log/pala_link.h`, `log/pala_link.c` | the log given out over a line of text: status, export from a `seq`, a receiver's confirmation. Shares a serial port with a console |
+| `examples/esp_idf_machine_log/` | an ESP-IDF project: the machine's log in two partitions, the link on the console port |
 | `tools/nor_sim.h` | a flash region for the tests: it enforces the rules of flash and cuts the power |
 | `CMakeLists.txt` | the portable parts as a plain CMake library, or the whole directory as an ESP-IDF component |
 | `idf_component.yml`, `ports/esp_idf/` | the ESP-IDF component: its manifest, and the flash port bound to a partition |
@@ -306,9 +308,52 @@ What to know before using it:
   through power cut during a program operation and during an erase, on
   units of 1, 8 and 32 bytes.
 
-What the device gives out is read on a computer with
-`palimpsests machine report PIECE...`: software, changes, interventions,
-decisions, what was erased and whether the device said so.
+### Taking the log off the device
+
+`log/pala_link.h` answers a receiver over anything that carries bytes
+both ways. Give it what arrives and a function that sends:
+
+```c
+static pala_link link;
+
+pala_link_init(&link, write_to_port, NULL);
+/* in the task that owns the log, whenever bytes arrive: */
+pala_link_feed(&link, bytes, n);
+```
+
+Its lines begin with `PALA `, and it passes over every line that does
+not, so the port can stay the console's. On a computer:
+
+```bash
+pip install palimpsests pyserial
+palimpsests machine pull --port /dev/ttyUSB0 --store ./log
+palimpsests machine report ./log
+```
+
+`machine pull` asks for the records after the last one its store holds,
+checks them, writes them to the store, and only then confirms to the
+device the last record kept. The record it already holds last is asked
+for again and compared: a device that gives another one is not the
+device the store was taken from, and nothing is kept or confirmed.
+`machine report` says what the records say: software, changes,
+interventions, decisions, what was erased and whether the device said
+so.
+
+- **Nobody is authenticated.** Whoever can write to the port can
+  confirm, and the device then lets confirmed records go when it needs
+  room. A port that others can reach is not the place for the link.
+- **Records travel as hexadecimal,** 64 KiB of log as about 130 KiB of
+  text: some eleven seconds at 115200 baud, by arithmetic. Not a way to
+  move megabytes.
+- **An export holds the task that owns the log for as long as it
+  lasts.** `pala_link_feed` answers before it returns, and the log takes
+  no record meanwhile. Visit a machine when it can spare the time, or
+  run the port faster.
+- **Start and export read the regions several times.** With two full
+  regions of 64 KiB, a start makes about 10,000 reads of half a megabyte
+  in all, counted on the simulator. How long that takes on a board was
+  not measured; in the ESP32 emulator, whose flash is slow, a start took
+  about 20 seconds.
 
 ## The flash port and the program unit
 
@@ -397,13 +442,13 @@ of the move:
 
 `src/pala_core.c` at `-Os`, text section, 9 December 2026:
 
-| Target | Compiler | Core | Profile layer | Flash port | Machine's log |
-|---|---|---|---|---|---|
-| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 4189 | 1628 | 5136 | 8665 |
-| Cortex-M4 | clang 22.1.8 | 3849 | 1698 | 4886 | 8667 |
-| Cortex-M7 | clang 22.1.8 | 3993 | — | 4898 | 8755 |
+| Target | Compiler | Core | Profile layer | Flash port | Machine's log | Link |
+|---|---|---|---|---|---|---|
+| Cortex-M0 (`thumb-freestanding-eabi`) | clang 22.1.8 | 4189 | 1628 | 5140 | 9061 | 2202 |
+| Cortex-M4 | clang 22.1.8 | 3849 | 1698 | 4890 | 9051 | 2266 |
+| Cortex-M7 | clang 22.1.8 | 3993 | — | 4898 | 9099 | 2318 |
 
-The flash port and the machine's log were measured on 11 December 2026.
+The flash port, the machine's log and the link were measured on 12 December 2026.
 
 The core is the writer, the verifier and recovery together; a linker
 that drops unused functions leaves less in a device that only writes. A

@@ -843,7 +843,36 @@ static int cmd_tworegions(char **a)
 
 /* ---- the machine's log, on the simulator ------------------------------ */
 
+#include "pala_link.h"
 #include "pala_log.h"
+
+/* What the device says goes to stdout line by line. One DATA line can be
+ * left out on the way, to stand for a line a serial port lost. */
+static struct {
+    char line[160];
+    size_t n;
+    long data_lines, drop;
+} mlink;
+
+static int mlink_write(void *ctx, const uint8_t *bytes, size_t n)
+{
+    size_t i;
+
+    (void)ctx;
+    for (i = 0; i < n; i++) {
+        if (mlink.n < sizeof mlink.line - 1)
+            mlink.line[mlink.n++] = (char)bytes[i];
+        if (bytes[i] != '\n')
+            continue;
+        mlink.line[mlink.n] = 0;
+        mlink.n = 0;
+        if (!strncmp(mlink.line, "PALA DATA", 9) && ++mlink.data_lines == mlink.drop)
+            continue;
+        fputs(mlink.line, stdout);
+        fflush(stdout);
+    }
+    return 0;
+}
 
 static struct {
     long erase_cut; /* the erase with this number stops half way; 0: none */
@@ -912,7 +941,7 @@ static int mlog_last(uint64_t *seq, uint8_t hash[32])
  * a a receiver confirms all there is, A it
  * confirms with a hash that is not the device's, eN export from seq N
  * into OUT, e+ export all there is to the end of OUT. */
-static int cmd_mlog(char **a)
+static int cmd_mlog(char **a, int serve)
 {
     static pala_log_config cfg;
     static const uint8_t image[] = "the program as it lies in memory";
@@ -990,6 +1019,25 @@ static int cmd_mlog(char **a)
             refused += r1 != PALA_OK;
         }
     }
+    if (serve && rc == PALA_OK) {
+        /* a receiver is on stdin; a console talks on the same line */
+        pala_link link;
+        int c;
+
+        mlink.drop = getenv("PALA_LINK_DROP") ? strtol(getenv("PALA_LINK_DROP"), NULL, 0) : 0;
+        pala_link_init(&link, mlink_write, NULL);
+        puts("I (312) main_task: Calling app_main()");
+        fflush(stdout);
+        while ((c = getchar()) != EOF && flash_sim.power) {
+            uint8_t byte = (uint8_t)c;
+
+            pala_link_feed(&link, &byte, 1);
+            if (c == '\n') {
+                puts("W (4021) wifi: a line of the console, between two of ours");
+                fflush(stdout);
+            }
+        }
+    }
     pala_log_get_status(&st);
     printf("done %ld refused %ld units %ld power %d\n", done, refused, flash_sim.units_done,
            flash_sim.power);
@@ -1036,7 +1084,11 @@ int main(int argc, char **argv)
     if (argc == 9 && !strcmp(argv[1], "tworegions"))
         return cmd_tworegions(argv + 2);
     if (argc == 14 && !strcmp(argv[1], "mlog"))
-        return cmd_mlog(argv + 2);
+        return cmd_mlog(argv + 2, 0);
+    /* mlink: the same, and then the log is served to a receiver on stdin
+     * and stdout until stdin ends */
+    if (argc == 14 && !strcmp(argv[1], "mlink"))
+        return cmd_mlog(argv + 2, 1);
     if (argc == 6 && !strcmp(argv[1], "log"))
         return cmd_log(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 6 && !strcmp(argv[1], "machine"))

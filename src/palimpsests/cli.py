@@ -1565,7 +1565,8 @@ app.add_typer(machine_app, name="machine")
 _MACHINE_PIECES = typer.Argument(
     ...,
     help="One or more PALA-1 file containers: the pieces a receiver took from a "
-    "device, in any order. They are joined by seq.",
+    "device, in any order. They are joined by seq. A directory stands for every "
+    "*.pala file in it: the store `machine pull` fills.",
 )
 
 
@@ -1617,8 +1618,12 @@ def machine_report_cmd(
 
     from palimpsests.audit.machine_report import build_machine_report, render_text
 
+    paths: list[Path] = []
+    for p in pieces:
+        # a directory is a receiver's store: every piece in it
+        paths += sorted(Path(p).glob("*.pala")) if Path(p).is_dir() else [Path(p)]
     try:
-        report = build_machine_report([Path(p) for p in pieces], expected_head=expected)
+        report = build_machine_report(paths, expected_head=expected)
     except OSError as e:
         _fail(json_out, EXIT_UNREADABLE, f"cannot read a piece: {e}")
     text = json.dumps(report, indent=2) + "\n" if json_out else render_text(report, limit=limit)
@@ -1630,6 +1635,99 @@ def machine_report_cmd(
         typer.echo(f"wrote {out}")
     else:
         sys.stdout.write(text)
+
+
+@machine_app.command("pull")
+def machine_pull_cmd(
+    store: str = typer.Option(
+        ..., "--store", help="Directory the pieces are kept in; created if absent."),
+    port: str = typer.Option(
+        None, "--port", help="Serial port of the device, e.g. /dev/ttyUSB0 or COM5 "
+        "(needs the pyserial package)."),
+    baud: int = typer.Option(115200, "--baud", help="Speed of the serial port."),
+    exec_cmd: str = typer.Option(
+        None, "--exec", help="Instead of a port: a command whose standard input and "
+        "output are the line to the device (a simulator, an emulator, a relay)."),
+    receiver: str = typer.Option(
+        None, "--receiver", help="This receiver's name as the device records it: "
+        "1-64 of A-Z a-z 0-9 . _ -  (default: this computer's host name)."),
+    no_ack: bool = typer.Option(
+        False, "--no-ack", help="Take and keep, but do not confirm to the device."),
+    timeout: float = typer.Option(10.0, "--timeout", min=0.1,
+                                  help="Seconds to wait for each answer."),
+    json_out: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Take a machine's log from the device, check it, keep it, confirm it.
+
+    One visit of a receiver. Asks the device (embedded/pala/log, pala_link)
+    for the records after the last one the store holds, checks them by the
+    core's rules, writes them to the store as one more piece, and only then
+    confirms to the device the last record kept, by its hash. A device may
+    erase what is confirmed, so nothing is confirmed before it is on disk.
+
+    The record the store already holds last is asked for again and
+    compared: a device that gives a different one is not the device this
+    store was taken from, and nothing is kept or confirmed.
+
+    Read the store with `palimpsests machine report STORE`.
+
+    Neither side is authenticated: the store is as trustworthy as the line
+    it was filled through. A draft, as the machine profile is.
+
+    \b
+    Exit codes:
+      0  taken and confirmed, or nothing new
+      1  REFUSED — what the device gave was not kept, or the device did
+         not accept the confirmation
+      3  UNREADABLE — the device could not be reached or did not answer
+    """
+    import re as _re
+    import socket
+    from palimpsests.audit import machine_pull as mp
+
+    if (port is None) == (exec_cmd is None):
+        _fail(json_out, EXIT_UNREADABLE, "give exactly one of --port and --exec")
+    name = receiver or _re.sub(r"[^A-Za-z0-9._-]", "-", socket.gethostname())[:64] or "receiver"
+    try:
+        transport = mp.SerialTransport(port, baud) if port else mp.ExecTransport(exec_cmd)
+    except mp.TransportError as e:
+        _fail(json_out, EXIT_UNREADABLE, str(e))
+    try:
+        result = mp.pull(transport, Path(store), name, ack=not no_ack, timeout=timeout)
+    except mp.TransportError as e:
+        _fail(json_out, EXIT_UNREADABLE, str(e))
+    except mp.Refused as e:
+        _fail(json_out, EXIT_VIOLATION, f"refused: {e}")
+    except (ValueError, OSError) as e:
+        _fail(json_out, EXIT_UNREADABLE, str(e))
+    finally:
+        transport.close()
+
+    if json_out:
+        typer.echo(json.dumps(result, indent=2))
+    else:
+        dev = result["device"]
+        typer.echo(f"device: next seq {dev.get('next')}, first seq still held "
+                   f"{dev.get('first')}, erased unconfirmed so far {dev.get('retired')}")
+        if result["records"]:
+            typer.echo(f"taken:  {result['records']} records, seq {result['first_seq']}.."
+                       f"{result['last_seq']} -> {result['store']}/{result['piece']}")
+        else:
+            typer.echo("taken:  nothing new")
+        if result["joined"] is False:
+            typer.echo(f"note:   {result['absent_before_piece']} record(s) before this piece "
+                       "are not in the store: the device no longer held them")
+        if result["acknowledged"]:
+            typer.echo(f"confirmed to the device up to seq "
+                       f"{result['last_seq'] if result['records'] else result['last_held_before']}"
+                       f" as {name}")
+        elif result["ack_rc"] is not None:
+            typer.echo(f"NOT CONFIRMED: the device answered rc={result['ack_rc']}")
+        elif no_ack:
+            typer.echo("not confirmed (--no-ack)")
+        typer.echo(f"head:   {result['head']}")
+    if result["ack_rc"] not in (None, 0):
+        raise typer.Exit(EXIT_VIOLATION)
 
 
 @app.command("chat")

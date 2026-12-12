@@ -17,7 +17,8 @@ set(PALA_SOURCES
     src/pala_core.c
     src/pala_profile.c
     ports/pala_flash.c
-    log/pala_log.c)
+    log/pala_log.c
+    log/pala_link.c)
 
 if(ESP_PLATFORM)
     idf_component_register(

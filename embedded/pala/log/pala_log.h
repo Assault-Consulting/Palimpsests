@@ -52,6 +52,7 @@ typedef struct {
     const char *version;      /* as you write it, e.g. "2.4.1" */
     const uint8_t *image;     /* the program as it lies in memory, or NULL */
     size_t image_len;
+    const uint8_t *image_digest; /* or its SHA-256, 32 bytes, where the platform has it */
     const uint8_t *config;    /* the settings in force, or NULL */
     size_t config_len;
 

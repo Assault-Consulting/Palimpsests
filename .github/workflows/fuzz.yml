@@ -132,7 +132,7 @@ jobs:
               -Iembedded/pala/include -Iembedded/pala/ports -Iembedded/pala/log \
               fuzz/fuzz_pala_log.c embedded/pala/src/pala_core.c \
               embedded/pala/ports/pala_flash.c embedded/pala/log/pala_log.c \
-              -o /tmp/fuzz_pala_log
+              embedded/pala/log/pala_link.c -o /tmp/fuzz_pala_log
 
       - name: Fuzz the machine's log
         env:

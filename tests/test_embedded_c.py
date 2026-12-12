@@ -104,15 +104,18 @@ def tool(tmp_path_factory: pytest.TempPathFactory) -> Path:
     # The machine's log, on top of the flash port.
     logdir = f"-I{C / 'log'}"
     mlog = out.with_name("pala_log.o")
-    subprocess.run(
-        [cc, *STRICT, "-Os", *sanitize, include, ports, logdir, "-c",
-         str(C / "log" / "pala_log.c"), "-o", str(mlog)],
-        check=True,
-    )
+    link = out.with_name("pala_link.o")
+    for src, obj in (("pala_log.c", mlog), ("pala_link.c", link)):
+        subprocess.run(
+            [cc, *STRICT, "-Os", *sanitize, include, ports, logdir, "-c",
+             str(C / "log" / src), "-o", str(obj)],
+            check=True,
+        )
     subprocess.run(
         [cc, "-std=c99", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror", *sanitize,
          include, ports, shared, logdir, f"-I{C / 'tools'}", str(C / "tools" / "pala_tool.c"),
-         str(core), str(profile), str(stdio), str(flash), str(two), str(mlog), "-o", str(out)],
+         str(core), str(profile), str(stdio), str(flash), str(two), str(mlog), str(link),
+         "-o", str(out)],
         check=True,
     )
     return out
@@ -1075,18 +1078,19 @@ def test_the_esp_idf_manifest_and_example_are_whole() -> None:
     # the host-side test driver does not go to a device
     assert '- "tools/**/*"' in manifest
 
-    example = C / "examples" / "esp_idf_two_regions"
-    for name in ("CMakeLists.txt", "partitions.csv", "sdkconfig.defaults", "README.md",
-                 "main/CMakeLists.txt", "main/main.c", "main/idf_component.yml"):
-        assert (example / name).is_file(), name
-    wants = (example / "main" / "idf_component.yml").read_text()
-    back = re.search(r'override_path: "(.*)"', wants).group(1)
-    # from the example's main directory back to the component it is an example of
-    assert (example / "main" / back).resolve() == C.resolve()
-    # the partitions the program asks for by name are in the table it ships
-    table = (example / "partitions.csv").read_text()
-    for name in re.findall(r'"(pala_\w+)"', (example / "main" / "main.c").read_text()):
-        assert re.search(rf"^{name},", table, re.M), name
+    for example in (C / "examples" / "esp_idf_two_regions",
+                    C / "examples" / "esp_idf_machine_log"):
+        for name in ("CMakeLists.txt", "partitions.csv", "sdkconfig.defaults", "README.md",
+                     "main/CMakeLists.txt", "main/main.c", "main/idf_component.yml"):
+            assert (example / name).is_file(), name
+        wants = (example / "main" / "idf_component.yml").read_text()
+        back = re.search(r'override_path: "(.*)"', wants).group(1)
+        # from the example's main directory back to the component it is an example of
+        assert (example / "main" / back).resolve() == C.resolve()
+        # the partitions the program asks for by name are in the table it ships
+        table = (example / "partitions.csv").read_text()
+        for name in re.findall(r'"(pala_\w+)"', (example / "main" / "main.c").read_text()):
+            assert re.search(rf"^{name},", table, re.M), name
 
 
 def _as_printed(region: str, data: bytes) -> str:
@@ -1268,7 +1272,8 @@ def test_the_zephyr_module_and_example_are_whole() -> None:
     build = (C / "zephyr" / "CMakeLists.txt").read_text()
     named = re.findall(r"\.\./((?:src|ports|log)/[\w/]+\.c)", build)
     assert set(named) == {"src/pala_core.c", "src/pala_profile.c", "ports/pala_flash.c",
-                          "ports/zephyr/pala_zephyr_flash.c", "log/pala_log.c"}
+                          "ports/zephyr/pala_zephyr_flash.c", "log/pala_log.c",
+                          "log/pala_link.c"}
     for name in named:
         assert (C / name).is_file(), name
     for symbol in re.findall(r"CONFIG_(PALA\w*)", build):
@@ -1686,3 +1691,84 @@ def test_the_python_report_reads_what_the_c_library_wrote(tool: Path, tmp_path: 
     assert all(a["head_matches_held_record"] and a["receiver"] == "station-7"
                for a in rep["exports"])
     assert rep["retired"] == [] and len(rep["decisions"]) == 350
+
+
+def _served(tool: Path, image: Path, script: str, boot: int, version: str = "2.4.1") -> list[str]:
+    """The command of a simulated device that runs `script` and then serves
+    its log to a receiver on its standard input and output."""
+    return [str(tool), "mlink", str(image), "32768", "8", hex(boot), version, "limits-a",
+            "ring", "0", "0", "0", script, str(image.with_suffix(".unused"))]
+
+
+def test_a_receiver_visits_the_c_library_over_the_link(tool: Path, tmp_path: Path) -> None:
+    """`palimpsests machine pull` against pala_link, on a line shared with
+    a console. Six visits with less written between two of them than a
+    region holds: the store ends as one chain from GENESIS, the device
+    recorded every confirmation and never an erasure."""
+    import os
+    from palimpsests.audit import machine_pull as mp
+    from palimpsests.audit.machine_report import build_machine_report
+
+    image, store = tmp_path / "dev.img", tmp_path / "store"
+    results = []
+    for boot in range(1, 7):
+        env = dict(os.environ, PALA_LINK_DROP="3") if boot == 2 else None  # a line is lost once
+        transport = mp.ExecTransport(_served(tool, image, "i1,d60", boot, f"2.4.{boot}"), env=env)
+        try:
+            results.append(mp.pull(transport, store, "station-7", timeout=20))
+        finally:
+            transport.close()
+    assert all(r["outcome"] == "taken" and r["acknowledged"] for r in results)
+    assert results[0]["joined"] is None and all(r["joined"] for r in results[1:])
+    # each visit found the confirmation of the one before on the device
+    for before, after in zip(results, results[1:], strict=False):
+        assert after["device"]["acked"] == 1
+        assert after["device"]["upto"] == before["last_seq"]
+    last = results[-1]
+    assert last["device"]["retired"] == 0 and last["device"]["first"] > 0
+    rep = build_machine_report(sorted(store.glob("*.pala")),
+                               expected_head=bytes.fromhex(last["head"]))
+    assert rep["verdict"] == "sound" and rep["advisories"] == []
+    assert rep["chain"]["first_seq"] == 0 and rep["chain"]["last_seq"] == last["last_seq"]
+    assert len(rep["decisions"]) == 360 and len(rep["interventions"]) == 6
+    assert len(rep["exports"]) == 5 and len(rep["software"]["changes"]) == 5
+    assert all(a["head_matches_held_record"] for a in rep["exports"])
+
+    # another device with a store that is not its own: refused, nothing kept
+    before = sorted(p.name for p in store.iterdir())
+    transport = mp.ExecTransport(_served(tool, tmp_path / "other.img", "d400", 1))
+    try:
+        with pytest.raises(mp.Refused, match="not the device this store was taken from"):
+            mp.pull(transport, store, "station-7", timeout=20)
+    finally:
+        transport.close()
+    assert sorted(p.name for p in store.iterdir()) == before
+
+
+def test_a_receiver_that_comes_too_seldom_sees_what_the_device_erased(
+    tool: Path, tmp_path: Path
+) -> None:
+    """More is written between two visits than a region holds. The ring
+    erases records no receiver took. The device's count of them is
+    exactly the number of records the store lacks, and the report raises
+    nothing: the device said what it did."""
+    from palimpsests.audit import machine_pull as mp
+    from palimpsests.audit.machine_report import build_machine_report
+
+    image, store = tmp_path / "dev.img", tmp_path / "store"
+    results = []
+    for boot in range(1, 5):
+        transport = mp.ExecTransport(_served(tool, image, "i2,d150", boot))
+        try:
+            results.append(mp.pull(transport, store, "station-7", timeout=20))
+        finally:
+            transport.close()
+    assert [r["joined"] for r in results] == [None, False, False, False]
+    absent = sum(r["absent_before_piece"] for r in results)
+    assert absent > 0
+    rep = build_machine_report(sorted(store.glob("*.pala")))
+    assert rep["verdict"] == "partial" and rep["advisories"] == []
+    assert rep["absent"]["records"] == absent == rep["absent"]["device_retired_total"]
+    assert all(hole["erasure_recorded"] for hole in rep["absent"]["ranges"])
+    # the interventions among the erased records came over in copies
+    assert len(rep["interventions"]) == 8

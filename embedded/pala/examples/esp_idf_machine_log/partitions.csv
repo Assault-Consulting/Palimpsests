@@ -1,0 +1,9 @@
+# Name,   Type, SubType, Offset,  Size
+nvs,      data, nvs,     0x9000,  0x6000
+phy_init, data, phy,     0xf000,  0x1000
+factory,  app,  factory, 0x10000, 1M
+# Two regions for the log, used as a ring. Any data subtype of your own
+# (0x40 to 0xFE) will do; the example finds them by name. Size them by
+# how much the machine writes between two visits of a receiver.
+pala_a,   data, 0x40,    ,        0x10000
+pala_b,   data, 0x41,    ,        0x10000
