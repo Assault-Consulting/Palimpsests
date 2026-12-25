@@ -12,11 +12,12 @@
 
 **Website: [palimpsests.dev](https://palimpsests.dev)** · **The PALA-1 format: [palimpsests.dev/pala-1](https://palimpsests.dev/pala-1/)**
 
-> **Status: v0.16 — the audit format is the deliverable. The serve now
-> records the digest of a tool's arguments and result under a key kept
-> outside the chain, so a guessed value cannot be tested against the log;
-> one record can be proved, and a segment's key destroyed, from the
-> command line; the inference profile revision that 1.0 implements is r10
+> **Status: v0.17 — the audit format is the deliverable. The format now
+> runs on a microcontroller: a C core and verifier, a flash log that
+> survives power loss, and a machine's log for a control program, with a
+> reader and a receiver for it on a computer (run on simulators and in an
+> emulator, not yet on a board); the inference profile revision that 1.0
+> implements is r10
 > ([what a receipt proves — and what it doesn't](https://github.com/Assault-Consulting/Palimpsests/blob/main/docs/INTEROP-SCITT.md)).** The **[PALA-1
 > format](https://github.com/Assault-Consulting/Palimpsests/blob/main/docs/specs/pala-1/PALA-1.md)** — *Portable Append-only Log for
 > Audit* — is **frozen at v1.0**: a
@@ -540,6 +541,11 @@ the novelty is in this composition and its seams, not in a new inference kernel.
       its check; destruction of a segment's key, noted on the chain; the
       report's fixed sentences named; a SCITT statement checked against
       the head the chain had when it was signed.
+- [x] **v0.17 — the format on a microcontroller** — a C core and verifier
+      with no heap; a flash log through power loss, packaged for ESP-IDF,
+      Zephyr and STM32; a machine's log and its draft profile; `machine
+      report` and `machine pull`; ROS 2 reporters and observers; a call a
+      client reported is no longer closed as `cancelled` at a stop.
 - [ ] **Later** — assurance tiers B/C (hardware root of trust, external
       witness); a discrete-GPU run (the integrated GPU flatters every
       prefill-saving mechanism, so these ratios compress on fast prefill); a

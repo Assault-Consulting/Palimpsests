@@ -8,6 +8,422 @@ API changes.
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-25
+
+PALA-1 on a microcontroller and beside a robot. The format core, the
+inference profile (r10), the test vectors and the verification report are
+unchanged.
+
+New in this release: an embedded C SDK under `embedded/pala` (a core and a
+verifier with no heap, a flash log that survives power loss, packaging for
+ESP-IDF, Zephyr and STM32); a machine's log for a control program, with a
+draft profile, a reader (`palimpsests machine report`) and a receiver
+(`palimpsests machine pull`); and four ROS 2 integrations that record action
+goals, a node's parameters and the digest of a bag. **The embedded code was
+run on a flash simulator and in an ESP32 emulator, not on a board. The
+machine profile is a draft and is not part of the consumer surface.**
+
+Three changes to act on:
+
+- **A call a client reported is no longer closed as `cancelled` when the
+  serve stops.** A chain written from this version on holds fewer
+  `TOOL_RESULT` records with that outcome; a reader names such a call in the
+  advisory note `tool_call_unanswered`. A consumer that counted on every
+  call having a result reads the note instead.
+- **Payload key files are read only if they are the owner's alone.** If key
+  files were ever copied with wider modes, run `chmod 600` on them before
+  upgrading; otherwise the serve warns, leaves the file and makes a new key
+  under a new id for that segment.
+- **Native engine (level 3) only:** text is now read as text. The written
+  form of a model's control token in a user's message or a tool's result is
+  no longer read as that token. Levels 1 and 2 were not affected.
+
+Surface checks for this release: `results/surfaces-2026-12-25.md` (Linux:
+LiteLLM, the MCP proxy, OpenCode, Claude Code and OTLP, on FastAPI 0.168.4
+and `opentelemetry-api` 1.46.2) and `results/surfaces-2026-12-25-2.md`
+(Windows: LiteLLM, the MCP proxy, OpenCode and OTLP, on FastAPI 0.168.5 and
+`opentelemetry-api` 1.46.2). **Claude Code was not checked on Windows: the
+probe cannot isolate that client there. Nothing was checked on macOS.** No
+probe exists for Codex.
+
+### Security
+
+- **The C core is analysed and fuzzed.** CodeQL now covers C beside
+  Python and the workflows, from a build of `embedded/pala` it watches. A
+  libFuzzer harness, `fuzz/fuzz_pala_c.c`, drives the C verifier with
+  arbitrary bytes cut into headers and holds the encoder to four
+  properties, under the address and undefined-behaviour sanitizers:
+  200 000 runs on every change, fifteen minutes nightly. Its seeds are
+  derived from the frozen vectors at run time.
+
+- Native engine (level 3): text is read as text. `LlamaCppBackend.tokenize`
+  passed `parse_special=True` to llama.cpp for everything, so the written
+  form of a control token (`<|im_end|>`, `<|start_header_id|>`) in a
+  user's message or a tool's result became that token: a tool's result
+  could end the turn and open a role of its own. The default is now
+  `parse_special=False`, and the text is also cut inside the written form
+  of every control token and every token the model's maker added to the
+  vocabulary, because llama.cpp reads the latter from their written forms
+  whatever it is told (290 of 290 on the Qwen2 vocabulary, measured).
+  Checked on the vocabularies llama.cpp ships for Llama 3 BPE, Llama SPM,
+  Phi-3 and Qwen2 with llama-cpp-python 0.3.38: no written form is read
+  as its token; text without such forms tokenizes as before.
+  `parse_special=True` remains for a template composed by code.
+  Still open, and named in `docs/THREAT_MODEL.md`: the native engine
+  renders a conversation as plain `role: content` lines, so a text with a
+  line `system: …` can still pose as a role. Levels 1 and 2 are not
+  affected by either.
+- Payload keys: a key file is read only if it is a regular file that is
+  not a link, that nobody but its owner can read or write (POSIX), that
+  holds exactly 32 bytes, and that is still the file that was looked at
+  when it is opened. Any other file is left in place and not used, and
+  the warning says why. Before, any file of 32 bytes under the name was
+  used. A deployment whose key files were copied with wider modes will
+  see the warning and a new key under a new id for the segment:
+  `chmod 600` the files first.
+
+### Added
+
+- **`embedded/pala/`: the PALA-1 core in C99 for small machines.** The
+  header codec, the record hash and a writer, with no heap and nothing
+  from the platform but `memcpy` and `memset`; storage is a function the
+  integrator supplies. A chain written with it is read by the same
+  `pala verify` and `pala export` as any other. Every header in the
+  frozen `test-vectors.json` is reproduced byte for byte, and a chain
+  with a restart in the middle satisfies the Python verifier; a new CI
+  job runs this with gcc and clang and under sanitizers. It writes
+  only: no verifier, profile helpers, encryption or storage port yet,
+  and it has not been run on a device. Not part of the Python package.
+
+- **The flash port goes on in another region when one is full
+  (`pala_flash_continue`, `pala_flash_probe`).** The next region opens
+  with the inference profile's `SEGMENT_CONTINUATION` record (section
+  3.2): the head before it, its ordinal, the retention declared, and the
+  root of the tree over every record of the chain so far. The tree is
+  carried from region to region on the device, so the root covers
+  records erased long before. With two regions used in turn the log has
+  no end. The port still never erases: reading a full region out and
+  erasing it are the integrator's. Tested on the simulator with the
+  power cut during every program unit of a move, and by a model of a
+  device's life in the fuzz harness. On no chip yet.
+
+- **A storage port for NOR flash with no file system
+  (`embedded/pala/ports/pala_flash.c`).** For a microcontroller's own flash
+  or a serial flash chip: the integrator supplies a read and a program
+  function and the size of the program unit. The port keeps the rules of
+  the strictest flash — whole units at aligned addresses, each
+  programmed once, no erase — so that one port serves every kind. A
+  record sits in a frame sealed last; a frame a loss of power left
+  unfinished is stepped over, an unreadable unit likewise; the log
+  leaves the device as an ordinary container. Tested on a simulator that
+  enforces those rules, with the power cut during every program unit at
+  four unit sizes. On no chip yet, and with no driver for any.
+
+- **A profile layer in the C core (`embedded/pala/`).** A builder for record
+  bodies; the bodies of a tool call and its result as the inference
+  profile lays them out; the keyed payload digest of profile section 12
+  with the derivation of a record key and the check of a disclosure; and
+  the Merkle tree hash of core section 4.3, one leaf at a time. Held to
+  the published vectors: every record key and all 54 keyed digests, the
+  eight disclosures, the body of each of the ten tool events of the
+  inference vectors, and the reference Merkle root for every small tree.
+  A chain written as a controller would write it is read by the Python
+  reader, which confirms a disclosure of each record. No canonical JSON,
+  no key storage and no Merkle proofs on the device; not run on one.
+
+- **Recovery and a file storage port in the C core (`embedded/pala/`).**
+  `pala_recover` walks what storage holds after a restart and gives the
+  values a chain is continued from. A record the power cut short is cut
+  away; a complete record whose body no longer matches its digest is
+  kept and reported; bytes that are not a record are never cut.
+  `ports/pala_stdio.c` keeps a log in one file through the C file
+  interface with `fsync` and `ftruncate`: it begins or continues the
+  chain, returns from a write when the record is on stable storage, and
+  refuses a log that does not verify, leaving it as found. Tested by
+  cutting a log at every byte of its last record. Run on Linux only: on
+  no microcontroller yet.
+
+- **A chain verifier in the C core (`embedded/pala/`).** Section 7.1 one
+  header at a time, with no key, no body and a state of under 130 bytes
+  whatever the length of the chain; with a head kept outside the log,
+  the three answers of section 7.2 (complete, an unanchored tail of N
+  records, replaced or truncated); a later segment from the hash it must
+  link to; and a walk over a container by the frozen fields alone. It is
+  compared with the Python verifier on the frozen chain, on each
+  demonstration the vectors describe and on six hundred chains damaged
+  at random, and the same tests run under sanitizers. It gives the
+  verdict only: no advisory notes, no body checks, no Merkle proofs or
+  witness receipts. Not run on a device.
+
+- **`embedded/pala` is an ESP-IDF component**, with a manifest for the
+  ESP Component Registry (`idf_component.yml`, version 0.1.0; not
+  published). `ports/esp_idf/pala_esp_partition.h` binds the raw flash
+  port to an ESP-IDF partition. `examples/esp_idf_two_regions/` is a
+  project that keeps a log in two partitions used in turn, prints the
+  records on the serial port at every power-up, and comes with a host
+  script that checks everything printed is one chain. Run in Espressif's
+  QEMU for the ESP32 with ESP-IDF 5.5: thirteen power-ups ended by
+  killing the emulator, ten torn frames stepped over, three moves to the
+  other region, 301 records, one chain. Not run on a board.
+- `embedded/pala/CMakeLists.txt`: outside ESP-IDF the same directory
+  builds as a plain CMake library.
+
+- `embedded/pala/log`: a machine's log for the one who writes the
+  control program. `pala_log_start` with two flash regions and what the
+  device is; then one call each for a safety-related decision, a changed
+  setting, an intervention and a note, with named, typed fields. It
+  records at every power-up what software and settings it finds and
+  that they changed. A full store makes room in the older region and
+  records which records went and how many ever did, carries the records
+  of changed software, changed settings and interventions over whole,
+  and bounds the share notes may fill; `PALA_LOG_STOP` erases nothing
+  unconfirmed and stops recording instead. `pala_log_export` gives the
+  records from a `seq`, `pala_log_ack` takes a receiver's confirmation.
+  Run on the flash simulator only, through power cuts during program
+  operations and erases; not run on a board, and nothing but the tests
+  reads its record kinds yet.
+- `docs/specs/pala-1/profiles/machine.md`: draft r1 of a third profile,
+  for a machine's controller. Open content, named fields, kinds for
+  software state and change, configuration change, intervention, export
+  confirmation, note, erasure and carried copy, and a decision as a
+  `SAFETY` record. A draft: not frozen. Its numbers are listed in
+  `REGISTRIES.md`.
+
+- **`embedded/pala/ports/stm32/`: the flash port on the internal flash
+  of an STM32, through ST's HAL.** One source file for every family; the
+  program unit follows from the programming modes the family's HAL
+  defines (1 byte on F4, 2 on F1, 8 on L4 and G0, 16 on U5, 32 on H7).
+  It compiles against ST's HAL for F1, F4, G0, H7, L4 and U5
+  (`tools/check_stm32_hal.sh`) and **has not been run on a board**; its
+  README says what is left to the integrator, above all reading a word
+  that a power loss left half programmed on a family with ECC.
+- `examples/two_regions/`: the part of the two-regions example that is
+  the same on every chip, with the host script that checks what a board
+  printed. The ESP-IDF example is now a thin project around it, and
+  `examples/stm32_two_regions/` is its counterpart for an STM32CubeMX
+  project (compiled, not run). The shared part runs on the flash
+  simulator in the tests, through series of thirty power cuts.
+
+- **`embedded/pala` is a Zephyr module** (`CONFIG_PALA`), and the
+  repository is one for a west manifest that lists it as a project.
+  `ports/zephyr/pala_zephyr_flash.h` binds the raw flash port to a flash
+  area of the flash map; the program unit is the area's write
+  alignment. `examples/zephyr_two_regions/` is the two-regions example
+  as a Zephyr application. Run with Zephyr 4.5.0 on the native simulator
+  and its simulated flash: 82 starts ended by killing the program, more
+  than 84 000 records and 977 moves between the regions, each run one
+  chain with nothing missing. None of the kills fell in the middle of a
+  write. Not run on a board.
+
+- `palimpsests machine pull --store DIR (--port PORT | --exec COMMAND)`:
+  a receiver for a machine's log. One visit asks the device for the
+  records after the last one the store holds, checks the transfer and
+  the records, writes them to the store as one more piece, and then
+  confirms to the device the last record kept. The record the store
+  holds last is asked for again and compared, and a device that gives
+  another one is refused. `--port` needs the `pyserial` package, which
+  is not a dependency. `palimpsests machine report` now takes a store
+  directory. A draft, as the machine profile is.
+- `embedded/pala/log/pala_link`: the device side, lines of text that
+  share a serial port with a console: `PALA STATUS`, `PALA EXPORT`,
+  `PALA ACK`.
+- `embedded/pala/examples/esp_idf_machine_log`: an ESP-IDF project with
+  the machine's log in two partitions and the link on the console port.
+  Run in the emulator only.
+- `pala_log_config.image_digest`: the digest of the running image where
+  the platform already has it.
+
+- `palimpsests machine report PIECE...`: reads a machine's log, the
+  records of the machine profile as `embedded/pala/log` writes them.
+  Joins the pieces a receiver took from a device by `seq`, checks them
+  by the core's rules, and reports which software ran over which
+  records, changes of software and settings, interventions, decisions
+  of safety functions with their named fields, records the device could
+  not take, a receiver's confirmations, and what the device erased
+  against its own count. Records that were erased and carried over are
+  read from their copies. The profile's advisories are reported apart
+  from the verdict on the chain. Text, or `--json`
+  (`pala-machine-report/draft-1`). A draft, as the profile is: not part
+  of the consumer surface, and it may change in any release.
+- `palimpsests.audit.profiles.machine`: the profile's numbers, and its
+  bodies and named values encoded and decoded.
+
+- `LlamaCppBackend`: `n_vocab()`, `token_attr()`, `token_piece()`,
+  `is_control()`, `detokenize(..., special=False)`, and the vocabulary
+  layer `palimpsests.providers.native.llamacpp_vocab.LlamaVocab`, usable
+  on a vocabulary-only GGUF. Provisional: not part of the consumer
+  surface.
+- `NativeBackendError` (a `RuntimeError`): a llama-cpp-python build that
+  lacks a call the backend makes, a missing model file, a file llama.cpp
+  cannot load and a context that cannot be made are each refused with
+  what is wrong and what to do.
+
+- **Advisory note `tool_call_unanswered`.** A reader now names each
+  `TOOL_CALL` that no `TOOL_RESULT` in the chain answers. It is a note,
+  not a verdict: the tool may have finished, and a chain still being
+  written may yet receive the result. `docs/WRITER-SURFACE.md` had named
+  this note since 0.15 while no reader raised it; now one does.
+
+- **`integrations/ros2/pala_action_observer.py`: ROS 2 action goals
+  recorded from beside the action server.** A node of its own that
+  listens to the status topic every action server publishes and reports
+  each goal it sees and how it ended, whoever sent it and without a
+  change to that code. It sees a goal's id and status, not its content,
+  so a record commits to the id. Checked with ROS 2 Lyrical Luth and
+  turtlesim against palimpsests 0.16.1: three goals from an ordinary
+  action client, and an observer started after goals had ended. Not on a
+  robot.
+
+- **`integrations/ros2/`: a ROS 2 action goal and its result as a
+  `TOOL_CALL` / `TOOL_RESULT` pair.** One file beside the commanding
+  node, `pala_action_reporter.py`, wraps rclpy's action client and
+  reports to `POST /v1/pala/events`: the action's name, digests of the
+  goal and of the result, and the goal's final status as the outcome.
+  Nothing in the package or the format changed. Checked with ROS 2
+  Lyrical Luth and turtlesim; not on a robot.
+
+- **`integrations/ros2/pala_bag_digest.py`: a rosbag2 bag on the
+  record.** It lists a closed bag's files with their sizes and SHA-256
+  digests and reports the list through `POST /v1/pala/events`, so the
+  chain commits to it beside the goals the bag covers. `check` compares
+  the bag with the list afterwards and `list` prints it for
+  `pala payload-check`. Standard library only. Run with `ros2 bag
+  record` on ROS 2 Lyrical: one bit flipped in the bag showed against
+  both the list and the chain. Whole files from the moment of sealing;
+  not messages, and not the time before.
+- Site: a runbook page, "Show that a rosbag was not changed after it was
+  recorded", with that run.
+
+- **`integrations/ros2/pala_param_observer.py`: a ROS 2 node's
+  parameters and every change to them, on the record.** A node of its
+  own: it reads the parameters of the nodes it is given when it starts,
+  then reports each message about them on `/parameter_events` through
+  `POST /v1/pala/events`, with the node's own time of the change. The
+  chain commits to the values and holds none; `--keep DIR` writes what
+  was reported, for `pala payload-check`. A report that cannot be made
+  is kept and retried in order. Run with turtlesim on ROS 2 Lyrical,
+  including with the server stopped while parameters changed. It does
+  not know who made a change.
+- Site: a runbook page, "Record every change to a ROS 2 node's
+  parameters", with those runs.
+
+- Site: a new page, `/what-an-inspector-can-verify/` — what someone who
+  is handed a robot's log and nothing else can establish: from the file
+  alone, with the last fingerprint kept elsewhere, with one record
+  disclosed by the owner, and what no log shows. The commands and their
+  output are from a run with palimpsests 0.16.1.
+
+- Site: a new page, `/robot-audit-trail/` — what a bag does not answer,
+  what goes on the record, three places to keep the log (the code that
+  sends goals, a watcher beside the action server, the controller
+  itself), working without a network, what was run with ROS 2 and Nav2
+  in simulation and what was not, and what Annex III of Regulation (EU)
+  2023/1230 asks a machine to record, from the text of the Regulation.
+  Linked from the home page, the integrations page, the two ROS 2
+  runbook pages and the note on robots.
+
+### Changed
+
+- **The flash port keeps room for two `BOOT` records in every region
+  (`PALA_FLASH_BOOT_RESERVE`)** that ordinary records may not use, so a
+  device that powers up with a full region can say so in the chain
+  before it moves on. `pala_flash_write` reports a full region that much
+  earlier, and `pala_flash_free` counts without it. The port's code is
+  about 4.7 KiB on Cortex-M0 (was 2.1) and its state about 1.9 KiB (was
+  0.8).
+
+- **`embedded/c` is now `embedded/pala`.** ESP-IDF names a component
+  after its directory, and other build systems do the same with theirs;
+  the directory is the package. Paths in the workflows, the tests, the
+  fuzz harness and the site follow.
+
+- `embedded/pala/log`: when a region goes that holds both records a
+  receiver confirmed and records it did not, the record of the erasure
+  and the running total now cover only those not confirmed. Before, the
+  whole region was counted.
+
+- `docs/specs/pala-1/profiles/machine.md` (draft r1): the reader's rules
+  in section 5 are stated as the reader applies them. A
+  `SOFTWARE_CHANGED` follows the state it is about; a `CONFIG_CHANGED`
+  accounts for a difference as an `INTERVENTION` does; the kinds that
+  may not precede a `SOFTWARE_STATE` are 201 to 203, 205 and 300;
+  absent records are held against the last running total.
+
+- What llama.cpp prints while loading a model goes to the
+  `palimpsests.native.llama` logger (warnings and errors at their own
+  level, the rest at DEBUG) instead of the process's standard streams.
+- The directory check for `PALIMPSESTS_PAYLOAD_KEYS` folds `..` by name
+  when a path cannot be resolved, so `chain/x/../` is still recognised
+  as the chain's directory.
+- `docs/USAGE.md`: without an anchor the last record of a chain can be
+  changed, not only cut; stated with what was measured on the demo chain.
+- CI, clean-room job: a bit changed early in the demo chain must be a
+  VIOLATION, and a bit changed in its last record must be a VIOLATION
+  against the head taken before the change.
+
+- **A call a client reported is no longer closed as `cancelled` when the
+  serve stops.** A call parsed from the wire belongs to a conversation
+  the serve carried, and is closed as `cancelled` at the stop, as before.
+  A call reported through `POST /v1/pala/events`, a hook route or OTLP
+  runs in another process, and the serve stopping says nothing about it:
+  the tool may be running still. No result is written for such a call;
+  it stays in the chain as a call with no result, and the serve logs how
+  many it left. Found with a simulated robot: the program that sent a
+  goal was killed, the log said `cancelled`, and the motion had
+  completed. **A chain written from this version on holds fewer
+  `TOOL_RESULT` records with outcome `cancelled`; a consumer that counted
+  on every call having a result must read the note below instead.**
+
+- Site: the home page has a section on robots and autonomous machines,
+  with links to the page on robots and to the three ROS 2 runbook pages.
+  Before, the only link was inside a paragraph on agents.
+
+### Fixed
+
+- `embedded/pala/ports/pala_flash`: a region whose erase was cut short by
+  a power loss begins blank and still holds old data further on.
+  `pala_flash_continue` now refuses such a region (`PALA_E_RULE`) and
+  `pala_flash_probe` reports it (`clean`), so that it is erased before
+  it is written to; the two-regions example does so.
+
+- **A device that kept losing power on a full region could be left
+  unable to open its log.** Each power-up wrote a `BOOT` into the room
+  kept for it; after two, `pala_flash_open` returned `PALA_E_SPACE` and
+  there was no way on. Found by running the example through a series of
+  power cuts. Now the move to the other region is made straight from
+  that state (`pala_flash_continue` accepts a log that
+  `pala_flash_open` has just refused for lack of room): the record that
+  opens the new segment is the first of that power-up, says so in its
+  detail, and its `BOOT` is the second. The fuzz model no longer accepts a power-up that ends
+  without an open log while the power is on.
+
+### Documentation
+
+- **A runbook page on Nav2**, `/runbook/nav2-navigation-audit-trail/`:
+  every navigation goal a robot receives and the planning and
+  path-following steps the navigator runs for it, recorded with nothing
+  in Nav2 changed. With the output of a run on Nav2 1.5.2 and its
+  loopback simulator against palimpsests 0.16.1: a goal reached, one
+  cancelled on the way, one outside the map that failed at planning. It
+  says what the log does not tie together and that no robot, sensor or
+  obstacle was involved. `integrations/ros2/example_nav2.py` is the
+  commander of that run.
+
+- The runbook page on ROS 2 gains a step for the observer, with the
+  output of that run, and the integration's README sets the two ways
+  side by side: what each records and what each cannot see.
+
+- **A runbook page**, `/runbook/ros2-action-audit-trail/`: a log of the
+  goals sent to a ROS 2 robot, with the output of a real run on
+  palimpsests 0.16.1 — a goal that completed, one that was cancelled, a
+  commander killed in the middle, and a goal checked against the log
+  with `pala payload-check`.
+- **A note in plain words**, `/notes/robot-audit-trail-ros2/`: what a
+  tamper-evident log adds to a ROS 2 robot beside its bag, what the
+  turtlesim run showed, and what it does not cover.
+- The home page states the OpenSSF Scorecard as read on 8 December 2026
+  (9.0 of 10; it said 8.4 on 26 November).
+
 ## [0.16.1] — 2026-12-06
 
 **A patch release: no format changes, nothing removed.** The PALA-1 core,
@@ -2895,7 +3311,8 @@ Initial release.
   from the OS keychain, falling back to an ephemeral key headless.
 - **CLI** — `chat`, `models`, `engine list` / `engine use`.
 
-[Unreleased]: https://github.com/Assault-Consulting/Palimpsests/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/Assault-Consulting/Palimpsests/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.17.0
 [0.16.1]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.16.1
 [0.16.0]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.16.0
 [0.15.0]: https://github.com/Assault-Consulting/Palimpsests/releases/tag/v0.15.0
