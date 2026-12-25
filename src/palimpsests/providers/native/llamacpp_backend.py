@@ -54,9 +54,15 @@ fix was needed (n_batch, see __init__).
 from __future__ import annotations
 
 import ctypes
+import logging
 import numpy as np
+import os
 from collections.abc import Sequence
 from palimpsests.providers.native.backend import BatchEntry, Token
+from palimpsests.providers.native.llamacpp_vocab import LlamaVocab
+
+log = logging.getLogger(__name__)
+_llama_log = logging.getLogger("palimpsests.native.llama")
 
 # llama-cpp-python exposes the raw C API under llama_cpp.llama_cpp. It is
 # imported lazily inside __init__ so that merely importing this module (or
@@ -66,6 +72,80 @@ _IMPORT_ERROR_HINT = (
     "LlamaCppBackend needs the [native] extra: pip install 'palimpsests[native]'. "
     "It pulls llama-cpp-python, which requires a C toolchain or a prebuilt wheel."
 )
+
+
+class NativeBackendError(RuntimeError):
+    """The native backend could not be brought up: what is wrong, and what to do.
+
+    A ``RuntimeError``, as these failures were before it had a name.
+    """
+
+
+# The calls the backend makes by name. Checked once at construction, so
+# that a build that lacks one is refused in words and not by an
+# AttributeError in the middle of a request. The calls reached through a
+# version shim (the memory and vocabulary ones) are checked where they
+# are made.
+_REQUIRED_CALLS = (
+    "llama_backend_init",
+    "llama_model_default_params",
+    "llama_load_model_from_file",
+    "llama_context_default_params",
+    "llama_new_context_with_model",
+    "llama_tokenize",
+    "llama_token_to_piece",
+    "llama_decode",
+    "llama_batch_init",
+    "llama_batch_free",
+    "llama_get_logits_ith",
+    "llama_n_vocab",
+    "llama_state_seq_get_size",
+    "llama_state_seq_get_data",
+    "llama_state_seq_set_data",
+    "llama_free",
+    "llama_free_model",
+)
+
+# llama.cpp reports what it does while loading a model through a callback.
+# Left alone, that text goes to the process's standard streams, where a
+# program that speaks a protocol on them finds it in the middle of its own
+# lines. It is routed to the ``palimpsests.native.llama`` logger instead.
+# The callback object is kept here: llama.cpp holds only its address.
+_log_callback = None
+_log_line = bytearray()
+
+
+def _route_llama_log(lib) -> bool:
+    """Send llama.cpp's own log lines to ``logging``. True if it was done."""
+    global _log_callback
+    if _log_callback is not None:
+        return True
+    setter = getattr(lib, "llama_log_set", None)
+    callback_type = getattr(lib, "llama_log_callback", None)
+    if setter is None or callback_type is None:
+        return False
+
+    def on_log(level, text, _user_data):
+        # A line may arrive in several calls; a call may hold several lines.
+        try:
+            _log_line.extend(text or b"")
+            while b"\n" in _log_line:
+                line, _, rest = bytes(_log_line).partition(b"\n")
+                _log_line[:] = rest
+                if line.strip():
+                    # ggml_log_level: 2 info, 3 warn, 4 error; anything else is detail
+                    py = {3: logging.WARNING, 4: logging.ERROR}.get(int(level), logging.DEBUG)
+                    _llama_log.log(py, "%s", line.decode("utf-8", errors="replace"))
+        except Exception:  # noqa: BLE001 - never let a log line take the process down
+            pass
+
+    try:
+        callback = callback_type(on_log)
+        setter(callback, None)
+    except Exception:  # noqa: BLE001 - a build whose callback type is not what we expect
+        return False
+    _log_callback = callback
+    return True
 
 
 def _first_attr(lib, *names):
@@ -126,11 +206,26 @@ class LlamaCppBackend:
         except ImportError as exc:  # pragma: no cover - hardware-only path
             raise ImportError(_IMPORT_ERROR_HINT) from exc
 
+        missing = [name for name in _REQUIRED_CALLS if not hasattr(_lib, name)]
+        if missing:
+            raise NativeBackendError(
+                "the installed llama-cpp-python does not have what the native backend "
+                f"calls: {', '.join(missing)}. Validated with llama-cpp-python 0.3.33 to "
+                "0.3.38; install one of those: pip install 'llama-cpp-python>=0.3.33,<0.4'"
+            )
+        if not os.path.isfile(model_path):
+            raise NativeBackendError(
+                f"no model file at {model_path!r}: give the path of a GGUF file "
+                "(PALIMPSESTS_NATIVE_MODEL, or the model_path argument)"
+            )
+
         self._lib = _lib
         self._n_seq_max = n_seq_max
         self._model = None
         self._ctx = None
         self._vocab = None
+        self._vocabulary: LlamaVocab | None = None
+        _route_llama_log(_lib)
 
         # ── load the model ────────────────────────────────────────────────
         # Maps to llama_load_model_from_file(path, model_params).
@@ -144,7 +239,12 @@ class LlamaCppBackend:
             model_path.encode("utf-8"), model_params
         )
         if not self._model:
-            raise RuntimeError(f"llama_load_model_from_file failed for {model_path!r}")
+            raise NativeBackendError(
+                f"llama.cpp could not load {model_path!r}. The file is there, so it is "
+                "not a GGUF model, is cut short, or was made for a newer llama.cpp than "
+                "this build. llama.cpp's own words are in the 'palimpsests.native.llama' "
+                "log. Try a newer llama-cpp-python, or another file."
+            )
 
         # ── create the context ────────────────────────────────────────────
         # Maps to llama_new_context_with_model(model, ctx_params).
@@ -175,13 +275,18 @@ class LlamaCppBackend:
             ctx_params.n_threads = n_threads
         self._ctx = _lib.llama_new_context_with_model(self._model, ctx_params)
         if not self._ctx:
-            raise RuntimeError("llama_new_context_with_model failed")
+            raise NativeBackendError(
+                f"llama.cpp could not make a context of {n_ctx} tokens for {n_seq_max} "
+                "sequences: most often there is not enough memory. Lower n_ctx or "
+                "n_seq_max, or use a smaller model."
+            )
 
         # The vocab handle tokenize/detokenize need. In newer llama.cpp
         # the vocab is a separate object obtained from the model; in older
         # ones the model handle is passed directly. Resolved once here so
         # the token methods below don't each have to branch.
         self._vocab = self._resolve_vocab()
+        self._vocabulary = LlamaVocab(_lib, self._vocab)
 
     # ─── vocab resolution (version shim) ──────────────────────────────────
 
@@ -200,68 +305,54 @@ class LlamaCppBackend:
 
     # ─── model / vocab ────────────────────────────────────────────────────
 
-    def tokenize(self, text: str, *, add_special: bool = True) -> list[Token]:
+    def tokenize(
+        self, text: str, *, add_special: bool = True, parse_special: bool = False
+    ) -> list[Token]:
         """Text -> token ids. Maps to ``llama_tokenize``.
-
-        Two-call idiom: call once with a zero/negative buffer to learn the
-        length (llama_tokenize returns -needed when the buffer is too
-        small), then once with the right-sized buffer. Doing it in one
-        pass with a guessed buffer is the usual source of silent
-        truncation — hence the explicit size negotiation.
 
         ``add_special`` adds the model's BOS/special tokens (the scheduler
         passes True for a prompt's first chunk, False for continuations).
-        """
-        raw = text.encode("utf-8")
-        n_max = len(raw) + 16  # generous upper bound; tokens <= bytes + specials
-        buf = (ctypes.c_int32 * n_max)()
-        n = self._lib.llama_tokenize(
-            self._vocab,
-            raw,
-            len(raw),
-            buf,
-            n_max,
-            add_special,   # add_special
-            True,          # parse_special (interpret control tokens in text)
-        )
-        if n < 0:
-            # Buffer too small: llama_tokenize returns the negative of the
-            # required length. Retry once at the exact size.
-            need = -n
-            buf = (ctypes.c_int32 * need)()
-            n = self._lib.llama_tokenize(
-                self._vocab, raw, len(raw), buf, need, add_special, True
-            )
-            if n < 0:
-                raise RuntimeError("llama_tokenize failed to size its buffer")
-        return [int(buf[i]) for i in range(n)]
 
-    def detokenize(self, tokens: Sequence[Token]) -> str:
+        ``parse_special`` is False by default: the text is read as text,
+        and no written form of a control token in it (``<|im_end|>``)
+        becomes that token. Everything this library tokenizes is text that
+        came from outside it. Pass True only for a template composed by
+        code out of marks it chose itself. See ``llamacpp_vocab`` for what
+        the default also does about tokens a model's maker added.
+        """
+        return self._vocabulary.tokenize(
+            text, add_special=add_special, parse_special=parse_special
+        )
+
+    def detokenize(self, tokens: Sequence[Token], *, special: bool = True) -> str:
         """Token ids -> text. Maps to ``llama_token_to_piece`` per token.
 
-        Each token is rendered to its piece and the pieces are joined.
-        Risk: token_to_piece writes raw bytes (may be a partial UTF-8
-        sequence for multi-byte glyphs), so bytes are accumulated and
-        decoded once at the end with errors='replace' rather than decoded
-        per token.
+        The pieces are joined as bytes and decoded once at the end with
+        errors='replace': one character may span tokens. ``special=True``
+        (the default) writes a control token as its written form;
+        ``special=False`` gives it no text.
         """
-        out = bytearray()
-        piece = (ctypes.c_char * 64)()  # 64 bytes is ample for one piece
-        for tok in tokens:
-            n = self._lib.llama_token_to_piece(
-                self._vocab, int(tok), piece, len(piece), 0, True
-            )
-            if n < 0:
-                # Piece longer than the buffer: retry at the needed size.
-                need = -n
-                piece_big = (ctypes.c_char * need)()
-                n = self._lib.llama_token_to_piece(
-                    self._vocab, int(tok), piece_big, need, 0, True
-                )
-                out.extend(piece_big[:n])
-            else:
-                out.extend(piece[:n])
-        return out.decode("utf-8", errors="replace")
+        return self._vocabulary.detokenize(tokens, special=special)
+
+    # ─── the vocabulary, for callers that need more than text ─────────────
+    # Provisional: not part of the consumer surface; may change before 1.0.
+
+    def n_vocab(self) -> int:
+        """How many tokens the model's vocabulary has."""
+        return self._vocabulary.n_vocab()
+
+    def token_attr(self, token: Token) -> int:
+        """llama.cpp's attribute bits for a token (``llama_token_attr``)."""
+        return self._vocabulary.token_attr(token)
+
+    def token_piece(self, token: Token, *, special: bool = True) -> bytes:
+        """The bytes one token is written as; none for a control token
+        when ``special`` is False."""
+        return self._vocabulary.token_piece(token, special=special)
+
+    def is_control(self, token: Token) -> bool:
+        """Is this token one of the model's marks, not text?"""
+        return self._vocabulary.is_control(token)
 
     # ─── decode: THE batching primitive (highest-risk method) ─────────────
 

@@ -236,6 +236,19 @@ jobs:
           rc=0; ./venv/bin/palimpsests pala verify palimpsests-demo.pala || rc=$?
           test "$rc" -eq 2 || { echo "expected PARTIAL (2) without an anchor, got $rc"; exit 1; }
           ./venv/bin/palimpsests pala selftest
+          # The other half: a check that never fails proves nothing. One bit
+          # changed early in the chain is a VIOLATION by itself. One bit
+          # changed in the last record is bound by nothing after it, and is a
+          # VIOLATION only against the head taken before the change.
+          HEAD=$(./venv/bin/palimpsests pala verify palimpsests-demo.pala --json \
+                 | ./venv/bin/python -c "import json,sys; print(json.load(sys.stdin)['head'])")
+          rc=0; ./venv/bin/palimpsests pala verify palimpsests-demo.pala --anchor "$HEAD" || rc=$?
+          test "$rc" -eq 0 || { echo "expected VERIFIED (0) with its own head, got $rc"; exit 1; }
+          ./venv/bin/python -c "d = bytearray(open('palimpsests-demo.pala', 'rb').read()); d[40] ^= 1; open('early.pala', 'wb').write(d); d[40] ^= 1; d[-100] ^= 1; open('tail.pala', 'wb').write(d)"
+          rc=0; ./venv/bin/palimpsests pala verify early.pala || rc=$?
+          test "$rc" -eq 1 || { echo "expected VIOLATION (1) for a changed bit, got $rc"; exit 1; }
+          rc=0; ./venv/bin/palimpsests pala verify tail.pala --anchor "$HEAD" || rc=$?
+          test "$rc" -eq 1 || { echo "expected VIOLATION (1) for a changed last record under its anchor, got $rc"; exit 1; }
 
       # The serve as a process, which nothing else in CI exercises: the
       # coverage job installs the dev extra (fastapi, no uvicorn) and the

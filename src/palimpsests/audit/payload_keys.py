@@ -27,6 +27,7 @@ import json
 import logging
 import os
 import re
+import stat
 import struct
 from pathlib import Path
 
@@ -122,11 +123,44 @@ class PayloadKeyStore:
 
     @staticmethod
     def _read(path: Path) -> bytes | None:
+        """The key in this file, or ``None`` with a warning that says why not.
+
+        A key is read only from a regular file that is not a link, that
+        nobody but its owner can read or write (where the platform has
+        such modes), that holds exactly 32 bytes, and that is still the
+        file that was looked at when it is opened. A file that fails any
+        of these is left where it is and not used.
+        """
+        why = None
+        key = b""
         try:
-            key = path.read_bytes()
-        except OSError:
+            before = os.lstat(path)
+            if stat.S_ISLNK(before.st_mode):
+                why = "it is a link, and a key is read only from a file of its own"
+            elif not stat.S_ISREG(before.st_mode):
+                why = "it is not a regular file"
+            elif os.name == "posix" and before.st_mode & 0o077:
+                why = (f"others can read or write it (mode {before.st_mode & 0o777:o}); "
+                       f"make it the owner's alone: chmod 600 {path}")
+            else:
+                fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                             | getattr(os, "O_BINARY", 0))
+                try:
+                    opened = os.fstat(fd)
+                    if (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+                        why = "it was replaced between being looked at and being opened"
+                    else:
+                        key = os.read(fd, KEY_LEN + 1)
+                        if len(key) != KEY_LEN:
+                            why = "it does not hold exactly 32 bytes"
+                finally:
+                    os.close(fd)
+        except OSError as e:
+            why = f"it cannot be read ({e.strerror or e})"
+        if why is not None:
+            log.warning("payload key file %s is not used: %s", path, why)
             return None
-        return key if len(key) == KEY_LEN else None
+        return key
 
     def _marks(self) -> list[tuple[int, str, str, Path]]:
         try:
@@ -230,7 +264,6 @@ class PayloadKeyStore:
                 key = self._read(path)
                 if key is not None:
                     return key_id, key, False
-                log.warning("payload key file %s is not a 32-byte key; it is not used", path)
         self._dir.mkdir(parents=True, exist_ok=True)
         try:
             os.chmod(self._dir, 0o700)
@@ -250,6 +283,7 @@ class PayloadKeyStore:
                 fh.flush()
                 os.fsync(fh.fileno())
             os.replace(tmp, final)
+            _sync_dir(self._dir)
         except BaseException:
             try:
                 os.unlink(tmp)

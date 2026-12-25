@@ -26,6 +26,7 @@ that has since been removed stops further cuts and nothing else.
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -173,7 +174,11 @@ def _inside(directory: Path, parent: Path) -> bool:
     try:
         directory, parent = directory.resolve(), parent.resolve()
     except OSError:
-        directory, parent = directory.absolute(), parent.absolute()
+        # resolve() failed (a loop of links, a component that cannot be
+        # read). absolute() alone leaves ``..`` in place, and ``a/x/../b``
+        # would then not be recognised as ``a/b``: fold it by name.
+        directory = Path(os.path.normpath(directory.absolute()))
+        parent = Path(os.path.normpath(parent.absolute()))
     return directory == parent or parent in directory.parents
 
 

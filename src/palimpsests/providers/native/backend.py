@@ -71,7 +71,13 @@ class NativeBackend(Protocol):
     # ─── model / vocab ───────────────────────────────────────────────────
 
     def tokenize(self, text: str, *, add_special: bool = True) -> list[Token]:
-        """Text -> token ids, using the model's vocabulary."""
+        """Text -> token ids, using the model's vocabulary.
+
+        The text is read as text. An implementation over a real
+        vocabulary must not turn the written form of a control token
+        (``<|im_end|>``) found in ``text`` into that token: everything
+        the scheduler and the sessions tokenize came from outside them.
+        """
         ...
 
     def detokenize(self, tokens: Sequence[Token]) -> str:
