@@ -20,6 +20,11 @@ still deliver a call and its result with the expected mark.
 
 | Integration | Client version | Machine | Date | State | Checker's detail | Report |
 |---|---|---|---|---|---|---|
+| litellm | 1.115.1 | Linux 6.18.44-fc-v5705, Python 3.13.18, palimpsests 0.16.1 (git c098d55) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-12-25.md](../results/surfaces-2026-12-25.md) |
+| mcp | stdio / JSON-RPC 2.0 | Linux 6.18.44-fc-v5705, Python 3.13.18, palimpsests 0.16.1 (git c098d55) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-12-25.md](../results/surfaces-2026-12-25.md) |
+| opencode | 1.19.6 | Linux 6.18.44-fc-v5705, Python 3.13.18, palimpsests 0.16.1 (git c098d55) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [0, 1]; not judged: 1 record(s) with source 0 | [surfaces-2026-12-25.md](../results/surfaces-2026-12-25.md) |
+| claude-code | 2.1.358 (Claude Code) | Linux 6.18.44-fc-v5705, Python 3.13.18, palimpsests 0.16.1 (git c098d55) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-12-25.md](../results/surfaces-2026-12-25.md) |
+| otel | pydantic-ai 2.84.0, otlp-http 1.46.2 | Linux 6.18.44-fc-v5705, Python 3.13.18, palimpsests 0.16.1 (git c098d55) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [2] | [surfaces-2026-12-25.md](../results/surfaces-2026-12-25.md) |
 | litellm | 1.110.2 | Windows 11 10.0.26300, Python 3.12.10, palimpsests 0.16.0 (git 569b7ed) | 2026-12-06 | 🟢 GREEN [1] | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-12-06.md](../results/surfaces-2026-12-06.md) |
 | mcp | stdio / JSON-RPC 2.0 | Windows 11 10.0.26300, Python 3.12.10, palimpsests 0.16.0 (git 569b7ed) | 2026-12-06 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-12-06.md](../results/surfaces-2026-12-06.md) |
 | opencode | 1.19.6 | Windows 11 10.0.26300, Python 3.12.10, palimpsests 0.16.0 (git 569b7ed) | 2026-12-06 | 🟢 GREEN [2] | 1 call(s), 1 result(s), sources [0, 1]; not judged: 1 record(s) with source 0 | [surfaces-2026-12-06.md](../results/surfaces-2026-12-06.md) |
