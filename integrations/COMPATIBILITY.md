@@ -20,6 +20,11 @@ still deliver a call and its result with the expected mark.
 
 | Integration | Client version | Machine | Date | State | Checker's detail | Report |
 |---|---|---|---|---|---|---|
+| litellm | 1.115.1 | Windows 11 10.0.26300, Python 3.12.10, palimpsests 0.16.1 (git ba68290) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-12-25-2.md](../results/surfaces-2026-12-25-2.md) |
+| mcp | stdio / JSON-RPC 2.0 | Windows 11 10.0.26300, Python 3.12.10, palimpsests 0.16.1 (git ba68290) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-12-25-2.md](../results/surfaces-2026-12-25-2.md) |
+| opencode | 1.19.6 | Windows 11 10.0.26300, Python 3.12.10, palimpsests 0.16.1 (git ba68290) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [0, 1]; not judged: 1 record(s) with source 0 | [surfaces-2026-12-25-2.md](../results/surfaces-2026-12-25-2.md) |
+| claude-code | 2.1.346 (Claude Code) | Windows 11 10.0.26300, Python 3.12.10, palimpsests 0.16.1 (git ba68290) | 2026-12-25 | ⚪ SKIP | not isolable on Windows yet — the client cannot be pointed at a temporary home without failing to start a turn; not evidence about the surface (see run R1 for a manual check) | [surfaces-2026-12-25-2.md](../results/surfaces-2026-12-25-2.md) |
+| otel | pydantic-ai 2.84.0, otlp-http 1.46.2 | Windows 11 10.0.26300, Python 3.12.10, palimpsests 0.16.1 (git ba68290) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [2] | [surfaces-2026-12-25-2.md](../results/surfaces-2026-12-25-2.md) |
 | litellm | 1.115.1 | Linux 6.18.44-fc-v5705, Python 3.13.18, palimpsests 0.16.1 (git c098d55) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-12-25.md](../results/surfaces-2026-12-25.md) |
 | mcp | stdio / JSON-RPC 2.0 | Linux 6.18.44-fc-v5705, Python 3.13.18, palimpsests 0.16.1 (git c098d55) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [1] | [surfaces-2026-12-25.md](../results/surfaces-2026-12-25.md) |
 | opencode | 1.19.6 | Linux 6.18.44-fc-v5705, Python 3.13.18, palimpsests 0.16.1 (git c098d55) | 2026-12-25 | 🟢 GREEN | 1 call(s), 1 result(s), sources [0, 1]; not judged: 1 record(s) with source 0 | [surfaces-2026-12-25.md](../results/surfaces-2026-12-25.md) |
