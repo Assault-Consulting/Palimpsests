@@ -216,7 +216,12 @@ Exit `0` means the chain is intact **and** its head matches the anchor.
 Without `--anchor` the command still checks internal consistency but exits
 `2` (`PARTIAL`) on purpose: tail truncation, or wholesale replacement by
 another internally consistent file, cannot be detected from the inside, and
-the tool reports that limit instead of passing over it. A break, a gap, a
+the tool reports that limit instead of passing over it. The tail is also
+where a change, not only a cut, goes unseen: the last record is bound by
+nothing after it, so without an anchor it can be altered and the chain
+still holds together. On the demo chain a bit flipped at every seventh
+byte was caught everywhere except inside that last record; with
+`--anchor` it is caught there too. A break, a gap, a
 violated MUST or a body-digest mismatch exits `1` (`VIOLATION`) — flip a
 single bit to see it:
 
