@@ -76,6 +76,14 @@ jobs:
       - name: Test (pytest)
         run: pytest -q
 
+      # uvicorn is not in the dev extra, so the test that starts a real
+      # serve and stops it with a signal is skipped above. It is run here,
+      # on every platform of the matrix: the signals differ between them.
+      - name: Serve stopped by a signal (with uvicorn)
+        run: |
+          pip install "uvicorn>=0.54.0"
+          pytest -q -rs tests/test_serve_stop_signals.py
+
   coverage:
     name: coverage
     runs-on: ubuntu-latest

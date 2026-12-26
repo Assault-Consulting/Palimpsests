@@ -53,7 +53,9 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import sys
+import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator, Sequence
@@ -1319,6 +1321,7 @@ def run_serve(host: str, port: int, api_key: str | None) -> None:
             file=sys.stderr,
         )
     app = create_app(audit=audit, api_key=api_key)
+    stop = _HeldStopSignals()
     try:
         uvicorn.run(app, host=host, port=port)
     finally:
@@ -1334,6 +1337,50 @@ def run_serve(host: str, port: int, api_key: str | None) -> None:
             f"{audit.writer.head_hex}",
             file=sys.stderr,
         )
+        stop.release()
+
+
+class _HeldStopSignals:
+    """Holds a request to terminate until the chain is closed.
+
+    uvicorn shuts down on SIGTERM (and SIGBREAK on Windows), puts back the
+    handlers it found and raises the signal again. With the default handler
+    the process ends there, inside ``uvicorn.run``: the chain was left
+    without ``WRITER_CLOSE``, and an orderly stop by a service manager read
+    as a crash. While this is held, the signal uvicorn raises again is
+    noted instead; ``release`` puts the earlier handlers back and raises it,
+    so the process still ends the way the signal ends it.
+
+    SIGINT is left alone: it raises ``KeyboardInterrupt``, which already
+    passes through the ``finally`` that closes the chain.
+    """
+
+    def __init__(self) -> None:
+        self._noted: list[int] = []
+        self._previous: dict[int, object] = {}
+        if threading.current_thread() is not threading.main_thread():
+            return  # handlers can be set from the main thread only
+        for name in ("SIGTERM", "SIGBREAK"):
+            signum = getattr(signal, name, None)
+            if signum is None:
+                continue
+            try:
+                self._previous[signum] = signal.signal(signum, self._note)
+            except (OSError, ValueError):
+                continue
+
+    def _note(self, signum: int, _frame: object) -> None:
+        self._noted.append(signum)
+
+    def release(self) -> None:
+        for signum, handler in self._previous.items():
+            try:
+                signal.signal(signum, handler)  # type: ignore[arg-type]
+            except (OSError, ValueError, TypeError):
+                continue
+        self._previous = {}
+        if self._noted:
+            signal.raise_signal(self._noted[0])
 
 
 def _opencode_config(host: str, port: int, api_key: str | None) -> str:
