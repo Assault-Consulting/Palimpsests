@@ -54,13 +54,14 @@
         "@type": "Person",
         "@id": "https://palimpsests.dev/#andrii-sparysh",
         "name": "Andrii Sparysh",
-        "url": "https://palimpsests.dev/",
-        "jobTitle": "Co-founder, Assault Consulting",
+        "url": "https://palimpsests.dev/about/",
+        "jobTitle": "Co-founder and CEO, Assault Consulting",
         "worksFor": {
           "@id": "https://palimpsests.dev/#org"
         },
         "sameAs": [
-          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/",
+          "https://github.com/andreysparish"
         ]
       },
       "publisher": {
@@ -139,7 +140,7 @@
     <div class="doc__in">
 <p class="crumbs"><a href="/">Palimpsests</a> / <a href="/notes/">Notes</a></p>
 <article>
-<span class="eyebrow">Note · <time datetime="2026-10-04">4 October 2026</time> · Andrii Sparysh</span>
+<span class="eyebrow">Note · <time datetime="2026-10-04">4 October 2026</time> · <a href="/about/">Andrii Sparysh</a></span>
 <h1 class="display">Running a language model on an isolated network, with a log you can prove</h1>
 <p>Some networks are cut off from the internet on purpose. Hospitals and defence sites are the usual examples. If a language model has to work inside one, it can't call a hosted API, and the services that normally back up a log aren't there either. You lose cloud logging, public time servers and any online way to timestamp a record.</p>
 <p>Palimpsests was built for exactly this. The model, its working state and the log all stay on the machine that holds the data. Here's what that looks like in practice.</p>
@@ -197,6 +198,7 @@ pip install --no-index --find-links ./wheels palimpsests</code></pre>
     <div class="foot__links">
       <a href="/notes/">Notes</a>
       <a href="/runbook/">Runbook</a>
+      <a href="/about/">About</a>
       <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
       <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
       <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>

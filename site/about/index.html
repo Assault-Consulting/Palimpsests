@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Andrii Sparysh, author of Palimpsests and PALA-1</title>
+<meta name="description" content="Andrii Sparysh, co-founder and CEO of Assault Consulting in Kyiv, writes Palimpsests and the PALA-1 audit format. His projects and the Internet-Draft." />
+<link rel="canonical" href="https://palimpsests.dev/about/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="Andrii Sparysh, author of Palimpsests and PALA-1" />
+<meta property="og:description" content="Andrii Sparysh, co-founder and CEO of Assault Consulting in Kyiv, writes Palimpsests and the PALA-1 audit format. His projects and the Internet-Draft." />
+<meta property="og:url" content="https://palimpsests.dev/about/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="Andrii Sparysh, author of Palimpsests and PALA-1" />
+<meta name="twitter:description" content="Andrii Sparysh, co-founder and CEO of Assault Consulting in Kyiv, writes Palimpsests and the PALA-1 audit format. His projects and the Internet-Draft." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "ProfilePage",
+      "@id": "https://palimpsests.dev/about/#profile",
+      "name": "About the author",
+      "description": "Palimpsests and the PALA-1 format are written by Andrii Sparysh, co-founder and CEO of Assault Consulting in Kyiv. Who he is, what he works on, and where each piece of it lives.",
+      "url": "https://palimpsests.dev/about/",
+      "inLanguage": "en",
+      "dateModified": "2026-12-28",
+      "mainEntity": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/about/",
+        "jobTitle": "Co-founder and CEO, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/",
+          "https://github.com/andreysparish"
+        ]
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/#website"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "About",
+          "item": "https://palimpsests.dev/about/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / About</p>
+<span class="eyebrow">About</span>
+<h1 class="display">About the author</h1>
+<p class="lede">Palimpsests and the PALA-1 format are written by Andrii Sparysh, co-founder and CEO of Assault Consulting in Kyiv. Who he is, what he works on, and where each piece of it lives.</p>
+<p class="updated">Updated <time datetime="2026-12-28">28 December 2026</time></p>
+<h2 id="andrii-sparysh">Andrii Sparysh</h2>
+<p>Co-founder and CEO of Assault Consulting, a company in Kyiv. An applied mathematician by training (master's degree, Sumy State University, 1999), he spent fifteen years in insurance building mathematical models and assessing risk, and has worked since 2026 on audit records for AI systems and for machines.</p>
+<p>He is the author of the notes on this site and of most of the code behind it.</p>
+<p>Contact: as@assault.consulting</p>
+<h2 id="projects">Projects</h2>
+<ul>
+  <li><a href="https://github.com/Assault-Consulting/Palimpsests">Palimpsests</a>: an open-source, tamper-evident audit log for AI agents and local models, and the reference implementation of the PALA-1 format. A project of Assault Consulting, released on <a href="https://pypi.org/project/palimpsests/">PyPI</a>. This site is its home.</li>
+  <li><a href="https://github.com/Assault-Consulting/Auditor">Palimpsests Auditor</a>: a read-only desktop application for examining PALA-1 chains. A project of Assault Consulting.</li>
+  <li><a href="https://github.com/andreysparish/Palimpsests-Scriptor">Palimpsests Scriptor</a>: a kernel through which several programs, language models among them, must pass every message and tool call, with a record written before each takes effect. A personal project, pre-alpha.</li>
+</ul>
+<h2 id="the-internet-draft">The Internet-Draft</h2>
+<p><a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/">draft-sparysh-pala-audit</a>, "PALA-1: A Tamper-Evident Audit Record Format for Constrained and Disconnected Deployments", written with Oleksandr Verteletskyi. It is an individual submission in the Informational category. It has not been adopted by a working group and is not a standard.</p>
+<p>The format itself is <a href="https://palimpsests.dev/pala-1/">described on this site</a>; the draft describes the same format for the IETF's readers.</p>
+<h2 id="who-else">Who else</h2>
+<p>Oleksandr Verteletskyi, co-founder of Assault Consulting, is the co-author of the draft and the second reader of the code: every change to Palimpsests is reviewed by someone who did not write it before it is merged.</p>
+<h2 id="elsewhere">Elsewhere</h2>
+<ul>
+  <li><a href="https://github.com/andreysparish">GitHub</a></li>
+  <li><a href="https://doi.org/10.5281/zenodo.21978107">The paper on the engine and the format</a></li>
+  <li><a href="https://www.bestpractices.dev/projects/13534">OpenSSF Best Practices record of Palimpsests</a></li>
+</ul>
+<div class="related">
+  <a class="btn" href="/notes/">Notes →</a>
+  <a class="btn" href="/pala-1/">PALA-1 →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="/about/">About</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
