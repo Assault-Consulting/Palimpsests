@@ -51,6 +51,7 @@ a{color:inherit}
   gap:.6em;
 }
 .eyebrow::before{content:"";width:26px;height:1px;background:var(--patina)}
+.eyebrow a{color:inherit;text-decoration:underline;text-underline-offset:.25em}
 .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
 .lede{color:var(--slate);font-size:1.12rem;max-width:56ch}
 

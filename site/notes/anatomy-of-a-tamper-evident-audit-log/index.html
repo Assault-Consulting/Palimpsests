@@ -54,13 +54,14 @@
         "@type": "Person",
         "@id": "https://palimpsests.dev/#andrii-sparysh",
         "name": "Andrii Sparysh",
-        "url": "https://palimpsests.dev/",
-        "jobTitle": "Co-founder, Assault Consulting",
+        "url": "https://palimpsests.dev/about/",
+        "jobTitle": "Co-founder and CEO, Assault Consulting",
         "worksFor": {
           "@id": "https://palimpsests.dev/#org"
         },
         "sameAs": [
-          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/",
+          "https://github.com/andreysparish"
         ]
       },
       "publisher": {
@@ -139,7 +140,7 @@
     <div class="doc__in">
 <p class="crumbs"><a href="/">Palimpsests</a> / <a href="/notes/">Notes</a></p>
 <article>
-<span class="eyebrow">Note · <time datetime="2026-10-23">23 October 2026</time> · Andrii Sparysh</span>
+<span class="eyebrow">Note · <time datetime="2026-10-23">23 October 2026</time> · <a href="/about/">Andrii Sparysh</a></span>
 <h1 class="display">Anatomy of a tamper-evident audit log: PALA-1, a PKCS#11 anchor and SCITT</h1>
 <p>A tamper-evident audit log has to answer three separate questions. Was any record changed, removed or reordered? Is this the whole log, or was the end cut off? Did this history exist before a given time?</p>
 <p>No single mechanism answers all three. Palimpsests uses a separate layer for each: the PALA-1 chain, a copy of the chain's head on a PKCS#11 token, and receipts from a SCITT transparency service. This note takes them apart one at a time and then puts them back together. The general idea behind each layer is in <a href="https://palimpsests.dev/notes/what-makes-an-audit-log-tamper-evident/">tamper-evident audit logs: how they work</a>.</p>
@@ -215,6 +216,7 @@
     <div class="foot__links">
       <a href="/notes/">Notes</a>
       <a href="/runbook/">Runbook</a>
+      <a href="/about/">About</a>
       <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
       <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
       <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>

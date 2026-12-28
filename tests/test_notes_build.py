@@ -323,7 +323,7 @@ def test_pages_written_in_markdown_are_built_listed_and_dated() -> None:
     module = _load()
     docs = module.load_doc_pages(ROOT / "pages")
     assert [d.slug for d in docs] == [
-        "ai-agent-audit-trail", "robot-audit-trail", "what-an-inspector-can-verify"]
+        "about", "ai-agent-audit-trail", "robot-audit-trail", "what-an-inspector-can-verify"]
     sitemap = (ROOT / "site" / "sitemap.xml").read_text(encoding="utf-8")
     llms = (ROOT / "site" / "llms.txt").read_text(encoding="utf-8")
     for doc in docs:
@@ -334,6 +334,8 @@ def test_pages_written_in_markdown_are_built_listed_and_dated() -> None:
         found = re.search(r'<script type="application/ld\+json">\n(.*?)\n</script>', built, re.S)
         assert found is not None
         graph = json.loads(found.group(1))["@graph"]
+        if doc.path == module.ABOUT_PATH:
+            continue  # a page about a person: checked in its own test below
         faq = [node for node in graph if node["@type"] == "FAQPage"]
         asked = re.findall(r"(?m)^### (.+)$", doc.body.split("## Questions", 1)[1])
         assert len(faq) == 1 and [q["name"] for q in faq[0]["mainEntity"]] == asked
@@ -355,3 +357,30 @@ def test_the_scorecard_figure_carries_its_date() -> None:
     assert len(figure) == 1, "one dated figure on the home page, so there is one place to update"
     assert re.findall(r"(\d\.\d) of 10 on (\d{1,2} \w+ \d{4})", llms) == figure
     assert "scorecard.dev/viewer/?uri=github.com/Assault-Consulting/Palimpsests" in home
+
+
+def test_the_page_about_the_author_is_a_profile_every_note_and_footer_link_to() -> None:
+    import json
+    import re
+
+    module = _load()
+    built = (ROOT / "site" / "about" / "index.html").read_text(encoding="utf-8")
+    found = re.search(r'<script type="application/ld\+json">\n(.*?)\n</script>', built, re.S)
+    assert found is not None
+    graph = json.loads(found.group(1))["@graph"]
+    profile = [node for node in graph if node["@type"] == "ProfilePage"]
+    assert len(profile) == 1 and not [n for n in graph if n["@type"] == "TechArticle"]
+    person = profile[0]["mainEntity"]
+    assert person["@type"] == "Person" and person["name"] == module.AUTHOR
+    assert person["url"] == module.SITE + module.ABOUT_PATH
+    # the three repositories and the draft are on the page
+    for link in ("https://github.com/Assault-Consulting/Palimpsests",
+                 "https://github.com/Assault-Consulting/Auditor",
+                 "https://github.com/andreysparish/Palimpsests-Scriptor",
+                 "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"):
+        assert f'href="{link}"' in built, link
+    assert f'<a href="{module.ABOUT_PATH}">About</a>' in module.FOOTER
+    byline = f'<a href="{module.ABOUT_PATH}">{module.AUTHOR}</a>'
+    for note in module.load_notes(ROOT / "notes"):
+        page = (ROOT / "site" / "notes" / note.slug / "index.html").read_text(encoding="utf-8")
+        assert byline in page, note.slug

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Record before effect: when the log cannot be written</title>
+<meta name="description" content="Writing the record before the action forces one decision: what happens when the record cannot be written. Stop or carry on, each shown on a run." />
+<link rel="canonical" href="https://palimpsests.dev/notes/record-first-and-the-log-that-cannot-be-written/" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Andrii Sparysh" />
+<meta name="theme-color" content="#15151f" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Palimpsests" />
+<meta property="og:title" content="Record before effect: when the log cannot be written" />
+<meta property="og:description" content="Writing the record before the action forces one decision: what happens when the record cannot be written. Stop or carry on, each shown on a run." />
+<meta property="og:url" content="https://palimpsests.dev/notes/record-first-and-the-log-that-cannot-be-written/" />
+<meta property="og:locale" content="en" />
+<meta property="og:image" content="https://palimpsests.dev/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Palimpsests: a tamper-evident audit log for AI agents, verifiable without the key" />
+<meta property="article:published_time" content="2026-12-28" />
+<meta property="article:author" content="Andrii Sparysh" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://palimpsests.dev/og.png" />
+<meta name="twitter:title" content="Record before effect: when the log cannot be written" />
+<meta name="twitter:description" content="Writing the record before the action forces one decision: what happens when the record cannot be written. Stop or carry on, each shown on a run." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="alternate" type="application/rss+xml" title="Palimpsests notes" href="https://palimpsests.dev/notes/feed.xml" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://palimpsests.dev/notes/record-first-and-the-log-that-cannot-be-written/#post",
+      "headline": "Record first, act second, and what to do when the log cannot be written",
+      "description": "A log written before the action is stronger evidence than one written after. It also forces a decision most designs leave unmade: what the system does when the record cannot be written. Two answers, each with a run.",
+      "url": "https://palimpsests.dev/notes/record-first-and-the-log-that-cannot-be-written/",
+      "mainEntityOfPage": "https://palimpsests.dev/notes/record-first-and-the-log-that-cannot-be-written/",
+      "datePublished": "2026-12-28",
+      "dateModified": "2026-12-28",
+      "inLanguage": "en",
+      "keywords": [
+        "audit-log",
+        "ai-agents",
+        "design"
+      ],
+      "image": "https://palimpsests.dev/og.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://palimpsests.dev/#andrii-sparysh",
+        "name": "Andrii Sparysh",
+        "url": "https://palimpsests.dev/about/",
+        "jobTitle": "Co-founder and CEO, Assault Consulting",
+        "worksFor": {
+          "@id": "https://palimpsests.dev/#org"
+        },
+        "sameAs": [
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/",
+          "https://github.com/andreysparish"
+        ]
+      },
+      "publisher": {
+        "@id": "https://palimpsests.dev/#org"
+      },
+      "isPartOf": {
+        "@id": "https://palimpsests.dev/notes/#blog"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Palimpsests",
+          "item": "https://palimpsests.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Notes",
+          "item": "https://palimpsests.dev/notes/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Record first, act second, and what to do when the log cannot be written",
+          "item": "https://palimpsests.dev/notes/record-first-and-the-log-that-cannot-be-written/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Palimpsests home">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="nav__links">
+      <a class="hide-sm" href="/#caps">Capabilities</a>
+      <a class="hide-sm" href="/pala-1/">PALA-1</a>
+      <a class="hide-sm" href="/verify-without-reading/">Verify</a>
+      <a class="hide-sm" href="/eu-ai-act-article-12/">EU AI Act</a>
+      <a class="hide-sm" href="/air-gapped/">Air-gapped</a>
+      <a class="hide-sm" href="/integrations/">Integrations</a>
+      <a class="hide-sm" href="/runbook/">Runbook</a>
+      <a class="hide-sm" href="/notes/">Notes</a>
+      <a class="btn" href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main class="doc" id="main">
+  <div class="wrap">
+    <div class="doc__in">
+<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/notes/">Notes</a></p>
+<article>
+<span class="eyebrow">Note · <time datetime="2026-12-28">28 December 2026</time> · <a href="/about/">Andrii Sparysh</a></span>
+<h1 class="display">Record first, act second, and what to do when the log cannot be written</h1>
+<p>Most software writes its log after the fact. The program does the thing, then writes a line saying it did. If it stops between the two, the thing happened and nothing says so.</p>
+<p>For a program that only answers questions this rarely matters. For one that acts (sends a message, changes a file, calls a tool) the gap is the worst place to have one, because the record that is missing is the record of the last thing done before the failure.</p>
+<p>The repair is old and simple: write the record first, act second. This note is about what follows from that order, because it forces a decision that most designs leave unmade.</p>
+<h2 id="what-the-order-buys">What the order buys</h2>
+<p>With the record first, a stop between the two steps leaves a record with no action behind it. That is an honest state: the log says an action was allowed, and nothing says it finished. With the record second, the same stop leaves an action with no record, and the log is silent about it.</p>
+<p>The record written first is a record of what was allowed and about to happen. It is not a record that the thing worked. A request can leave the machine and the answer never come back. A log that turns that into "done" or "failed" has made something up. In the inference profile of PALA-1 this is written down as a rule: a tool result with the outcome <code>ok</code> means a result came back, not that the effect was confirmed.</p>
+<h2 id="the-decision-the-order-forces">The decision the order forces</h2>
+<p>If the record must come first, then one day the record will not be writable: the disk is full, the storage is gone, the file cannot be opened. The action is waiting. There are two answers, and they are opposite.</p>
+<ul>
+  <li><b>Stop.</b> No record, no action. The log is complete by construction, and the system is only as available as its log.</li>
+  <li><b>Carry on.</b> The work continues, and the log says, as soon as it can write again, that records were lost and how many.</li>
+</ul>
+<p>Neither is right everywhere. A program that sends messages on someone's behalf can wait. A machine in motion cannot be stopped by a full disk. What matters is that the choice is made on purpose, stated, and visible in the log afterwards.</p>
+<h2 id="the-first-answer-on-a-run">The first answer, on a run</h2>
+<p>Palimpsests Scriptor is a separate, pre-alpha project by the same author: a small kernel through which several programs (they can be language models) must pass every message, every change to shared data and every tool call. It takes the first answer. Its rule, in its own words: the record comes before the effect, and if the journal cannot be written, the kernel puts every actor in its safe state and stops serving.</p>
+<p>Its smallest example has two actors. A planner sends a task to a worker; the worker reports back, then tries to send something the policy does not allow. The run, with the digests shortened here:</p>
+<pre><code>$ pscript pack run.toml -o run.json
+$ pscript-run run.json
+policy_loaded {"digest":"17bdd5bf…","run":1,"version":1}
+actor_started {"actor":"planner", …}
+actor_started {"actor":"worker", …}
+message {"digest":"e7bf20bf…","from":"planner","rule":0,"schema":"task/1","to":"worker"}
+delivered {"digest":"e7bf20bf…","from":"planner","to":"worker"}
+message {"digest":"408112d0…","from":"worker","rule":1,"schema":"report/1","to":"planner"}
+denied {"actor":"worker","reason":"no rule allows it","schema":"task/1","to":"planner","what":"message"}
+actor_exit {"actor":"worker","reason":"closed: exit 0"}
+delivered {"digest":"408112d0…","from":"worker","to":"planner"}
+actor_exit {"actor":"planner","reason":"closed: exit 0"}
+run_ended {"ended_with_it":[],"how":"done","run":1}
+ended: every actor's process has ended; journal: 12 record(s), head 357df666a1c2d648</code></pre>
+<p>Two things in it are worth a second look. Each message has two records: <code>message</code> when the kernel allowed it, <code>delivered</code> when the receiver took it. And the refusal is on the record too. A log that holds only what was allowed cannot tell an action nobody asked for from one that was asked for and refused.</p>
+<p>Now the same run with the journal on a file system too small to hold it:</p>
+<pre><code>$ pscript-run run.json
+policy_loaded {"digest":"17bdd5bf…","run":1,"version":1}
+actor_started {"actor":"planner", …}
+actor_started {"actor":"worker", …}
+what a record names could not be kept: …/journal.pala.bodies/e7bf20bf….json: No space left on device (os error 28)
+the journal could not be written: …/journal.pala. The run is ended
+ended: journal down; journal: 4 record(s), head 6356f82a54f1f2ab
+$ echo $?
+4</code></pre>
+<p>The planner's task was never sent. There is no <code>message</code> record and no delivery: the body the record would have named could not be kept, so the record was not written, so the effect did not happen. The run ended with its own exit code, and the four records that were written still form a sound chain.</p>
+<h2 id="the-second-answer">The second answer</h2>
+<p>Palimpsests itself takes the other answer, and says so in the format: the audit fails open and never blocks the work it records. The price is paid in the open. When records are dropped, a record of its own kind says which class of records, how many, and over what time, and that record is never dropped itself. A dropped record is survivable; a silently dropped one is a log that lies by omission.</p>
+<p>The log for machines, a draft in release 0.17, states the same thing for a control program: the log never blocks the machine and never stops it. A full store either stops the <i>log</i> or gives up its oldest part, with a record of what was retired; in neither case does the machine wait.</p>
+<p>So the two projects disagree, on purpose. A kernel that passes messages between programs can refuse to pass them. A serving layer in front of a model, or a log beside a motor controller, is not in a position to refuse.</p>
+<h2 id="one-format-under-both">One format under both</h2>
+<p>The journal Scriptor wrote above is a PALA-1 chain. Its events follow a profile of its own, but the chain is the same one Palimpsests writes, so a program that shares no code with the kernel can check it. The released Palimpsests 0.17.0, in Python, reading the file the Rust kernel wrote, with the head from the run given as the anchor:</p>
+<pre><code>$ palimpsests pala verify journal.pala --anchor 357df666a1c2d6482758cadd4e0707700b57f926bfcbf15b4dddcafffa2d1c1b
+consistency: 12 records, chain intact
+anchor: 357df666… from manual
+completeness: chain head matches the supplied anchor
+witness: no WITNESS records — existence at a point in time is not attested</code></pre>
+<p>Three questions, three separate lines: is the chain whole, does it end where an outside note says it should, and is there anything outside the machine that says when. Here the third answer is no, and the report says so.</p>
+<p>Both programs have the same author, so this is not an independent check of either. It shows something narrower: the record does not need the program that wrote it in order to be read.</p>
+<h2 id="what-this-does-not-show">What this does not show</h2>
+<ul>
+  <li>The actors in the run are stand-ins, two short Python programs. Scriptor has been run with a language model that has no weights, not with a real one, and it is pre-alpha.</li>
+  <li>Its journal and the file that keeps the journal's head are not signed and have no witness outside the machine. Someone who can write both can make them agree, and its own check says so on every run.</li>
+  <li>A record written first says an action was allowed. Whether a service outside the machine did what it was asked is a question for that service's own records.</li>
+  <li>Neither answer makes a system safe or lawful. Each is a statement of what the log will hold after a failure, which is what a person reading it later needs to know.</li>
+</ul>
+<h2 id="where-to-look">Where to look</h2>
+<ul>
+  <li><a href="https://github.com/andreysparish/Palimpsests-Scriptor">What a run of several models looks like, and the kernel's rules</a></li>
+  <li><a href="https://palimpsests.dev/pala-1/">The PALA-1 format</a></li>
+  <li><a href="https://palimpsests.dev/ai-agent-audit-trail/">An audit trail for AI agents</a></li>
+</ul>
+</article>
+<div class="readmore">
+<h2 id="read-next">Read next</h2>
+<ul>
+  <li><a href="/pala-1/">PALA-1: the record format</a> — the page this note belongs to</li>
+  <li><a href="/notes/recording-agent-tool-calls/">Recording the tool calls your agent already makes</a></li>
+  <li><a href="/notes/pala-1-three-design-principles/">PALA-1: three design principles for verifiable audit logs</a></li>
+  <li><a href="/notes/robot-audit-trail-ros2/">An audit trail for a robot: what a ROS 2 robot was told to do</a></li>
+</ul>
+</div>
+<div class="related">
+  <a class="btn" href="/notes/">All notes →</a>
+  <a class="btn" href="/">Palimpsests →</a>
+</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="/" aria-label="Palimpsests">
+      <span class="brand__mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" fill="#15151f"/>
+          <g stroke="#e6dfce" stroke-width="8" stroke-linecap="round" fill="none">
+            <path d="M32 37h32"/><path d="M74 37h6" opacity="0.45"/><path d="M88 37h4" opacity="0.28"/>
+            <path d="M32 55h26"/><path d="M66 55h10" opacity="0.55"/><path d="M84 55h5" opacity="0.32"/>
+            <path d="M32 73h34"/><path d="M74 73h4" opacity="0.4"/><path d="M86 73h6" opacity="0.22"/>
+            <path d="M32 91h22"/><path d="M62 91h8" opacity="0.5"/><path d="M78 91h4" opacity="0.28"/>
+          </g>
+        </svg>
+      </span>
+      Palimpsests
+    </a>
+    <div class="foot__links">
+      <a href="/notes/">Notes</a>
+      <a href="/runbook/">Runbook</a>
+      <a href="/about/">About</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
+      <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
+      <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
+      <a href="https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/" rel="noopener">Internet-Draft</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/LICENSE" rel="noopener">License</a>
+      <a href="https://github.com/Assault-Consulting/Palimpsests/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://securityheaders.com/?q=https%3A%2F%2Fpalimpsests.dev%2F&amp;followRedirects=on" rel="noopener">Security headers</a>
+    </div>
+    <div class="foot__meta">
+      Assault Consulting · Kyiv<br/>
+      Apache-2.0 · Python 3.11+ · latest on PyPI
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

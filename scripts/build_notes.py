@@ -93,14 +93,19 @@ DESCRIPTION_MAX = 155
 OG_IMAGE = SITE + "/og.png"
 OG_IMAGE_ALT = ("Palimpsests: a tamper-evident audit log for AI agents, verifiable "
                 "without the key")
+# The page about the author: pages/about.md. Notes link their byline to it.
+ABOUT_PATH = "/about/"
 AUTHOR_LD = {
     "@type": "Person",
     "@id": SITE + "/#andrii-sparysh",
     "name": AUTHOR,
-    "url": SITE + "/",
-    "jobTitle": "Co-founder, Assault Consulting",
+    "url": SITE + ABOUT_PATH,
+    "jobTitle": "Co-founder and CEO, Assault Consulting",
     "worksFor": {"@id": SITE + "/#org"},
-    "sameAs": ["https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"],
+    "sameAs": [
+        "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/",
+        "https://github.com/andreysparish",
+    ],
 }
 
 # The runbook's groups, in the order its page lists them. A runbook page names
@@ -462,6 +467,7 @@ FOOTER = f"""<footer>
     <div class="foot__links">
       <a href="/notes/">Notes</a>
       <a href="/runbook/">Runbook</a>
+      <a href="{ABOUT_PATH}">About</a>
       <a href="{REPO}" rel="noopener">GitHub</a>
       <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
       <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
@@ -609,7 +615,7 @@ def note_page(note: Note, by_slug: dict[str, Note] | None = None) -> str:
     iso = note.published.isoformat()
     body = f"""<p class="crumbs"><a href="/">Palimpsests</a> / <a href="/notes/">Notes</a></p>
 <article>
-<span class="eyebrow">Note · <time datetime="{iso}">{human_date(note.published)}</time> · {AUTHOR}</span>
+<span class="eyebrow">Note · <time datetime="{iso}">{human_date(note.published)}</time> · <a href="{ABOUT_PATH}">{AUTHOR}</a></span>
 <h1 class="display">{html.escape(note.title)}</h1>
 {render(note.body)}
 </article>
@@ -769,6 +775,19 @@ def doc_page(doc: DocPage, notes: list[Note]) -> str:
             ],
         },
     ]
+    if doc.path == ABOUT_PATH:
+        # The page is about a person, not an article by the organisation.
+        graph[0] = {
+            "@type": "ProfilePage",
+            "@id": doc.url + "#profile",
+            "name": doc.title,
+            "description": doc.description,
+            "url": doc.url,
+            "inLanguage": "en",
+            "dateModified": doc.updated.isoformat(),
+            "mainEntity": AUTHOR_LD,
+            "isPartOf": {"@id": SITE + "/#website"},
+        }
     questions = faq_entities(doc.body)
     if questions:
         graph.append({"@type": "FAQPage", "@id": doc.url + "#faq", "mainEntity": questions})
@@ -779,6 +798,10 @@ def doc_page(doc: DocPage, notes: list[Note]) -> str:
             f'  <li><a href="/notes/{n.slug}/">{html.escape(n.title)}</a> — '
             f"{html.escape(n.seo_description or n.description)}</li>" for n in mine)
         more = f'<div class="readmore">\n<h2 id="read-more">Read more</h2>\n<ul>\n{items}\n</ul>\n</div>\n'
+    related = ('<a class="btn" href="/notes/">Notes →</a>\n  <a class="btn" href="/pala-1/">PALA-1 →</a>'
+               if doc.path == ABOUT_PATH else
+               '<a class="btn" href="/integrations/">Integrations →</a>\n'
+               '  <a class="btn" href="/runbook/">Runbook →</a>')
     body = f"""<p class="crumbs"><a href="/">Palimpsests</a> / {html.escape(doc.crumb)}</p>
 <span class="eyebrow">{html.escape(doc.eyebrow)}</span>
 <h1 class="display">{html.escape(doc.title)}</h1>
@@ -786,8 +809,7 @@ def doc_page(doc: DocPage, notes: list[Note]) -> str:
 <p class="updated">Updated <time datetime="{doc.updated.isoformat()}">{human_date(doc.updated)}</time></p>
 {render(doc.body)}
 {more}<div class="related">
-  <a class="btn" href="/integrations/">Integrations →</a>
-  <a class="btn" href="/runbook/">Runbook →</a>
+  {related}
 </div>"""
     return page(doc.path, doc.seo_title or doc.title,
                 doc.seo_description or doc.description, graph, body)

@@ -54,13 +54,14 @@
         "@type": "Person",
         "@id": "https://palimpsests.dev/#andrii-sparysh",
         "name": "Andrii Sparysh",
-        "url": "https://palimpsests.dev/",
-        "jobTitle": "Co-founder, Assault Consulting",
+        "url": "https://palimpsests.dev/about/",
+        "jobTitle": "Co-founder and CEO, Assault Consulting",
         "worksFor": {
           "@id": "https://palimpsests.dev/#org"
         },
         "sameAs": [
-          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/",
+          "https://github.com/andreysparish"
         ]
       },
       "publisher": {
@@ -139,7 +140,7 @@
     <div class="doc__in">
 <p class="crumbs"><a href="/">Palimpsests</a> / <a href="/notes/">Notes</a></p>
 <article>
-<span class="eyebrow">Note · <time datetime="2026-12-08">8 December 2026</time> · Andrii Sparysh</span>
+<span class="eyebrow">Note · <time datetime="2026-12-08">8 December 2026</time> · <a href="/about/">Andrii Sparysh</a></span>
 <h1 class="display">An audit trail for a robot: what a ROS 2 robot was told to do</h1>
 <p>A robot that runs on ROS 2 already records a great deal. A bag holds the camera frames, the laser scans, the velocity commands, every message on every topic you chose to keep. When something goes wrong, the team replays the bag and finds out what happened.</p>
 <p>That works inside the team. It works less well when the question comes from outside: a customer, an insurer, an inspector after an incident. They ask something narrower than "what flowed through the robot". They ask <b>what the robot was told to do, by what, and how that ended</b> — and whether the record could have been edited since.</p>
@@ -216,6 +217,7 @@
     <div class="foot__links">
       <a href="/notes/">Notes</a>
       <a href="/runbook/">Runbook</a>
+      <a href="/about/">About</a>
       <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
       <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
       <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>

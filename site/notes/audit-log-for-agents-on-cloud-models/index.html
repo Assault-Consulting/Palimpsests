@@ -54,13 +54,14 @@
         "@type": "Person",
         "@id": "https://palimpsests.dev/#andrii-sparysh",
         "name": "Andrii Sparysh",
-        "url": "https://palimpsests.dev/",
-        "jobTitle": "Co-founder, Assault Consulting",
+        "url": "https://palimpsests.dev/about/",
+        "jobTitle": "Co-founder and CEO, Assault Consulting",
         "worksFor": {
           "@id": "https://palimpsests.dev/#org"
         },
         "sameAs": [
-          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/"
+          "https://datatracker.ietf.org/doc/draft-sparysh-pala-audit/",
+          "https://github.com/andreysparish"
         ]
       },
       "publisher": {
@@ -139,7 +140,7 @@
     <div class="doc__in">
 <p class="crumbs"><a href="/">Palimpsests</a> / <a href="/notes/">Notes</a></p>
 <article>
-<span class="eyebrow">Note · <time datetime="2026-10-20">20 October 2026</time> · Andrii Sparysh</span>
+<span class="eyebrow">Note · <time datetime="2026-10-20">20 October 2026</time> · <a href="/about/">Andrii Sparysh</a></span>
 <h1 class="display">Keeping the audit log on your own machine when your agents use cloud models</h1>
 <p><a href="https://palimpsests.dev/">Palimpsests</a> started as a runtime for models that run on your own hardware, often on networks with no internet at all. Many teams work differently. Their agents run on their own servers or laptops, while the model behind them is a hosted one reached through an API. The prompts leave the building. The question is whether the record of what the agent did has to leave with them.</p>
 <p>It doesn't. The way we put it: the audit record stays on your machine, even when the model doesn't.</p>
@@ -200,6 +201,7 @@ export OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf</code></pre>
     <div class="foot__links">
       <a href="/notes/">Notes</a>
       <a href="/runbook/">Runbook</a>
+      <a href="/about/">About</a>
       <a href="https://github.com/Assault-Consulting/Palimpsests" rel="noopener">GitHub</a>
       <a href="https://pypi.org/project/palimpsests/" rel="noopener">PyPI</a>
       <a href="https://doi.org/10.5281/zenodo.21978107" rel="noopener">Paper</a>
